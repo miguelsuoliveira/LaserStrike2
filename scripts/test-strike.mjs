@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear } from '../src/game/match.js';
-import { spawn, sites, clear, move, route } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
@@ -341,4 +341,25 @@ for(let n=1;n<=10;n++) {
   assert.equal(p.ammo,gear[p.item].capacity);
   assert.equal(p.reload,0);
 }
+for (const arena of arenas) {
+  const m=new Match(10,0,'Standard',()=>.2,[],11,arena.id);
+  let previous=[];
+  for(let round=1;round<=m.roundLimit;round++) {
+    m.round=round;
+    m.begin();
+    const counts=new Map();
+    m.actors.forEach((actor,index)=>{
+      const {x,y}=actor.opening;
+      assert.ok(clear(x,y,undefined,arena));
+      assert.ok(route(actor,actor.opening,arena).length);
+      assert.notDeepEqual(actor.opening,previous[index]);
+      if (m.humans.has(actor)) return;
+      const key=actor.team+':'+x+':'+y;
+      counts.set(key,(counts.get(key)||0)+1);
+    });
+    assert.ok([...counts.values()].every(count=>count<=2));
+    previous=m.actors.map(actor=>actor.opening);
+  }
+}
+
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

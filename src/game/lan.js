@@ -7,7 +7,7 @@ import { Match,gear } from './match.js';
 import { width,height,sides,colors,wallDistance,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap } from './match-controls.js';
+import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -185,7 +185,7 @@ function customizePanel() {
 }
 
 function display() {
-  document.body.classList.toggle('menu-background',!view);
+  menuPreview(!view?arenaFor(state?.mapId):null);
   displayScoreboard();
   audioToggles.show(Boolean(view && !ending));
   let html;

@@ -3,20 +3,33 @@ import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
 
 const previews=new Map();
-export function mapPicker(arena,interactive=true) {
+function mapPreviewUrl(arena) {
   if (!previews.has(arena.id)) {
     const canvas=document.createElement('canvas');
     canvas.width=300;canvas.height=180;
     paint(canvas.getContext('2d'),null,null,false,'low',null,arena);
     previews.set(arena.id,canvas.toDataURL());
   }
+  return previews.get(arena.id);
+}
+
+let backgroundId;
+export function menuPreview(arena) {
+  document.body.classList.toggle('menu-background',Boolean(arena));
+  if (arena && backgroundId!==arena.id) {
+    backgroundId=arena.id;
+    document.body.style.setProperty('--menu-preview',`url("${mapPreviewUrl(arena)}")`);
+  }
+}
+
+export function mapPicker(arena,interactive=true) {
   return `<section class="map-picker" aria-label="Map preview">
     <div class="map-picker-heading">
       ${interactive?'<button type="button" data-action="map-prev" aria-label="Previous map">‹</button>':''}
       <strong>${arena.name}</strong>
       ${interactive?'<button type="button" data-action="map-next" aria-label="Next map">›</button>':''}
     </div>
-    <img src="${previews.get(arena.id)}" alt="${arena.name} map preview with bomb sites A and B">
+    <img src="${mapPreviewUrl(arena)}" alt="${arena.name} map preview with bomb sites A and B">
   </section>`;
 }
 export function nextMap(id,delta) {

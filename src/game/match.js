@@ -16,6 +16,24 @@ const patrols = [
   [{x:250,y:355},{x:330,y:86},{x:556,y:133},{x:720,y:350},{x:550,y:594},{x:325,y:642}],
   [{x:1086,y:369},{x:980,y:120},{x:832,y:223},{x:735,y:353},{x:815,y:501},{x:1000,y:592}],
 ];
+const openingOffsets=[-132,-66,0,66,132];
+const openingLanes=arena=>arena.spawn.map(([x,y],side)=>openingOffsets.map(offset=>{
+  const targetY=Math.max(24,Math.min(696,y+offset));
+  const direction=side ? -1 : 1;
+  const targetX=[112,98,86,62,38,14,0,-30,-57].map(gap=>x+direction*gap)
+    .find(candidate=>clear(candidate,targetY,20,arena));
+  return {x:targetX ?? x,y:targetY};
+}));
+
+function clearPath(from,to,arena) {
+  const steps=Math.ceil(distance(from,to)/8);
+  for (let i=1;i<=steps;i++) {
+    const fraction=i/steps;
+    if (!clear(from.x+(to.x-from.x)*fraction,from.y+(to.y-from.y)*fraction,undefined,arena)) return false;
+  }
+  return true;
+}
+
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
 const plantTime = 2, defuseTime = 3;
@@ -28,6 +46,8 @@ export class Match {
     this.level = level;
     this.score = [0,0];
     this.arena=arenaFor(mapId);
+    this.openingLanes=openingLanes(this.arena);
+    this.openingRotation=[0,0];
     this.round = 1;
     this.roundLimit = rounds;
     this.roundsBeforeSwitch = Math.floor(rounds / 2);
@@ -54,13 +74,17 @@ export class Match {
     this.announcement = {label:'',time:0,flash:0};
     this.objective = { site:null, carrier:null, dropped:null, progress:0, actor:null, clock:0 };
     this.target=this.arena.sites[Math.floor(this.random()*this.arena.sites.length)];
+    this.openingRotation=this.openingRotation.map(value=>(value+1+Math.floor(this.random()*4))%5);
     for (const a of this.actors) {
-      const [x,y] = this.arena.spawn[Number(a.team !== this.attack)];
+      const spawnSide=Number(a.team!==this.attack);
+      const [x,y]=this.arena.spawn[spawnSide];
+      const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:100,
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
-        enemy:null, plantDuel:null, hits:new Map(), patrol:a.slot%patrols[0].length, patrolStep:a.slot%2 ? -1 : 1,
+        enemy:null, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
+        patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
         const options = gear.map((_,i)=>i).filter(i=>i>a.item && gear[i].cost<=a.credits);
@@ -286,6 +310,11 @@ export class Match {
       a.plantDuel=null;
       a.plan=0;
     }
+    a.openingTime=Math.max(0,a.openingTime-dt);
+    if (a.opening && (o.site || !a.openingTime || distance(a,a.opening)<11)) {
+      a.opening=null;
+      a.plan=0;
+    }
     a.plan -= dt;
     if (a.plan <= 0) {
       a.plan = .34 + this.random()*.24;
@@ -296,8 +325,11 @@ export class Match {
       const approach = threat && !canReach(a,threat) && canReach(threat,a);
       const loot = !threat && !urgent && this.nearbyWeapon(a,lootSearchRange,true);
       const destination=a.plantDuel ? (approach ? threat : null) :
-        o.site ? urgent : approach ? threat : urgent || loot || stops[a.patrol];
-      a.path=destination && distance(a,destination)>8 ? route(a,destination,this.arena) : [];
+        o.site ? urgent : approach ? threat : a.opening || urgent || loot || stops[a.patrol];
+      a.path=[];
+      if (destination && distance(a,destination)>8) {
+        a.path=destination===a.opening && clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
+      }
     }
 
     while (a.path.length && distance(a,a.path[0])<5) a.path.shift();

@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap } from './match-controls.js';
+import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 
@@ -58,7 +58,7 @@ function shop() {
 }
 
 function display() {
-  document.body.classList.toggle('menu-background',screen!=='match');
+  menuPreview(screen!=='match'?arenaFor(mapId):null);
   audioToggles.show(screen==='match');
   let html='';
   if (screen==='menu') html=menu();

@@ -115,6 +115,8 @@ async function lanRoom() {
   await host.getByText('11',{exact:true}).waitFor();
   await button(host,'Fewer rounds').click();
   await guest.getByText(/Waiting for host · 10 rounds/).waitFor();
+  await button(host,'Next map').click();
+  await guest.getByRole('img',{name:/Glassworks map preview/}).waitFor();
   await label(host,'Bot difficulty').selectOption('Expert');
   await guest.getByText(/3v3 · Expert bots/).waitFor();
   await button(guest,'Join Liberals').click();

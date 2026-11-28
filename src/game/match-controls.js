@@ -1,5 +1,28 @@
 import { roundOptions } from './match.js';
-import { sides } from './arena.js';
+import { paint } from './arena-art.js';
+import { arenas,sides } from './arena.js';
+
+const previews=new Map();
+export function mapPicker(arena,interactive=true) {
+  if (!previews.has(arena.id)) {
+    const canvas=document.createElement('canvas');
+    canvas.width=300;canvas.height=180;
+    paint(canvas.getContext('2d'),null,null,false,'low',null,arena);
+    previews.set(arena.id,canvas.toDataURL());
+  }
+  return `<section class="map-picker" aria-label="Map preview">
+    <div class="map-picker-heading">
+      ${interactive?'<button type="button" data-action="map-prev" aria-label="Previous map">‹</button>':''}
+      <strong>${arena.name}</strong>
+      ${interactive?'<button type="button" data-action="map-next" aria-label="Next map">›</button>':''}
+    </div>
+    <img src="${previews.get(arena.id)}" alt="${arena.name} map preview with bomb sites A and B">
+  </section>`;
+}
+export function nextMap(id,delta) {
+  const index=arenas.findIndex(arena=>arena.id===id);
+  return arenas[(index+delta+arenas.length)%arenas.length].id;
+}
 
 export function scoreboardTable(match, escapeName=String) {
   return `<div class="table-wrap"><table><thead><tr><th>Character</th><th>Team</th><th>Elims</th><th>Deaths</th><th>Assists</th><th>Damage</th></tr></thead><tbody>${
@@ -45,5 +68,5 @@ export function mountAudioToggles(audio) {
     channel.set(enabled);
     channel.update();
   }
-  return {show:visible=>{panel.hidden=!visible;},set,enabled:name=>channels[name].enabled};
+  return {panel,show:visible=>{panel.hidden=!visible;},set,enabled:name=>channels[name].enabled};
 }

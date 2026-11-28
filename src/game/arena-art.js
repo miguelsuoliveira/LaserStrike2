@@ -1,19 +1,23 @@
 import { paintTacticalCharacter } from './tactical-art.js';
 import { arenaDetail } from './arena-quality.js';
 import { gear } from './match.js';
-import { width,height,walls,sites,spawn,colors } from './arena.js';
+import { width,height,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const backdrop = document.createElement('canvas');
-backdrop.width=width;
-backdrop.height=height;
-const art = backdrop.getContext('2d');
-art.fillStyle='#51443b';
-art.fillRect(0,0,width,height);
-for (let y=0;y<height;y+=24) for (let x=0;x<width;x+=32) {
-  const shade = (x*23+y*31)%17;
-  art.fillStyle=`rgb(${89+shade},${71+shade},${54+shade})`;
-  art.fillRect(x+(y%48?0:1),y,31,23);
+const backgrounds=new WeakMap();
+function backdropFor(arena) {
+  if (backgrounds.has(arena)) return backgrounds.get(arena);
+  const {walls,spawn,palette}=arena;
+  const backdrop = document.createElement('canvas');
+  backdrop.width=width;
+  backdrop.height=height;
+  const art = backdrop.getContext('2d');
+  art.fillStyle='#51443b';
+  art.fillRect(0,0,width,height);
+  for (let y=0;y<height;y+=24) for (let x=0;x<width;x+=32) {
+    const shade = (x*23+y*31)%17;
+    art.fillStyle=`rgb(${palette[0]+shade},${palette[1]+shade},${palette[2]+shade})`;
+    art.fillRect(x+(y%48?0:1),y,31,23);
 }
 for (const [x,y] of spawn) {
   art.fillStyle='#263b3a';
@@ -21,7 +25,7 @@ for (const [x,y] of spawn) {
   art.strokeStyle='#6a8b83';
   art.strokeRect(x-45,y-85,124,170);
 }
-for (const [x,y,label] of [[495,155,'NORTH ARCADE'],[495,574,'SOUTH ARCADE'],[243,360,'QUAY PLAZA'],[1100,360,'BASTION']]) {
+for (const [x,y,label] of (arena===arenas[0] ? [[495,155,'NORTH ARCADE'],[495,574,'SOUTH ARCADE'],[243,360,'QUAY PLAZA'],[1100,360,'BASTION']] : [])) {
   art.fillStyle='#d4b79490';
   art.font='bold 14px system-ui';
   art.textAlign='center';
@@ -30,7 +34,7 @@ for (const [x,y,label] of [[495,155,'NORTH ARCADE'],[495,574,'SOUTH ARCADE'],[24
   art.lineWidth=2;
   art.strokeRect(x-54,y-49,108,98);
 }
-for (const [x,y] of [[247,360],[888,360]]) {
+for (const [x,y] of (arena===arenas[0] ? [[247,360],[888,360]] : arena.sites.map(site=>[site.x,site.y]))) {
   art.save();
   art.translate(x,y);
   for (let i=0;i<8;i++) {
@@ -59,6 +63,10 @@ for (const [x,y,w,h] of walls) {
   }
   art.strokeStyle='#e0b180';
   art.strokeRect(x+1,y+1,w-2,h-2);
+}
+
+backgrounds.set(arena,backdrop);
+return backdrop;
 }
 
 const labelWidths=new WeakMap();
@@ -102,16 +110,18 @@ function paintRelay(c,point,armed=false) {
   c.restore();
 }
 
-export function paint(c, match, pointer, mini=false, quality='low', camera=null) {
+export function paint(c, match, pointer, mini=false, quality='low', camera=null, preview=null) {
   const view=camera || {x:0,y:0,w:width,h:height};
   const sx=c.canvas.width/view.w, sy=c.canvas.height/view.h;
   c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy);
-  c.drawImage(backdrop,0,0);
-  const detail=mini ? null : arenaDetail(quality);
+  const arena=match?.arena || preview || (match ? arenas[0] : null);
+  if (!arena) {c.fillStyle='#000';c.fillRect(0,0,width,height);return;}
+  c.drawImage(backdropFor(arena),0,0);
+  const detail=mini ? null : arenaDetail(quality,arena);
   const high=!mini && quality==='high';
   if (detail) c.drawImage(detail,0,0,width,height);
   const o=match?.objective;
-  for (const site of sites) {
+  for (const site of arena.sites) {
     const armed=o?.site?.name===site.name;
     if (high) {
       const light=c.createRadialGradient(site.x,site.y,27,site.x,site.y,73);

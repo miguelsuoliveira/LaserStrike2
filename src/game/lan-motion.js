@@ -60,12 +60,12 @@ export function createLanMotion() {
       if (buffered && index===playerIndex) {
         const length=Math.hypot(command.dx,command.dy);
         localSpeed+=((length?175:0)-localSpeed)*Math.min(1,dt*16);
-        if (length) move(pose,command.dx/length*localSpeed*dt,command.dy/length*localSpeed*dt);
+        if (length) move(pose,command.dx/length*localSpeed*dt,command.dy/length*localSpeed*dt,target.arena);
         const gap=distance(pose,a);
         const correction=length ? Math.max(0,gap-22) : gap;
         if (correction>0) {
           const blend=1-Math.exp(-dt*(length?7:12));
-          move(pose,(a.x-pose.x)*correction/gap*blend,(a.y-pose.y)*correction/gap*blend);
+          move(pose,(a.x-pose.x)*correction/gap*blend,(a.y-pose.y)*correction/gap*blend,target.arena);
         }
         pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);
         continue;
@@ -77,7 +77,7 @@ export function createLanMotion() {
           pose.y=from.y+(to.y-from.y)*fraction;
           if (newer && renderTime>newer.time) {
             const extra=Math.min(45,renderTime-newer.time)/(newer.time-older.time);
-            move(pose,(to.x-from.x)*extra,(to.y-from.y)*extra);
+            move(pose,(to.x-from.x)*extra,(to.y-from.y)*extra,target.arena);
           }
           pose.angle=from.angle+turnDelta(from.angle,to.angle)*fraction;
           continue;
@@ -88,7 +88,7 @@ export function createLanMotion() {
         const ahead=Math.min(.085,Math.max(0,(now-receivedAt)/1000)+.022);
         if (length) {
           desired={x:a.x,y:a.y};
-          move(desired,command.dx/length*175*ahead,command.dy/length*175*ahead);
+          move(desired,command.dx/length*175*ahead,command.dy/length*175*ahead,target.arena);
         }
         pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);
       } else {

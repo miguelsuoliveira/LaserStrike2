@@ -172,8 +172,8 @@ try {
   await expect('Prism · 3 / 6');
   assert.equal(await page.evaluate(()=>window.testCurrentMatch().weaponDrops[0].item),0);
   const feedback = await page.evaluate(async () => {
-    const [{ Match },{ paint }] = await Promise.all([
-      import('/src/game/match.js'), import('/src/game/arena-art.js'),
+    const [{ Match },{ paint },{ arenas }] = await Promise.all([
+      import('/src/game/match.js'), import('/src/game/arena-art.js'), import('/src/game/arena.js'),
     ]);
     const demo=new Match(1,0,'Standard',()=>0);
     demo.markReady(demo.player);
@@ -193,7 +193,7 @@ try {
     const drawText=ctx.fillText.bind(ctx);
     ctx.fillText=(text,...args)=>{labels.push(text); drawText(text,...args);};
     const presets=['low','medium','high'].map(quality=>{
-      paint(ctx,null,null,false,quality);
+      paint(ctx,null,null,false,quality,null,arenas[0]);
       return Array.from(ctx.getImageData(200,118,1,1).data).join(',');
     });
     paint(ctx,demo,{x:325,y:350});

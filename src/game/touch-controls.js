@@ -1,7 +1,7 @@
 import './touch-controls.css';
 import { mobileCamera,offscreenObjective,mapPointer } from './mobile-camera.js';
 
-export function mountTouchControls(canvas,wake=()=>{}) {
+export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const preference=new URLSearchParams(location.search).get('mobile');
   const coarse=matchMedia('(pointer: coarse)');
   const enabled=()=>preference==='1' || preference!=='0' && coarse.matches;
@@ -14,11 +14,20 @@ export function mountTouchControls(canvas,wake=()=>{}) {
   root.innerHTML=`<div class="touch-stick touch-move" role="group" aria-label="Move joystick"><span>Move</span></div>
     <div class="touch-stick touch-aim" role="group" aria-label="Aim and fire joystick"><span>Aim + fire</span></div>
     <div class="touch-actions">
+      <button type="button" class="touch-menu" aria-expanded="false">Menu</button>
       <button type="button" data-key="KeyE">Use</button><button type="button" data-key="KeyR">Reload</button>
-      <button type="button" data-key="Tab">Score</button><button type="button" data-key="Escape">Pause</button>
-      <button type="button" class="touch-fullscreen" hidden>Fullscreen</button>
+      <div class="touch-popover" hidden>
+        <button type="button" data-key="Tab">Score</button><button type="button" data-key="Escape">Pause</button>
+        <button type="button" class="touch-fullscreen" hidden>Fullscreen</button>
+      </div>
     </div><div class="touch-objective" hidden><span aria-hidden="true">➜</span><strong></strong></div>`;
   document.body.append(root);
+  const menu=root.querySelector('.touch-menu');
+  const popover=root.querySelector('.touch-popover');
+  menu.addEventListener('click',()=>{
+    popover.hidden=!popover.hidden;
+    menu.setAttribute('aria-expanded',String(!popover.hidden));
+  });
   const fullscreen=root.querySelector('.touch-fullscreen');
   const page=document.documentElement;
   const requestFullscreen=page.requestFullscreen || page.webkitRequestFullscreen;
@@ -109,7 +118,8 @@ export function mountTouchControls(canvas,wake=()=>{}) {
     if (type==='pointercancel') fireTap=false;
     wake();
   });
-  for (const button of root.querySelectorAll('[data-key]')) {
+  root.querySelector('[data-key="Escape"]').addEventListener('click',()=>{key('Escape',true);key('Escape',false);});
+  for (const button of root.querySelectorAll('[data-key]:not([data-key="Escape"])')) {
     const code=button.dataset.key;
     button.addEventListener('pointerdown',event=>{
       if (actions.has(code)) return;
@@ -141,6 +151,7 @@ export function mountTouchControls(canvas,wake=()=>{}) {
   return {
     move,
     enterFullscreen,
+    visible:()=>visible,
     settingsMarkup() {
       return enabled() ? `<label class="settings-row">Shooting controls <select id="mobile-aim"><option value="joystick" ${aimMode==='joystick'?'selected':''}>Joystick</option><option value="tap" ${aimMode==='tap'?'selected':''}>Tap to shoot</option></select></label>` : '';
     },
@@ -180,7 +191,12 @@ export function mountTouchControls(canvas,wake=()=>{}) {
       const show=active && enabled();
       if (visible===show) return;
       visible=show;
-      if (!show) reset();
+      if (!show) {
+        reset();
+        popover.hidden=true;
+        menu.setAttribute('aria-expanded','false');
+      }
+      if (audioPanel) (show ? popover : document.body).prepend(audioPanel);
       root.hidden=!show;
       document.body.classList.toggle('touch-match',show);
     },

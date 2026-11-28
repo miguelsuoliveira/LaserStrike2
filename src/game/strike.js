@@ -1,11 +1,12 @@
 import './strike.css';
+import { characterLook,characterSettings,previewLook } from './character-look.js';
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match, gear, defaultRounds } from './match.js';
-import { width,height,sides,colors } from './arena.js';
+import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,roundStepper,scoreboardTable } from './match-controls.js';
+import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 
@@ -27,6 +28,7 @@ function resizeArena() {
 
 resizeArena();
 const keys=new Set(), pointer={x:600,y:360};
+let mapId='harbor', look=characterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
 let pickupPressed=false;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
@@ -42,8 +44,8 @@ const controls=[
 function menu() {
   return shell('LASER <span>STRIKE 2</span>',`<p class="tagline">Two crews. One relay. Take the harbor. Based off Counter-Strike 2.</p>
     <div class="settings-row"><span>Match size</span><div class="stepper"><button data-action="minus" aria-label="Fewer players" ${size===1?'disabled':''}>−</button><strong>${size}v${size}</strong><button data-action="plus" aria-label="More players" ${size===10?'disabled':''}>+</button></div></div>
-    ${roundStepper(rounds)}
-    <div class="actions">${btn('Play','teams',true)}${btn('Settings','settings')} <a class="lan-link" href="/lan.html">${document.documentElement.hasAttribute('data-online-host')?'Play Online':'Play LAN Server'}</a></div>
+    ${roundStepper(rounds)}${mapPicker(arenaFor(mapId))}
+    <div class="actions">${btn('Play','teams',true)}${btn('Settings','settings')}${btn('Customize character','customize')} <a class="lan-link" href="/lan.html">${document.documentElement.hasAttribute('data-online-host')?'Play Online':'Play LAN Server'}</a></div>
     <h2>Controls</h2><div class="controls">${controls}</div>`,'SINGLE PLAYER · TOP-DOWN ARCADE');
 }
 function shop() {
@@ -56,9 +58,11 @@ function shop() {
 }
 
 function display() {
+  document.body.classList.toggle('menu-background',screen!=='match');
   audioToggles.show(screen==='match');
   let html='';
   if (screen==='menu') html=menu();
+  if (screen==='customize') html=shell('Customize character',`${characterSettings(look)}${btn('Done','menu',true)}`);
   if (screen==='teams') html=shell('Choose your crew',`<p class="tagline">Your crew stays together when roles switch.</p><div class="teams">${sides.map((side,i)=>`<button class="crew ${i?'b':'a'}" data-action="team-${i}"><i></i><strong>${side}</strong><small>${i?'Round 1 · Defend':'Round 1 · Activate'}</small></button>`).join('')}</div>${btn('Back','menu')}`);
   if (screen==='settings') html=shell('Settings',`<label class="settings-row">Bot difficulty<select id="difficulty">${['Relaxed','Standard','Expert'].map(x=>`<option ${level===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="settings-row">Graphics<select id="graphics">${Object.entries(graphicsPresets).map(([key,preset])=>`<option value="${key}" ${graphics===key?'selected':''}>${preset.label}</option>`).join('')}</select></label>
@@ -101,7 +105,8 @@ function drawHud() {
 }
 
 function start(side) {
-  match=new Match(size,side,level,Math.random,[],rounds);
+  match=new Match(size,side,level,Math.random,[],rounds,mapId);
+  match.player.look=look;
   match.onSound=audio.play;
   paused=false; keys.clear(); fire=false; screen='match';
 }
@@ -112,6 +117,8 @@ overlay.addEventListener('click',event=>{
   audio.unlock();
   if (action==='minus') size=Math.max(1,size-1);
   if (action==='plus') size=Math.min(10,size+1);
+  if (action==='map-prev' || action==='map-next') mapId=nextMap(mapId,action==='map-next'?1:-1);
+  if (action==='customize') screen='customize';
   if (action==='teams') screen='teams';
   if (action==='menu') {screen='menu';match=null;paused=false;}
   if (action==='settings') {settingsFrom=screen;screen='settings';}
@@ -128,7 +135,14 @@ overlay.addEventListener('click',event=>{
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
   display();
 });
+overlay.addEventListener('input',event=>{
+  if (event.target.id==='look-brightness') {
+    look=characterLook({...look,brightness:Number(event.target.value)});
+    previewLook(overlay,look);
+  }
+});
 overlay.addEventListener('change',event=>{
+  if (event.target.id==='look-pattern') {look=characterLook({...look,pattern:Number(event.target.value)});display();}
   if (event.target.id==='mobile-aim') touch.setAimMode(event.target.value);
   if (event.target.id==='difficulty') {
     level=event.target.value;
@@ -160,7 +174,7 @@ canvas.addEventListener('pointermove',event=>{
 canvas.addEventListener('pointerdown',event=>{if (event.button===0 && event.pointerType!=='touch') fire=true;});
 window.addEventListener('pointerup',()=>{fire=false;});
 
-const touch=mountTouchControls(canvas);
+const touch=mountTouchControls(canvas,undefined,audioToggles.panel);
 let camera=null;
 let last=performance.now();
 function frame(now) {
@@ -177,7 +191,7 @@ function frame(now) {
     if (!motion) match.traces.length=0;
   }
   camera=touch.camera(canvas,match?.player,match?.objective);
-  paint(context,match,match && !paused?pointer:null,false,graphics,camera);
+  paint(context,screen==='match'?match:null,match && !paused?pointer:null,false,graphics,camera);
   if (match && screen==='match') paint(minimap,match,null,true);
   drawHud();
   display();

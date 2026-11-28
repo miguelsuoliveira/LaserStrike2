@@ -1,4 +1,4 @@
-import { spawn, sites, clear, move, distance, wallDistance, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, wallDistance, visible, route } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -23,10 +23,11 @@ const angleDelta = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const names = ['Iris','Atlas','Mica','Aster','Vale','Dune','Cove','Echo','Sol','Reef'];
 
 export class Match {
-  constructor(size, side, level, random = Math.random, humanSlots = [], rounds = defaultRounds) {
+  constructor(size, side, level, random = Math.random, humanSlots = [], rounds = defaultRounds, mapId='harbor') {
     this.random = random;
     this.level = level;
     this.score = [0,0];
+    this.arena=arenaFor(mapId);
     this.round = 1;
     this.roundLimit = rounds;
     this.roundsBeforeSwitch = Math.floor(rounds / 2);
@@ -52,9 +53,9 @@ export class Match {
     this.playerRoundEliminations = 0;
     this.announcement = {label:'',time:0,flash:0};
     this.objective = { site:null, carrier:null, dropped:null, progress:0, actor:null, clock:0 };
-    this.target = sites[Math.floor(this.random()*sites.length)];
+    this.target=this.arena.sites[Math.floor(this.random()*this.arena.sites.length)];
     for (const a of this.actors) {
-      const [x,y] = spawn[Number(a.team !== this.attack)];
+      const [x,y] = this.arena.spawn[Number(a.team !== this.attack)];
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:100,
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0,
@@ -174,7 +175,7 @@ export class Match {
     this.onNetworkSound?.('shot',a);
     a.cooldown = item.interval;
     const dx = Math.cos(angle), dy = Math.sin(angle);
-    const limit = wallDistance(a.x,a.y,dx,dy,item.range);
+    const limit = wallDistance(a.x,a.y,dx,dy,item.range,this.arena);
     for (const b of this.actors) {
       if (b===a || !b.hp || a.team===b.team) continue;
       const pose=rewind?.[this.actors.indexOf(b)] || b;
@@ -196,7 +197,7 @@ export class Match {
     for (const drop of this.weaponDrops) {
       if (upgradesOnly && gear[drop.item].cost<=gear[actor.item].cost) continue;
       const gap=distance(actor,drop);
-      if (gap>=nearest || !visible(actor,drop)) continue;
+      if (gap>=nearest || !visible(actor,drop,this.arena)) continue;
       closest=drop;
       nearest=gap;
     }
@@ -204,7 +205,7 @@ export class Match {
   }
 
   weaponInReach(actor,drop) {
-    return distance(actor,drop)<pickupRange && visible(actor,drop);
+    return distance(actor,drop)<pickupRange && visible(actor,drop,this.arena);
   }
 
   pickUpWeapon(actor, drop=this.nearbyWeapon(actor)) {
@@ -224,7 +225,7 @@ export class Match {
   relaySite(actor) {
     const {site,carrier}=this.objective;
     if (site) return actor.team!==this.attack && distance(actor,site)<55 ? site : null;
-    return carrier===actor ? sites.find(zone=>distance(actor,zone)<55) : null;
+    return carrier===actor ? this.arena.sites.find(zone=>distance(actor,zone)<55) : null;
   }
 
   objectiveAction() {
@@ -253,7 +254,7 @@ export class Match {
       this.onNetworkSound?.('plant');
       o.carrier = null;
       for (const actor of this.actors) {
-        actor.plantDuel=actor.enemy?.hp && visible(actor,actor.enemy) &&
+        actor.plantDuel=actor.enemy?.hp && visible(actor,actor.enemy,this.arena) &&
           distance(actor,actor.enemy)<Math.max(gear[actor.item].range,gear[actor.enemy.item].range) ? actor.enemy : null;
         actor.plan=0;
       }
@@ -269,16 +270,18 @@ export class Match {
     if (o.site && !defending) {
       const angle=a.slot*Math.PI*.76;
       const post={x:o.site.x+68*Math.cos(angle),y:o.site.y+68*Math.sin(angle)};
-      guard=clear(post.x,post.y) ? post : o.site;
+      guard=clear(post.x,post.y,undefined,this.arena) ? post : o.site;
     }
     const urgent = o.site ? guard || o.site : carrying ? this.target : o.dropped;
-    const stops = patrols[Number(defending)];
+    const stops=this.arena.id==='harbor' ? patrols[Number(defending)] :
+      [...this.arena.sites,...[...this.arena.spawn].reverse().map(([x,y])=>({x,y}))];
+    a.patrol%=stops.length;
     if (!urgent && distance(a,stops[a.patrol])<20) {
       a.patrol = (a.patrol+a.patrolStep+stops.length)%stops.length;
       a.plan = 0;
     }
     const canReach = (from,to) => distance(from,to)<gear[from.item].range;
-    if (a.plantDuel && (!a.plantDuel.hp || !visible(a,a.plantDuel) ||
+    if (a.plantDuel && (!a.plantDuel.hp || !visible(a,a.plantDuel,this.arena) ||
         (!canReach(a,a.plantDuel) && !canReach(a.plantDuel,a)))) {
       a.plantDuel=null;
       a.plan=0;
@@ -286,7 +289,7 @@ export class Match {
     a.plan -= dt;
     if (a.plan <= 0) {
       a.plan = .34 + this.random()*.24;
-      const threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b))
+      const threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b,this.arena))
         .sort((left,right)=>distance(a,left)-distance(a,right))[0];
       if (threat!==a.enemy) a.reaction = delay + this.random()*.22;
       a.enemy = threat;
@@ -294,12 +297,12 @@ export class Match {
       const loot = !threat && !urgent && this.nearbyWeapon(a,lootSearchRange,true);
       const destination=a.plantDuel ? (approach ? threat : null) :
         o.site ? urgent : approach ? threat : urgent || loot || stops[a.patrol];
-      a.path=destination && distance(a,destination)>8 ? route(a,destination) : [];
+      a.path=destination && distance(a,destination)>8 ? route(a,destination,this.arena) : [];
     }
 
     while (a.path.length && distance(a,a.path[0])<5) a.path.shift();
     const point = a.path[0];
-    const threat = a.enemy?.hp && visible(a,a.enemy) ? a.enemy : null;
+    const threat = a.enemy?.hp && visible(a,a.enemy,this.arena) ? a.enemy : null;
     const inRange = threat && canReach(a,threat);
     const look = threat || point;
     if (look) {
@@ -310,7 +313,7 @@ export class Match {
         this.fire(a,a.angle+(this.random()*2-1)*spread);
       }
     }
-    if ((carrying && sites.some(site=>distance(a,site)<43)) ||
+    if ((carrying && this.arena.sites.some(site=>distance(a,site)<43)) ||
         (defending && o.site && !a.plantDuel && distance(a,o.site)<44)) {
       this.interact(a,dt);
       return;
@@ -320,7 +323,7 @@ export class Match {
     if (!point) return;
     const angle = Math.atan2(point.y-a.y,point.x-a.x);
     const step = Math.min(distance(a,point),dt*speed*(inRange ? .65 : 1));
-    move(a,Math.cos(angle)*step,Math.sin(angle)*step);
+    move(a,Math.cos(angle)*step,Math.sin(angle)*step,this.arena);
   }
 
   step(dt, command, extraCommands = new Map()) {
@@ -360,7 +363,7 @@ export class Match {
         const inputCommand=controls || {dx:0,dy:0,x:a.x+Math.cos(a.angle),y:a.y+Math.sin(a.angle)};
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
         a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? 175 : 0)-a.speed)*Math.min(1,dt*16);
-        move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt);
+        move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);
         if (inputCommand.fire) this.fire(a,a.angle,inputCommand.rewind);

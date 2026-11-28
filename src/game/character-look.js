@@ -22,6 +22,17 @@ export function uniformColor(team,brightness) {
   return `rgb(${channels.join(',')})`;
 }
 
+export function characterSettings(look,teams=[0,1]) {
+  return `<div class="character-preview">${teams.map(team=>characterFigure(team,look)).join('')}</div>
+    <label class="settings-row">Brightness <input id="look-brightness" type="range" min="0" max="100" step="5" value="${look.brightness}"><output id="brightness-value">${look.brightness}%</output></label>
+    <label class="settings-row">Pattern <select id="look-pattern">${patterns.map((label,i)=>`<option value="${i}" ${look.pattern===i?'selected':''}>${label}</option>`).join('')}</select></label>`;
+}
+
+export function previewLook(overlay,look,teams=[0,1]) {
+  overlay.querySelector('#brightness-value').textContent=look.brightness+'%';
+  overlay.querySelector('.character-preview').innerHTML=teams.map(team=>characterFigure(team,look)).join('');
+}
+
 export function characterFigure(team,value) {
   const {brightness,pattern}=characterLook(value);
   return `<span class="stage-figure custom-figure ${team?'b':'a'}" data-pattern="${pattern}" style="color:${uniformColor(team,brightness)}" aria-hidden="true">

@@ -8,6 +8,7 @@ const compress=promisify(gzip);
 const internetMode=process.argv.includes('--online');
 const port=internetMode ? Number(process.env.PORT || 8080) : lanPort;
 const publicOrigin=internetMode ? new URL(process.env.ONLINE_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).origin : null;
+import { arenas } from '../src/game/arena.js';
 import { characterLook } from '../src/game/character-look.js';
 import { Match,defaultRounds,roundOptions } from '../src/game/match.js';
 
@@ -72,7 +73,7 @@ function start(room) {
   const seats=[...room.clients.values()].flatMap(client=>client.seats);
   const counts=[0,0];
   for (const seat of seats) seat.slot=seat.team*room.size+counts[seat.team]++;
-  room.match=new Match(room.size,seats[0].team,room.level,Math.random,seats.map(seat=>seat.slot),room.rounds);
+  room.match=new Match(room.size,seats[0].team,room.level,Math.random,seats.map(seat=>seat.slot),room.rounds,room.mapId);
   for (const seat of seats) Object.assign(room.match.actors[seat.slot],{name:seat.name,look:seat.look});
   room.sounds=[];
   for (const client of room.clients.values()) client.shots=[];
@@ -85,7 +86,7 @@ function start(room) {
 
 function snapshot(room, client) {
   const clients=[...room.clients.values()];
-  const base={code:room.code,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,
+  const base={code:room.code,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,mapId:room.mapId,
     requests:room.hostToken===client.token ? [...room.requests.values()].filter(request=>!request.outcome && !request.client).map(({id,name})=>({id,name})) : [],
     team:client.seats[0].team,look:client.seats[0].look,pausedBy:room.pausedBy,notices:room.notices,
     players:clients.flatMap(peer=>peer.seats.map(seat=>({name:seat.name,team:seat.team,look:seat.look}))),
@@ -117,7 +118,7 @@ function api(path, data) {
     if (rooms.size>=40) fail('The LAN server is full. Try again in a moment.',503);
     let id=code();
     while (rooms.has(id)) id=code();
-    const room={code:id,size:5,rounds:defaultRounds,level:'Standard',nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
+    const room={code:id,size:5,mapId:'harbor',rounds:defaultRounds,level:'Standard',nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
     const client=join(room,data.name,data.look);
     room.hostToken=client.token;
     rooms.set(id,room);
@@ -216,6 +217,9 @@ function api(path, data) {
       if ([0,1].some(team=>players.filter(seat=>seat.team===team).length>data.size)) fail('The match size is too small for this room.');
       const rounds=data.rounds ?? room.rounds;
       if (!roundOptions.includes(rounds)) fail('Invalid round count.');
+      const mapId=data.mapId ?? room.mapId;
+      if (!arenas.some(arena=>arena.id===mapId)) fail('Invalid map.');
+      room.mapId=mapId;
       room.rounds=rounds;
       room.size=data.size;
       room.level=data.level;

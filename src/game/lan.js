@@ -1,16 +1,17 @@
 import './strike.css';
 import './lan.css';
-import { characterFigure,characterLook,patterns } from './character-look.js';
+import { characterFigure,characterLook,characterSettings,previewLook } from './character-look.js';
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match,gear } from './match.js';
-import { width,height,sides,colors,wallDistance } from './arena.js';
+import { width,height,sides,colors,wallDistance,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,roundStepper,scoreboardTable } from './match-controls.js';
+import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
+const mini=document.querySelector('#map'), miniContext=mini.getContext('2d');
 const overlay=document.querySelector('#overlay'), hud=document.querySelector('#hud');
 const board=document.querySelector('#board');
 let lastBoard='';
@@ -126,7 +127,7 @@ function accept(next) {
     audio.play(sound.name,{bot:remoteShot,volume:remoteShot ? Math.max(0,.55-gap/1100) : 1});
   }
   view=Object.assign(Object.create(Match.prototype),snapshot,{
-    player:actors[id],traces:internetMode ? snapshot.traces.filter(trace=>trace.shooter!==id) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
+    arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ? snapshot.traces.filter(trace=>trace.shooter!==id) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
     objective:{...objective,actor:actors[objective.actor],carrier:actors[objective.carrier]},
   });
   motion.receive(view);
@@ -154,7 +155,7 @@ function lobby() {
   return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
     ${requests}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
-    <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${touch.settingsMarkup()}${controls}
+    <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${touch.settingsMarkup()}${controls}
     <div class="actions">${state.host?button('Start match','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
 }
 
@@ -179,14 +180,12 @@ function displayScoreboard() {
 
 function customizePanel() {
   const teams=state ? [state.team] : [0,1];
-  const options=(values,current)=>values.map((label,i)=>`<option value="${i}" ${current===i?'selected':''}>${label}</option>`).join('');
-  return panel('Customize character',`<div class="character-preview">${teams.map(team=>characterFigure(team,look)).join('')}</div>
-    <label class="settings-row">Brightness <input id="look-brightness" type="range" min="0" max="100" step="5" value="${look.brightness}"><output id="brightness-value">${look.brightness}%</output></label>
-    <label class="settings-row">Pattern <select id="look-pattern">${options(patterns,look.pattern)}</select></label>
+  return panel('Customize character',`${characterSettings(look,teams)}
     <div class="actions">${button('Done','save-look','primary')}</div>`);
 }
 
 function display() {
+  document.body.classList.toggle('menu-background',!view);
   displayScoreboard();
   audioToggles.show(Boolean(view && !ending));
   let html;
@@ -221,7 +220,7 @@ function display() {
   }
 }
 
-const touch=mountTouchControls(canvas,()=>schedulePoll(0));
+const touch=mountTouchControls(canvas,()=>schedulePoll(0),audioToggles.panel);
 let camera=null;
 
 function controlsNow() {
@@ -313,8 +312,7 @@ overlay.addEventListener('input',event=>{
   if (event.target.id==='room-code') roomCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
   if (event.target.id==='look-brightness') {
     look=characterLook({...look,brightness:Number(event.target.value)});
-    document.querySelector('#brightness-value').textContent=look.brightness+'%';
-    document.querySelector('.character-preview').innerHTML=(state ? [state.team] : [0,1]).map(team=>characterFigure(team,look)).join('');
+    previewLook(overlay,look,state ? [state.team] : [0,1]);
   }
 });
 overlay.addEventListener('change',event=>{
@@ -359,6 +357,7 @@ overlay.addEventListener('click',event=>{
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
   if (action==='ready') touch.enterFullscreen();
   if (action==='start' || action==='leave' || action==='pause' || action==='ready') act(action);
+  if (action==='map-prev' || action==='map-next') act('settings',{size:state.size,level:state.level,rounds:state.rounds,mapId:nextMap(state.mapId,action==='map-next'?1:-1)});
   if (action==='round-minus' || action==='round-plus') act('settings',{size:state.size,level:state.level,rounds:state.rounds+(action==='round-plus'?1:-1)});
   if (action.startsWith('team-')) act('team',{team:Number(action.at(-1))});
   if (action.startsWith('buy-')) {
@@ -420,7 +419,7 @@ function predictShot(now, pose, seenTime) {
   pendingShots.set(sequence,actor.item);
   const angle=Math.atan2(pointer.y-pose.y,pointer.x-pose.x);
   const dx=Math.cos(angle),dy=Math.sin(angle);
-  const limit=wallDistance(pose.x,pose.y,dx,dy,item.range);
+  const limit=wallDistance(pose.x,pose.y,dx,dy,item.range,view.arena);
   localBeam={x:pose.x,y:pose.y,bx:pose.x+dx*limit,by:pose.y+dy*limit,team:pose.team,until:now+120};
   audio.play('shot');
   api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).catch(()=>{pendingShots.delete(sequence);display();});
@@ -433,6 +432,7 @@ function frame(now) {
   audio.update(view?.phase==='active' && view.objective.site ? view.objective.clock : null,Boolean(state?.pausedBy));
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active));
+  mini.hidden=!touch.visible();
   if (active || needsPaint) {
     const scene=motion.frame(now,dt,controlsNow());
     if (active && internetMode && scene) {
@@ -441,6 +441,7 @@ function frame(now) {
     }
     camera=touch.camera(canvas,scene?.player,scene?.objective);
     paint(context,scene,active?pointer:null,false,'low',camera);
+    if (!mini.hidden) paint(miniContext,scene,null,true);
     needsPaint=false;
   }
   requestAnimationFrame(frame);

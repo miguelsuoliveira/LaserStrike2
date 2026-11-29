@@ -521,4 +521,28 @@ for (const covered of [false,true]) {
   m.bot(bot,1/60);
   assert.ok(bot.y>reversal);
 }
+{
+  const m=make(2);
+  active(m);
+  const [player,teammate,hunter,other]=m.actors;
+  m.arena={...m.arena,walls:[]};
+  Object.assign(player,{x:70,y:360});
+  Object.assign(hunter,{x:790,y:360,opening:null,plan:0});
+  teammate.hp=0;
+  m.watchLonePlayers(0);
+  m.watchLonePlayers(5);
+  m.bot(hunter,.05);
+  assert.equal(hunter.path.at(-1),player);
+  player.x+=40;
+  m.watchLonePlayers(.1);
+  assert.equal(m.loneWatch[player.team].age,0);
+  m.objective.site={x:890,y:220,name:'A'};
+  Object.assign(hunter,{x:885,y:220,plan:0});
+  Object.assign(other,{x:905,y:220,plan:0});
+  m.bot(other,.05);
+  assert.notEqual(other.path.at(-1),m.objective.site);
+  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-68)<1e-8);
+  m.bot(hunter,.05);
+  assert.equal(m.objective.actor,hunter);
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, width, height, visible, route } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -104,6 +104,7 @@ export class Match {
     this.roundEliminations = 0;
     this.playerRoundEliminations = 0;
     this.announcement = {label:'',time:0,flash:0};
+    this.loneWatch=[null,null];
     this.objective = { site:null, carrier:null, dropped:null, progress:0, actor:null, clock:0 };
     this.target=this.arena.sites[Math.floor(this.random()*this.arena.sites.length)];
     this.openingRotation=this.openingRotation.map(value=>(value+1+Math.floor(this.random()*4))%5);
@@ -117,6 +118,7 @@ export class Match {
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
+        sitePatrol:(a.slot*3)%8,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
@@ -350,25 +352,31 @@ export class Match {
     } else this.finish(a.team,'Relay disabled');
   }
 
+  watchLonePlayers(dt) {
+    const objective=this.objective.site || this.objective.dropped || {x:width/2,y:height/2};
+    const living=this.actors.filter(actor=>actor.hp);
+    for (const team of [0,1]) {
+      const survivors=living.filter(actor=>actor.team===team);
+      const player=survivors[0];
+      if (survivors.length!==1 || !this.humans.has(player) || distance(player,objective)<165) {
+        this.loneWatch[team]=null;
+        continue;
+      }
+      const gap=distance(player,objective);
+      const watch=this.loneWatch[team];
+      if (!watch || watch.player!==player || gap<watch.gap-24) {
+        this.loneWatch[team]={player,gap,age:0};
+      } else watch.age+=dt;
+    }
+  }
+
   bot(a, dt) {
     const [delay,spread,turnRate] = difficulty[this.level];
     const o = this.objective;
     const carrying = o.carrier===a;
     const defending = a.team!==this.attack;
-    let guard=null;
-    if (o.site && !defending) {
-      const angle=a.slot*Math.PI*.76;
-      const post={x:o.site.x+68*Math.cos(angle),y:o.site.y+68*Math.sin(angle)};
-      guard=clear(post.x,post.y,undefined,this.arena) ? post : o.site;
-    }
-    const urgent = o.site ? guard || o.site : carrying ? this.target : o.dropped;
-    const stops=this.arena.id==='harbor' ? patrols[Number(defending)] :
-      [...this.arena.sites,...[...this.arena.spawn].reverse().map(([x,y])=>({x,y}))];
-    a.patrol%=stops.length;
-    if (!urgent && distance(a,stops[a.patrol])<20) {
-      a.patrol = (a.patrol+a.patrolStep+stops.length)%stops.length;
-      a.plan = 0;
-    }
+    const watch=this.loneWatch[1-a.team];
+    const chase=watch?.age>=5 && watch.player.hp ? watch.player : null;
     const canReach = (from,to) => distance(from,to)<gear[from.item].range;
     const duel=a.plantDuel;
     const duelVisible=duel?.hp && visible(a,duel,this.arena);
@@ -378,9 +386,35 @@ export class Match {
       a.plantDuel=null;
       a.plan=0;
     }
+    let defuser=null, guard=null;
+    if (o.site && defending) {
+      defuser=o.actor?.hp ? o.actor : this.actors.filter(bot=>bot.hp && bot.team===a.team &&
+        !this.humans.has(bot) && !bot.plantDuel).sort((left,right)=>distance(left,o.site)-distance(right,o.site))[0];
+    }
+    if (o.site && a!==defuser) {
+      for (let i=0;i<8;i++) {
+        const angle=a.sitePatrol*Math.PI/4;
+        const post={x:o.site.x+68*Math.cos(angle),y:o.site.y+68*Math.sin(angle)};
+        if (clear(post.x,post.y,radius,this.arena) && distance(a,post)>=16) {
+          guard=post;
+          break;
+        }
+        a.sitePatrol=(a.sitePatrol+a.patrolStep+8)%8;
+        a.plan=0;
+      }
+    }
+    const duty=carrying ? this.target : a===defuser ? o.site : null;
+    const urgent=duty || chase || guard || o.dropped;
+    const stops=this.arena.id==='harbor' ? patrols[Number(defending)] :
+      [...this.arena.sites,...[...this.arena.spawn].reverse().map(([x,y])=>({x,y}))];
+    a.patrol%=stops.length;
+    if (!urgent && distance(a,stops[a.patrol])<20) {
+      a.patrol = (a.patrol+a.patrolStep+stops.length)%stops.length;
+      a.plan = 0;
+    }
     if (!a.plantDuel && this.canInteract(a) &&
         ((carrying && this.arena.sites.some(site=>distance(a,site)<43)) ||
-         (defending && o.site && distance(a,o.site)<44))) {
+         (a===defuser && distance(a,o.site)<44))) {
       this.interact(a,dt);
       return;
     }
@@ -391,6 +425,11 @@ export class Match {
     }
     a.contactTime=Math.max(0,a.contactTime-dt);
     const previousEnemy=a.enemy;
+    if (previousEnemy && !previousEnemy.hp) {
+      a.lastContact=null;
+      a.contactTime=0;
+      a.plan=0;
+    }
     if (previousEnemy?.hp && visible(a,previousEnemy,this.arena)) {
       a.lastContact={x:previousEnemy.x,y:previousEnemy.y};
       a.contactTime=4;
@@ -423,9 +462,10 @@ export class Match {
       const search=a.contactTime && a.lastContact && distance(a,a.lastContact)>16 ? a.lastContact : null;
       const target=threat && !a.banking ? threat : search;
       const seekCover=target && (threat || !clearPath(a,target,this.arena));
-      const cover=!urgent && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
+      const cover=(!urgent || chase && !duty) && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
+      const closingIn=chase && threat===chase && !approach;
       const destination=a.plantDuel ? (approach ? threat : null) :
-        urgent || (a.banking ? null : cover || (approach ? threat : null) ||
+        (closingIn && !duty ? cover : urgent) || (a.banking ? null : cover || (approach ? threat : null) ||
           (threat ? null : search || a.opening || loot || stops[a.patrol]));
       a.path=[];
       if (destination && distance(a,destination)>8) {
@@ -510,6 +550,7 @@ export class Match {
       feedback.time=Math.max(0,feedback.time-dt);
       feedback.marker=Math.max(0,feedback.marker-dt);
     }
+    this.watchLonePlayers(dt);
     o.engaged = false;
     const operator=o.actor;
     if (operator && (!operator.hp || (this.humans.has(operator) &&

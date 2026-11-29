@@ -567,4 +567,24 @@ for (const covered of [false,true]) {
     from=point;
   }
 }
+for (const planted of [false,true]) {
+  const m=make(3);
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  const bomb={x:600,y:360,name:'A'};
+  m.objective.site=planted ? bomb : null;
+  m.objective.dropped=planted ? null : bomb;
+  m.objective.carrier=null;
+  const [player,recoverer,otherAttacker,defuser,guard,otherGuard]=m.actors;
+  Object.assign(player,{x:80,y:100});
+  for (const bot of [recoverer,otherAttacker,defuser,guard,otherGuard]) Object.assign(bot,bomb);
+  const handler=planted ? defuser : recoverer;
+  for (let i=0;i<55;i++) {
+    for (const bot of [recoverer,otherAttacker,defuser,guard,otherGuard]) m.bot(bot,1/60);
+  }
+  for (const bot of [recoverer,otherAttacker,defuser,guard,otherGuard]) {
+    const gap=Math.hypot(bot.x-bomb.x,bot.y-bomb.y);
+    assert.ok(bot===handler ? gap<32 : gap>=95, `${planted}: ${bot.name} at ${gap}`);
+  }
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

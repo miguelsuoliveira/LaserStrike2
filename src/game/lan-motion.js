@@ -1,4 +1,4 @@
-import { distance, move } from './arena.js';
+import { distance, move, runSpeed } from './arena.js';
 
 const turnDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 
@@ -60,7 +60,7 @@ export function createLanMotion() {
       let desired=a;
       if (buffered && index===playerIndex) {
         const length=Math.hypot(command.dx,command.dy);
-        localSpeed+=((length?175:0)-localSpeed)*Math.min(1,dt*16);
+        localSpeed+=((length?runSpeed:0)-localSpeed)*Math.min(1,dt*16);
         if (length) move(pose,command.dx/length*localSpeed*dt,command.dy/length*localSpeed*dt,target.arena);
         const gap=distance(pose,a);
         const correction=length ? Math.max(0,gap-22) : gap;
@@ -89,7 +89,7 @@ export function createLanMotion() {
         const ahead=Math.min(.085,Math.max(0,(now-receivedAt)/1000)+.022);
         if (length) {
           desired={x:a.x,y:a.y};
-          move(desired,command.dx/length*175*ahead,command.dy/length*175*ahead,target.arena);
+          move(desired,command.dx/length*runSpeed*ahead,command.dy/length*runSpeed*ahead,target.arena);
         }
         pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);
       } else {

@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, laserPath, bankShot, radius, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, visible, route } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -11,7 +11,7 @@ export const gear = [
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
 
-const difficulty = { Relaxed:[.72,.36,102,1.8], Standard:[.48,.23,125,2.4], Expert:[.3,.15,146,3.1] };
+const difficulty = { Relaxed:[.72,.36,1.8], Standard:[.48,.23,2.4], Expert:[.3,.15,3.1] };
 const patrols = [
   [{x:250,y:355},{x:330,y:86},{x:556,y:133},{x:720,y:350},{x:550,y:594},{x:325,y:642}],
   [{x:1086,y:369},{x:980,y:120},{x:832,y:223},{x:735,y:353},{x:815,y:501},{x:1000,y:592}],
@@ -32,6 +32,38 @@ function clearPath(from,to,arena) {
     if (!clear(from.x+(to.x-from.x)*fraction,from.y+(to.y-from.y)*fraction,undefined,arena)) return false;
   }
   return true;
+}
+
+const coverPositions=new WeakMap();
+function firingPosition(bot,target,arena) {
+  if (!coverPositions.has(arena)) {
+    const spots=[];
+    const gap=radius+6;
+    for (const [x,y,w,h] of arena.walls) {
+      for (const sx of [-1,1]) for (const sy of [-1,1]) {
+        const cx=sx<0 ? x : x+w, cy=sy<0 ? y : y+h;
+        const aroundX={x:cx+sx*gap,y:cy-sy*gap};
+        const aroundY={x:cx-sx*gap,y:cy+sy*gap};
+        if (clear(aroundX.x,aroundX.y,radius,arena) && clear(aroundY.x,aroundY.y,radius,arena)) {
+          spots.push({point:aroundX,shelter:aroundY},{point:aroundY,shelter:aroundX});
+        }
+      }
+    }
+    coverPositions.set(arena,spots);
+  }
+  const range=gear[bot.item].range;
+  const reloading=Boolean(bot.reload);
+  let best=null, bestScore=Infinity;
+  for (const {point,shelter} of coverPositions.get(arena)) {
+    const travel=distance(bot,reloading?shelter:point);
+    const shot=distance(point,target);
+    if (travel>240 || shot>range-12 || !visible(point,target,arena) || visible(shelter,target,arena)) continue;
+    const score=travel+Math.abs(shot-range*.58)*.35;
+    if (score>=bestScore) continue;
+    bestScore=score;
+    best=reloading ? shelter : point;
+  }
+  return best;
 }
 
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
@@ -83,7 +115,7 @@ export class Match {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:100,
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
-        enemy:null, banking:false, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
+        enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
@@ -318,7 +350,7 @@ export class Match {
   }
 
   bot(a, dt) {
-    const [delay,spread,speed,turnRate] = difficulty[this.level];
+    const [delay,spread,turnRate] = difficulty[this.level];
     const o = this.objective;
     const carrying = o.carrier===a;
     const defending = a.team!==this.attack;
@@ -352,6 +384,12 @@ export class Match {
       a.opening=null;
       a.plan=0;
     }
+    a.contactTime=Math.max(0,a.contactTime-dt);
+    const previousEnemy=a.enemy;
+    if (previousEnemy?.hp && visible(a,previousEnemy,this.arena)) {
+      a.lastContact={x:previousEnemy.x,y:previousEnemy.y};
+      a.contactTime=4;
+    }
     a.plan -= dt;
     if (a.plan <= 0) {
       a.plan = .34 + this.random()*.24;
@@ -371,13 +409,21 @@ export class Match {
       a.banking=bank!==null;
       if (threat!==a.enemy) a.reaction = delay + this.random()*.22;
       a.enemy = threat;
+      if (threat && !a.banking) {
+        a.lastContact={x:threat.x,y:threat.y};
+        a.contactTime=4;
+      }
       const approach = threat && !canReach(a,threat) && canReach(threat,a);
       const loot = !threat && !urgent && this.nearbyWeapon(a,lootSearchRange,true);
+      const search=a.contactTime && a.lastContact && distance(a,a.lastContact)>16 ? a.lastContact : null;
+      const target=threat && !a.banking ? threat : search;
+      const seekCover=target && (threat || !clearPath(a,target,this.arena));
+      const cover=!urgent && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
       const destination=a.plantDuel ? (approach ? threat : null) :
-        o.site ? urgent : a.banking ? null : approach ? threat : a.opening || urgent || loot || stops[a.patrol];
+        urgent || (a.banking ? null : cover || (approach ? threat : null) || search || a.opening || loot || stops[a.patrol]);
       a.path=[];
       if (destination && distance(a,destination)>8) {
-        a.path=destination===a.opening && clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
+        a.path=clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
       }
     }
 
@@ -398,9 +444,10 @@ export class Match {
     }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);
     if (upgrade && this.pickUpWeapon(a,upgrade)) a.plan=0;
+    a.speed+=((point ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
     if (!point) return;
     const angle = Math.atan2(point.y-a.y,point.x-a.x);
-    const step = Math.min(distance(a,point),dt*speed*(inRange ? .65 : 1));
+    const step = Math.min(distance(a,point),dt*a.speed);
     move(a,Math.cos(angle)*step,Math.sin(angle)*step,this.arena);
   }
 
@@ -450,7 +497,7 @@ export class Match {
           continue;
         }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
-        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? 175 : 0)-a.speed)*Math.min(1,dt*16);
+        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);

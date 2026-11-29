@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear } from '../src/game/match.js';
-import { arenas, spawn, sites, clear, move, route, laserPath } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
@@ -441,5 +441,35 @@ for (const covered of [false,true]) {
   m.bot(bot,.1);
   assert.equal(target.hp,100-gear[0].damage);
   assert.equal(m.traces.at(-1).points[1].y,0);
+}
+{
+  const m=make(1);
+  active(m);
+  const [player,bot]=m.actors;
+  m.arena={...m.arena,walls:[[150,130,75,120]]};
+  Object.assign(bot,{x:110,y:185,opening:null,enemy:player,plan:0});
+  Object.assign(player,{x:125,y:95});
+  m.bot(bot,1/60);
+  assert.deepEqual(bot.lastContact,{x:125,y:95});
+  Object.assign(player,{x:250,y:185,hp:10});
+  const lastY=bot.y;
+  bot.plan=0;
+  m.bot(bot,1/60);
+  assert.ok(bot.path.length);
+  assert.deepEqual(bot.lastContact,{x:125,y:95});
+  assert.ok(bot.y<lastY);
+}
+{
+  const m=make(1);
+  active(m);
+  const [player,bot]=m.actors;
+  m.arena={...m.arena,walls:[[150,130,75,120]]};
+  Object.assign(bot,{x:110,y:85,opening:null,plan:0,reload:1,speed:runSpeed});
+  Object.assign(player,{x:290,y:95});
+  assert.ok(visible(bot,player,m.arena));
+  const start={x:bot.x,y:bot.y};
+  m.bot(bot,.05);
+  assert.ok(!visible(bot.path.at(-1),player,m.arena));
+  assert.ok(Math.abs(Math.hypot(bot.x-start.x,bot.y-start.y)-runSpeed*.05)<1e-8);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

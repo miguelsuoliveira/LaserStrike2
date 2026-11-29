@@ -1,4 +1,5 @@
 export const width = 1200, height = 720, radius = 13;
+export const runSpeed = 175;
 export const sides = ['Liberals', 'Counter Liberals'];
 export const colors = ['#ffa465', '#6db6ff'];
 export const sites = [{ x: 894, y: 147, name: 'A' }, { x: 894, y: 569, name: 'B' }];

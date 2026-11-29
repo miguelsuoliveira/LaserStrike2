@@ -143,6 +143,13 @@ th,td{padding:5px;text-align:left;border-bottom:1px solid #445350;white-space:no
 .custom-figure[data-pattern="7"] .stage-body{background:radial-gradient(ellipse at 20% 30%,#293d40 0 20%,transparent 21%),radial-gradient(ellipse at 67% 70%,#52675a 0 27%,transparent 28%),currentColor}
 .custom-figure[data-pattern="8"] .stage-body{background:repeating-linear-gradient(142deg,currentColor 0 5px,#475d75 5px 8px,#283640 8px 10px)}
 .custom-figure[data-pattern="3"] .stage-body{background:radial-gradient(circle at 2px 2px,#26333d 0 1px,transparent 1.5px) 0 0/5px 5px,currentColor}
+.custom-figure[data-pattern="9"] .stage-body{background:repeating-conic-gradient(currentColor 0 25%,#26333d 0 50%) 0 0/8px 8px}
+.custom-figure[data-pattern="10"] .stage-body{background:radial-gradient(circle at 4px 4px,currentColor 0 1.5px,transparent 2px) 0 0/8px 9px,repeating-linear-gradient(90deg,#25343e 0 3px,currentColor 3px 4px,#25343e 4px 8px)}
+.custom-figure[data-pattern="11"] .stage-body{background:repeating-linear-gradient(155deg,currentColor 0 5px,#26333d 5px 8px)}
+.custom-figure[data-pattern="12"] .stage-body{background:repeating-radial-gradient(ellipse at 0 90%,#26333d 0 2px,currentColor 3px 4px,#26333d 5px 7px)}
+.custom-figure[data-pattern="13"] .stage-body{background:radial-gradient(circle,currentColor 0 1.5px,transparent 2px) 0 0/7px 8px,radial-gradient(circle,currentColor 0 1.5px,transparent 2px) 3.5px 4px/7px 8px,#26333d}
+.custom-figure[data-pattern="14"] .stage-body{background:#26333d}
+.custom-figure[data-pattern="14"] .stage-body::after{content:"";display:block;width:100%;height:100%;background:currentColor;clip-path:polygon(57% 0,23% 56%,45% 56%,34% 100%,79% 40%,54% 40%)}
 body.menu-background{background:linear-gradient(#081114bb,#081114da),var(--menu-preview) center/cover no-repeat #000}
 body.menu-background #arena{visibility:hidden}
 body.menu-background #overlay:has(.panel){background:none;backdrop-filter:none}

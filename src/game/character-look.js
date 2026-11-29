@@ -1,7 +1,8 @@
 import { colors } from './arena.js';
 
 export const defaultLook={brightness:50,pattern:0};
-export const patterns=['Plain','Stripe','Chevron','Speckle','Glitchy','Retro','Interstellar','Camo','Graffiti'];
+export const patterns=['Plain','Stripe','Chevron','Speckle','Glitchy','Retro','Interstellar','Camo','Graffiti',
+  'Checkerboard','Circuit','Tiger Stripe','Topographic','Hex Mesh','Lightning'];
 
 export function characterLook(value) {
   return {
@@ -15,7 +16,7 @@ const lookKey='laser-strike-character';
 const lookCode=look=>look.brightness+'-'+look.pattern;
 
 export function parseLookCode(code) {
-  const match=/^(\d{1,3})-(\d)$/.exec(code?.trim() ?? '');
+  const match=/^(\d{1,3})-(\d{1,2})$/.exec(code?.trim() ?? '');
   if (!match) return null;
   const brightness=Number(match[1]), pattern=Number(match[2]);
   if (brightness>100 || brightness%5 || pattern>=patterns.length) return null;
@@ -82,7 +83,7 @@ export function characterSettings(look,teams=[0,1]) {
   return `<div class="character-preview">${teams.map(team=>characterFigure(team,look)).join('')}</div>
     <label class="settings-row">Brightness <input id="look-brightness" type="range" min="0" max="100" step="5" value="${look.brightness}"><output id="brightness-value">${look.brightness}%</output></label>
     <label class="settings-row">Pattern <select id="look-pattern">${patterns.map((label,i)=>`<option value="${i}" ${look.pattern===i?'selected':''}>${label}</option>`).join('')}</select></label>
-    <label class="settings-row">Character code <input id="character-code" value="${lookCode(look)}" maxlength="5" size="5" autocomplete="off"></label>
+    <label class="settings-row">Character code <input id="character-code" value="${lookCode(look)}" maxlength="6" size="6" autocomplete="off"></label>
     <button type="button" data-action="apply-character-code">Apply code</button>`;
 }
 

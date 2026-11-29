@@ -52,7 +52,34 @@ function makeSprite(team, stride, brightness, pattern) {
     [[-10,-6,2,2],[-6,-3,1,1],[-9,-1,2,4],[-10,0,4,2],[-6,5,2,2]],
     [[-12,-6,5,4],[-8,-2,5,3],[-12,1,6,2],[-7,3,4,3]],
     [[-11,-6,2,10],[-9,-4,3,2],[-8,-2,4,2],[-7,0,3,4],[-10,4,3,2]],
+    [[-11,-6,3,3],[-5,-6,3,3],[-8,-3,3,3],[-11,0,3,3],[-5,0,3,3],[-8,3,3,3],[-11,6,3,2]],
+    [[-10,-7,2,2],[-9,-5,1,9],[-8,-2,4,1],[-5,-5,2,3],[-11,4,3,2],[-8,4,4,1],[-5,5,2,2]],
+    [],[],[],[],
   ][pattern];
+  if (pattern===11) {
+    for (const y of [-6,-1,4]) shape(accent,[[-11,y],[-8,y+1],[-4,y-1],[-6,y+2],[-11,y+3]]);
+  }
+  if (pattern===12) {
+    c.strokeStyle=accent;
+    c.lineWidth=1;
+    for (const x of [-12,-9,-6]) {
+      c.beginPath();
+      c.moveTo(x+2,-7);
+      c.bezierCurveTo(x-2,-2,x+5,0,x+1,7);
+      c.stroke();
+    }
+  }
+  if (pattern===13) {
+    c.strokeStyle=accent;
+    c.lineWidth=.9;
+    for (const [x,y] of [[-9,-5],[-5,-2],[-9,1],[-5,4],[-9,7]]) {
+      c.beginPath();
+      for (let i=0;i<6;i++) c.lineTo(x+Math.cos(i*Math.PI/3)*2.5,y+Math.sin(i*Math.PI/3)*2.5);
+      c.closePath();
+      c.stroke();
+    }
+  }
+  if (pattern===14) shape(accent,[[-6,-8],[-11,0],[-7,0],[-10,8],[-3,-2],[-7,-2]]);
   if (!pattern) shape('#626866',[[-11,-6],[-7,-7],[-7,7],[-11,6]]);
   for (let i=0;i<marks.length;i++) {
     c.fillStyle=i%3===1 ? uniformColor(team,Math.max(0,brightness-30)) : accent;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear } from '../src/game/match.js';
-import { arenas, spawn, sites, clear, move, route } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route, laserPath } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
@@ -285,7 +285,7 @@ for(let n=1;n<=10;n++) {
   assert.equal(ally.hp,100);
   assert.deepEqual(rivals.slice(0,3).map(a=>a.hp),[70,70,100]);
   assert.equal(m.feedback.damage,60);
-  assert.equal(m.traces[0].bx,180);
+  assert.deepEqual(m.traces[0].points.map(({x})=>Math.round(x)),[50,180,0,95]);
 
   Object.assign(p,{x:50,y:350,cooldown:0,item:0});
   Object.assign(rivals[0],{x:100,y:350});
@@ -293,7 +293,7 @@ for(let n=1;n<=10;n++) {
   Object.assign(rivals[2],{x:380,y:350});
   m.fire(p,0);
   assert.deepEqual(rivals.slice(0,3).map(a=>a.hp),[48,48,100]);
-  assert.equal(m.traces[1].bx,365);
+  assert.equal(m.traces[1].points.at(-1).x,365);
 }
 
 {
@@ -409,5 +409,21 @@ for (const covered of [false,true]) {
     assert.equal(m.objective.actor,defuser);
     assert.ok(m.objective.progress>0);
   }
+}
+{
+  const m=make(2);
+  const [shooter,,rival,second]=m.actors;
+  m.arena={walls:[[150,0,20,400]]};
+  Object.assign(shooter,{x:100,y:100});
+  Object.assign(rival,{x:100,y:200});
+  Object.assign(second,{x:50,y:250});
+  m.fire(shooter,Math.PI/4);
+  assert.equal(rival.hp,78);
+  assert.equal(second.hp,78);
+  rival.cooldown=0;
+  m.fire(rival,0);
+  assert.equal(m.traces.at(-1).shooter,2);
+  const points=laserPath(100,100,Math.PI/4,315,m.arena);
+  assert.ok(Math.abs(points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)-315)<1e-5);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

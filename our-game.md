@@ -40,3 +40,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Five-second plant and defuse actions lock movement and shooting, with contextual phone interaction labels.
 - [x] Refined contrast, surface detail, and laser lighting across the three graphics presets.
 - [x] An uncovered defusing bot breaks off to fight the attacker when hit.
+- [x] Lasers bounce off arena walls and can still pierce several targets per shot.

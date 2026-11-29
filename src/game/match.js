@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, wallDistance, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, radius, visible, route } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -211,17 +211,25 @@ export class Match {
     this.onSound?.('shot',{bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
     this.onNetworkSound?.('shot',a);
     a.cooldown = item.interval;
-    const dx = Math.cos(angle), dy = Math.sin(angle);
-    const limit = wallDistance(a.x,a.y,dx,dy,item.range,this.arena);
-    for (const b of this.actors) {
-      if (b===a || !b.hp || a.team===b.team) continue;
-      const pose=rewind?.[this.actors.indexOf(b)] || b;
-      const x=pose.x-a.x,y=pose.y-a.y, along=x*dx+y*dy, cross=x*dy-y*dx;
-      if (along < 0 || Math.abs(cross) > 13) continue;
-      const contact = Math.max(0,along-Math.sqrt(169-cross*cross));
-      if (contact < limit) this.hit(a,b,item.damage);
+    const points=laserPath(a.x,a.y,angle,item.range,this.arena);
+    const hitActors=new Set();
+    for (let i=1;i<points.length;i++) {
+      const from=points[i-1], to=points[i];
+      const length=distance(from,to);
+      if (!length) continue;
+      const dx=(to.x-from.x)/length, dy=(to.y-from.y)/length;
+      for (const [index,b] of this.actors.entries()) {
+        if (!b.hp || a.team===b.team || hitActors.has(b)) continue;
+        const pose=rewind?.[index] || b;
+        const x=pose.x-from.x, y=pose.y-from.y;
+        const along=x*dx+y*dy, cross=x*dy-y*dx;
+        if (along<0 || Math.abs(cross)>radius) continue;
+        if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
+        hitActors.add(b);
+        this.hit(a,b,item.damage);
+      }
     }
-    this.traces.push({x:a.x,y:a.y,bx:a.x+dx*limit,by:a.y+dy*limit,team:a.team,shooter:this.actors.indexOf(a),life:.12});
+    this.traces.push({points,team:a.team,shooter:this.actors.indexOf(a),life:.12});
     if (!a.ammo) this.reload(a);
   }
 

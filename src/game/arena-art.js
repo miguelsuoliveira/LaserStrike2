@@ -162,7 +162,9 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   for (const trace of match.traces) {
     c.strokeStyle=colors[trace.team];
     c.globalAlpha=Math.min(1,trace.life*8);
-    c.beginPath(); c.moveTo(trace.x,trace.y); c.lineTo(trace.bx,trace.by);
+    c.beginPath();
+    c.moveTo(trace.points[0].x,trace.points[0].y);
+    for (const point of trace.points.slice(1)) c.lineTo(point.x,point.y);
     const opacity=c.globalAlpha;
     if (enhanced) {
       c.globalAlpha=opacity*(high ? .24 : .34);

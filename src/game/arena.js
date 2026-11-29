@@ -44,16 +44,50 @@ export function move(actor, dx, dy, arena) {
   if (clear(actor.x, actor.y + dy,radius,arena)) actor.y += dy;
 }
 
-export function wallDistance(x,y,dx,dy,max,arena=arenas[0]) {
-  let limit = max;
+function castWalls(x,y,dx,dy,max,arena) {
+  let limit = max, reflectX=false, reflectY=false;
   for (const [a,b,w,h] of arena.walls) {
     if ((!dx && (x < a || x > a+w)) || (!dy && (y < b || y > b+h))) continue;
     const tx = dx ? [(a-x)/dx, (a+w-x)/dx] : [-Infinity,Infinity];
     const ty = dy ? [(b-y)/dy, (b+h-y)/dy] : [-Infinity,Infinity];
-    const start = Math.max(Math.min(...tx), Math.min(...ty), 0);
-    if (start <= Math.min(Math.max(...tx), Math.max(...ty))) limit = Math.min(limit,start);
+    const enterX=Math.min(...tx), enterY=Math.min(...ty);
+    const start=Math.max(enterX,enterY,0);
+    if (start>limit || start>Math.min(Math.max(...tx),Math.max(...ty))) continue;
+    if (start<limit) {reflectX=false;reflectY=false;}
+    limit=start;
+    reflectX ||= enterX>=enterY-1e-9;
+    reflectY ||= enterY>=enterX-1e-9;
   }
-  return limit;
+  return {limit,reflectX,reflectY};
+}
+
+export function wallDistance(x,y,dx,dy,max,arena=arenas[0]) {
+  return castWalls(x,y,dx,dy,max,arena).limit;
+}
+
+export function laserPath(x,y,angle,range,arena=arenas[0]) {
+  const points=[{x,y}];
+  let dx=Math.cos(angle), dy=Math.sin(angle);
+  const epsilon=1e-6;
+  // Bound repeated zero-distance contacts where wall faces meet.
+  const segmentLimit=24;
+  for (let remaining=range; remaining>epsilon && points.length<=segmentLimit;) {
+    const edgeX=dx>0 ? (width-x)/dx : dx<0 ? -x/dx : Infinity;
+    const edgeY=dy>0 ? (height-y)/dy : dy<0 ? -y/dy : Infinity;
+    const {limit,reflectX,reflectY}=castWalls(x,y,dx,dy,Math.min(remaining,edgeX,edgeY),arena);
+    x+=dx*limit;
+    y+=dy*limit;
+    points.push({x,y});
+    remaining-=limit;
+    if (remaining<=epsilon) break;
+    if (reflectX || Math.abs(limit-edgeX)<epsilon) dx=-dx;
+    if (reflectY || Math.abs(limit-edgeY)<epsilon) dy=-dy;
+    // Step clear of the contact surface before tracing the reflected ray.
+    x+=dx*epsilon;
+    y+=dy*epsilon;
+    remaining-=epsilon;
+  }
+  return points;
 }
 
 export function visible(a,b,arena) {

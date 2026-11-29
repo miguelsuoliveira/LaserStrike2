@@ -4,7 +4,7 @@ import { characterFigure,characterLook,characterSettings,previewLook } from './c
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match,gear } from './match.js';
-import { width,height,sides,colors,wallDistance,arenaFor } from './arena.js';
+import { width,height,sides,colors,laserPath,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
@@ -423,9 +423,8 @@ function predictShot(now, pose, seenTime) {
   const sequence=++shotSequence;
   pendingShots.set(sequence,actor.item);
   const angle=Math.atan2(pointer.y-pose.y,pointer.x-pose.x);
-  const dx=Math.cos(angle),dy=Math.sin(angle);
-  const limit=wallDistance(pose.x,pose.y,dx,dy,item.range,view.arena);
-  localBeam={x:pose.x,y:pose.y,bx:pose.x+dx*limit,by:pose.y+dy*limit,team:pose.team,until:now+120};
+  const points=laserPath(pose.x,pose.y,angle,item.range,view.arena);
+  localBeam={points,team:pose.team,until:now+120};
   audio.play('shot');
   const current=session;
   api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).then(next=>{

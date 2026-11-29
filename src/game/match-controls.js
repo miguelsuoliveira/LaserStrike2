@@ -55,7 +55,7 @@ export function mountAudioToggles(audio) {
   const panel=document.createElement('div');
   panel.className='match-audio';
   panel.hidden=true;
-  panel.setAttribute('aria-label','Match audio');
+  panel.setAttribute('aria-label','Game audio');
   document.body.append(panel);
   const channels={
     music:{label:'Music',enabled:true,set:audio.setMusic},

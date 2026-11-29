@@ -186,7 +186,7 @@ function customizePanel() {
 function display() {
   menuPreview(!view?arenaFor(state?.mapId):null);
   displayScoreboard();
-  audioToggles.show(Boolean(view && !ending));
+  audioToggles.show(!ending && Boolean(view || (!state && !customizing)));
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
   else if (!online) html=panel(title,`<p class="tagline">LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.</p>

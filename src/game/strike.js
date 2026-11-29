@@ -59,7 +59,7 @@ function shop() {
 
 function display() {
   menuPreview(screen!=='match'?arenaFor(mapId):null);
-  audioToggles.show(screen==='match');
+  audioToggles.show(screen==='match' || screen==='menu');
   let html='';
   if (screen==='menu') html=menu();
   if (screen==='customize') html=shell('Customize character',`${characterSettings(look)}${btn('Done','menu',true)}`);

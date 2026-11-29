@@ -69,7 +69,8 @@ function firingPosition(bot,target,arena) {
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
 const objectiveTime = 5, defuseCoverRange = 110;
-const guardRadius=105, siteClearance=62;
+const guardRadii=[height/2,height*.42,height/3], siteClearance=95;
+const guardPosts=12;
 
 function staysOutsideSite(from,to,site) {
   const dx=to.x-from.x, dy=to.y-from.y;
@@ -127,7 +128,7 @@ export class Match {
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
-        sitePatrol:(a.slot*3)%8,
+        sitePatrol:(a.slot*5)%guardPosts,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
@@ -395,29 +396,18 @@ export class Match {
       a.plantDuel=null;
       a.plan=0;
     }
-    let defuser=null, guard=null;
+    let defuser=null;
     if (o.site && defending) {
       defuser=o.actor?.hp ? o.actor : this.actors.filter(bot=>bot.hp && bot.team===a.team &&
         !this.humans.has(bot) && !bot.plantDuel).sort((left,right)=>distance(left,o.site)-distance(right,o.site))[0];
     }
-    if (o.site && a!==defuser) {
-      for (let i=0;i<8;i++) {
-        const angle=a.sitePatrol*Math.PI/4;
-        const post={x:o.site.x+guardRadius*Math.cos(angle),y:o.site.y+guardRadius*Math.sin(angle)};
-        if (clear(post.x,post.y,radius,this.arena) && distance(a,post)>=16 && staysOutsideSite(a,post,o.site)) {
-          guard=post;
-          break;
-        }
-        a.sitePatrol=(a.sitePatrol+a.patrolStep+8)%8;
-        a.plan=0;
-      }
-    }
+    const keepOut=o.site && a!==defuser ? (from,to)=>staysOutsideSite(from,to,o.site) : null;
     const duty=carrying ? this.target : a===defuser ? o.site : null;
-    const urgent=duty || chase || guard || o.dropped;
+    const urgent=duty || chase || o.dropped;
     const stops=this.arena.id==='harbor' ? patrols[Number(defending)] :
       [...this.arena.sites,...[...this.arena.spawn].reverse().map(([x,y])=>({x,y}))];
     a.patrol%=stops.length;
-    if (!urgent && distance(a,stops[a.patrol])<20) {
+    if (!urgent && !keepOut && distance(a,stops[a.patrol])<20) {
       a.patrol = (a.patrol+a.patrolStep+stops.length)%stops.length;
       a.plan = 0;
     }
@@ -471,17 +461,26 @@ export class Match {
       const search=a.contactTime && a.lastContact && distance(a,a.lastContact)>16 ? a.lastContact : null;
       const target=threat && !a.banking ? threat : search;
       const seekCover=target && (threat || !clearPath(a,target,this.arena));
-      const cover=(!urgent || chase && !duty) && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
+      const cover=(!urgent && !keepOut || chase && !duty) && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
       const closingIn=chase && threat===chase && !approach;
       const destination=a.plantDuel ? (approach ? threat : null) :
         (closingIn && !duty ? cover : urgent) || (a.banking ? null : cover || (approach ? threat : null) ||
-          (threat ? null : search || a.opening || loot || stops[a.patrol]));
-      a.path=[];
-      if (destination && distance(a,destination)>8) {
-        a.path=clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
-        if (destination===guard && a.path.some((point,index,path)=>!staysOutsideSite(path[index-1] || a,point,o.site))) {
-          a.path=[];
-          a.sitePatrol=(a.sitePatrol+a.patrolStep+8)%8;
+          (threat || keepOut ? null : search || a.opening || loot || stops[a.patrol]));
+      const pathTo=point=>clearPath(a,point,this.arena) && (!keepOut || keepOut(a,point)) ?
+        [point] : route(a,point,this.arena,keepOut);
+      a.path=destination && distance(a,destination)>8 ? pathTo(destination) : [];
+      if (keepOut && !a.path.length && !a.plantDuel && !closingIn && !a.banking) {
+        for (const range of guardRadii) {
+          for (let i=0;i<guardPosts;i++) {
+            const angle=(a.sitePatrol+i*a.patrolStep)*2*Math.PI/guardPosts;
+            const post={x:o.site.x+range*Math.cos(angle),y:o.site.y+range*Math.sin(angle)};
+            if (distance(a,post)<24 || !clear(post.x,post.y,radius,this.arena)) continue;
+            a.path=pathTo(post);
+            if (!a.path.length) continue;
+            a.sitePatrol=(a.sitePatrol+i*a.patrolStep+guardPosts)%guardPosts;
+            break;
+          }
+          if (a.path.length) break;
         }
       }
     }
@@ -539,7 +538,8 @@ export class Match {
     a.speed+=((direction ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
     if (!direction) return;
     const step=Math.min(separating ? Infinity : travel,dt*a.speed);
-    move(a,dx/direction*step,dy/direction*step,this.arena);
+    const next={x:a.x+dx/direction*step,y:a.y+dy/direction*step};
+    if (!keepOut || keepOut(a,next)) move(a,next.x-a.x,next.y-a.y,this.arena);
   }
 
   step(dt, command, extraCommands = new Map()) {

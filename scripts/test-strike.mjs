@@ -339,7 +339,7 @@ for(let n=1;n<=10;n++) {
   assert.equal(defender.plantDuel,guard);
   assert.equal(m.objective.progress,0);
   m.bot(patroller,.1);
-  assert.ok(Math.hypot(patroller.path.at(-1).x-site.x,patroller.path.at(-1).y-site.y)>95);
+  assert.ok(Math.hypot(patroller.path.at(-1).x-site.x,patroller.path.at(-1).y-site.y)>=239);
   guard.hp=0;
   m.bot(defender,.1);
   assert.equal(defender.plantDuel,null);
@@ -541,8 +541,30 @@ for (const covered of [false,true]) {
   Object.assign(other,{x:905,y:220,plan:0});
   m.bot(other,.05);
   assert.notEqual(other.path.at(-1),m.objective.site);
-  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-105)<1e-8);
+  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-360)<1e-8);
   m.bot(hunter,.05);
   assert.equal(m.objective.actor,hunter);
+}
+{
+  const m=make(2);
+  active(m);
+  const [guard,,rival]=m.actors;
+  m.arena={...m.arena,walls:[]};
+  m.objective.site={x:600,y:360,name:'A'};
+  m.objective.carrier=null;
+  Object.assign(guard,{x:465,y:360,sitePatrol:0,plan:0});
+  Object.assign(rival,{x:1100,y:680});
+  const start={x:guard.x,y:guard.y};
+  m.bot(guard,.05);
+  assert.equal(guard.path.at(-1).x,960);
+  assert.ok(guard.path.some(point=>Math.abs(point.y-360)>=95));
+  let from=start;
+  for (const point of guard.path) {
+    for (let i=0;i<=10;i++) {
+      const x=from.x+(point.x-from.x)*i/10, y=from.y+(point.y-from.y)*i/10;
+      assert.ok(Math.hypot(x-600,y-360)>=95-1e-6);
+    }
+    from=point;
+  }
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

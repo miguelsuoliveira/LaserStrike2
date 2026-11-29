@@ -138,27 +138,28 @@ function neighborsFor(arena) {
   }
   return navigation.get(arena);
 }
-function nearest(point,neighbors,arena) {
+function nearest(point,neighbors,arena,canConnect) {
   let best = Infinity, index = -1;
   for (let i=0;i<nodes.length;i++) {
     if (!neighbors[i].length) continue;
     const d = distance(point,nodes[i]);
-    if (d >= best || !visible(point,nodes[i],arena)) continue;
+    if (d >= best || (canConnect && !canConnect(nodes[i])) || !visible(point,nodes[i],arena)) continue;
     best = d;
     index = i;
   }
   return index;
 }
-export function route(from,to,arena=arenas[0]) {
+export function route(from,to,arena=arenas[0],canTravel) {
   const neighbors=neighborsFor(arena);
-  const start = nearest(from,neighbors,arena), end = nearest(to,neighbors,arena);
+  const start=nearest(from,neighbors,arena,canTravel && (point=>canTravel(from,point)));
+  const end=nearest(to,neighbors,arena,canTravel && (point=>canTravel(point,to)));
   if (start < 0 || end < 0) return [];
   const prev = new Int16Array(nodes.length).fill(-1);
   const queue = [start];
   prev[start] = start;
   for (let i=0;i<queue.length && prev[end]<0;i++) {
     for (const j of neighbors[queue[i]]) {
-      if (prev[j]>=0) continue;
+      if (prev[j]>=0 || (canTravel && !canTravel(nodes[queue[i]],nodes[j]))) continue;
       prev[j] = queue[i];
       queue.push(j);
     }

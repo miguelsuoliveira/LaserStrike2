@@ -90,6 +90,36 @@ export function laserPath(x,y,angle,range,arena=arenas[0]) {
   return points;
 }
 
+export function bankShot(from,to,range,arena) {
+  if (distance(from,to)>=range) return null;
+  const faces=[[0,0,height,false,1],[width,0,height,false,-1],
+    [0,0,width,true,1],[height,0,width,true,-1]];
+  for (const [x,y,w,h] of arena.walls) {
+    faces.push([x,y,y+h,false,-1],[x+w,y,y+h,false,1],
+      [y,x,x+w,true,-1],[y+h,x,x+w,true,1]);
+  }
+  let best=null, shortest=range;
+  for (const [edge,min,max,horizontal,side] of faces) {
+    const start=horizontal ? from.y : from.x;
+    const target=horizontal ? to.y : to.x;
+    if ((start-edge)*side<=0 || (target-edge)*side<=0) continue;
+    const across=horizontal ? from.x : from.y;
+    const targetAcross=horizontal ? to.x : to.y;
+    const normal=2*edge-target-start, parallel=targetAcross-across;
+    const length=Math.hypot(normal,parallel);
+    if (length>=shortest) continue;
+    const bounce=across+parallel*(edge-start)/normal;
+    if (bounce<=min || bounce>=max) continue;
+    const angle=horizontal ? Math.atan2(normal,parallel) : Math.atan2(parallel,normal);
+    const [,contact,exit]=laserPath(from.x,from.y,angle,length,arena);
+    if (!exit || distance(contact,horizontal ? {x:bounce,y:edge} : {x:edge,y:bounce})>1e-4 ||
+        distance(exit,to)>1e-4) continue;
+    best=angle;
+    shortest=length;
+  }
+  return best;
+}
+
 export function visible(a,b,arena) {
   const d = distance(a,b);
   return !d || wallDistance(a.x,a.y,(b.x-a.x)/d,(b.y-a.y)/d,d+1,arena) > d;

@@ -3,6 +3,9 @@
 :root{color-scheme:dark;font:15px system-ui,sans-serif;color:#edf2ef;background:#151b1d;--mint:#4fe5cf}
 body{margin:0;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
 #arena{display:block;width:min(100vw,166.6667dvh);height:auto;max-height:100dvh;cursor:crosshair}
+.arena-margins{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(18px);transform:scale(1.04);z-index:-1}
+body{isolation:isolate}
+body.menu-background .arena-margins,body.touch-match .arena-margins{display:none}
 #overlay,#board,#hud{position:fixed;inset:0;pointer-events:none}
 #overlay,#board{display:grid;place-items:center}
 #overlay:has(.panel),#board:not([hidden]){background:#10191cba;backdrop-filter:blur(5px)}

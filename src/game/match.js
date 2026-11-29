@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, laserPath, radius, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, bankShot, radius, visible, route } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -83,7 +83,7 @@ export class Match {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:100,
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
-        enemy:null, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
+        enemy:null, banking:false, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
@@ -355,14 +355,26 @@ export class Match {
     a.plan -= dt;
     if (a.plan <= 0) {
       a.plan = .34 + this.random()*.24;
-      const threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b,this.arena))
+      let threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b,this.arena))
         .sort((left,right)=>distance(a,left)-distance(a,right))[0];
+      let bank=null;
+      if (!threat) {
+        const rivals=this.actors.filter(b=>b.hp && b.team!==a.team && canReach(a,b))
+          .sort((left,right)=>distance(a,left)-distance(a,right));
+        for (const rival of rivals) {
+          bank=bankShot(a,rival,gear[a.item].range,this.arena);
+          if (bank===null) continue;
+          threat=rival;
+          break;
+        }
+      }
+      a.banking=bank!==null;
       if (threat!==a.enemy) a.reaction = delay + this.random()*.22;
       a.enemy = threat;
       const approach = threat && !canReach(a,threat) && canReach(threat,a);
       const loot = !threat && !urgent && this.nearbyWeapon(a,lootSearchRange,true);
       const destination=a.plantDuel ? (approach ? threat : null) :
-        o.site ? urgent : approach ? threat : a.opening || urgent || loot || stops[a.patrol];
+        o.site ? urgent : a.banking ? null : approach ? threat : a.opening || urgent || loot || stops[a.patrol];
       a.path=[];
       if (destination && distance(a,destination)>8) {
         a.path=destination===a.opening && clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
@@ -371,15 +383,17 @@ export class Match {
 
     while (a.path.length && distance(a,a.path[0])<5) a.path.shift();
     const point = a.path[0];
-    const threat = a.enemy?.hp && visible(a,a.enemy,this.arena) ? a.enemy : null;
-    const inRange = threat && canReach(a,threat);
-    const look = threat || point;
-    if (look) {
-      const desired = Math.atan2(look.y-a.y,look.x-a.x);
+    const enemy=a.enemy?.hp ? a.enemy : null;
+    const threat=enemy && visible(a,enemy,this.arena) ? enemy : null;
+    const bank=a.banking && enemy && !threat ? bankShot(a,enemy,gear[a.item].range,this.arena) : null;
+    const inRange=bank!==null || (threat && canReach(a,threat));
+    const look=threat || point;
+    if (look || bank!==null) {
+      const desired=bank ?? Math.atan2(look.y-a.y,look.x-a.x);
       const maxTurn = turnRate*dt;
       a.angle += Math.max(-maxTurn,Math.min(maxTurn,angleDelta(a.angle,desired)));
-      if (inRange && a.reaction<=0 && Math.abs(angleDelta(a.angle,desired))<.32) {
-        this.fire(a,a.angle+(this.random()*2-1)*spread);
+      if (inRange && a.reaction<=0 && Math.abs(angleDelta(a.angle,desired))<(bank===null ? .32 : .06)) {
+        this.fire(a,a.angle+(this.random()*2-1)*spread*(bank===null ? 1 : .25));
       }
     }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);

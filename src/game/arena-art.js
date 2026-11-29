@@ -5,6 +5,42 @@ import { width,height,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const backgrounds=new WeakMap();
+let marginCanvas, marginContext, marginFrame=0;
+function paintDesktopMargins(canvas,active) {
+  if (canvas.id!=='arena') return;
+  const screenRatio=innerWidth/Math.max(1,innerHeight);
+  const arenaRatio=width/height;
+  if (!active || Math.abs(screenRatio-arenaRatio)<.01) {
+    if (marginCanvas) marginCanvas.hidden=true;
+    marginFrame=0;
+    return;
+  }
+  if (!marginCanvas) {
+    marginCanvas=document.createElement('canvas');
+    marginCanvas.className='arena-margins';
+    marginCanvas.setAttribute('aria-hidden','true');
+    canvas.before(marginCanvas);
+    marginContext=marginCanvas.getContext('2d');
+  }
+  marginCanvas.hidden=false;
+  const now=performance.now();
+  if (now<marginFrame) return;
+  marginFrame=now+120;
+  const size=192;
+  const w=canvas.width,h=canvas.height;
+  marginCanvas.width=marginCanvas.height=size;
+  marginContext.drawImage(canvas,0,0,size,size);
+  const strip=.075;
+  if (screenRatio>arenaRatio) {
+    const margin=size*(1-arenaRatio/screenRatio)/2;
+    marginContext.drawImage(canvas,0,0,w*strip,h,0,0,margin+3,size);
+    marginContext.drawImage(canvas,w*(1-strip),0,w*strip,h,size-margin-3,0,margin+3,size);
+  } else {
+    const margin=size*(1-screenRatio/arenaRatio)/2;
+    marginContext.drawImage(canvas,0,0,w,h*strip,0,0,size,margin+3);
+    marginContext.drawImage(canvas,0,h*(1-strip),w,h*strip,0,size-margin-3,size,margin+3);
+  }
+}
 function backdropFor(arena) {
   if (backgrounds.has(arena)) return backgrounds.get(arena);
   const {walls,spawn,palette}=arena;
@@ -133,7 +169,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   const sx=c.canvas.width/view.w, sy=c.canvas.height/view.h;
   c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy);
   const arena=match?.arena || preview || (match ? arenas[0] : null);
-  if (!arena) {c.fillStyle='#000';c.fillRect(0,0,width,height);return;}
+  if (!arena) {paintDesktopMargins(c.canvas,false);c.fillStyle='#000';c.fillRect(0,0,width,height);return;}
   c.drawImage(backdropFor(arena),0,0);
   const detail=mini ? null : arenaDetail(quality,arena);
   const enhanced=!mini && quality!=='low';
@@ -158,6 +194,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.font='bold 30px system-ui'; c.textAlign='center'; c.fillStyle='#f7ead1';
     c.fillText(site.name,site.x,site.y+10);
   }
+  paintDesktopMargins(c.canvas,Boolean(match && !camera && !document.body.classList.contains('touch-match')));
   if (!match) return;
   for (const trace of match.traces) {
     c.strokeStyle=colors[trace.team];

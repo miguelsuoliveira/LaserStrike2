@@ -426,4 +426,20 @@ for (const covered of [false,true]) {
   const points=laserPath(100,100,Math.PI/4,315,m.arena);
   assert.ok(Math.abs(points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)-315)<1e-5);
 }
+{
+  const m=make(1);
+  active(m);
+  const [target,bot]=m.actors;
+  m.arena={...m.arena,walls:[[170,70,20,80]]};
+  Object.assign(bot,{x:100,y:100,angle:-Math.atan2(200,150),plan:0});
+  Object.assign(target,{x:250,y:100});
+  m.random=()=>.5;
+  m.bot(bot,.1);
+  assert.equal(bot.enemy,target);
+  assert.equal(bot.banking,true);
+  bot.reaction=0;
+  m.bot(bot,.1);
+  assert.equal(target.hp,100-gear[0].damage);
+  assert.equal(m.traces.at(-1).points[1].y,0);
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

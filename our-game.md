@@ -37,3 +37,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Ten-second shop, character customization, online reconnect, and shooter-side hit timing.
 
 - [x] Online shots resolve between world ticks, with immediate confirmation for ready shots.
+- [x] Five-second plant and defuse actions lock movement and shooting, with contextual phone interaction labels.

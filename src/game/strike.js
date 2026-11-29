@@ -190,6 +190,7 @@ function frame(now) {
     touch.consumeFire();
     if (!motion) match.traces.length=0;
   }
+  if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
   camera=touch.camera(canvas,match?.player,match?.objective);
   paint(context,screen==='match'?match:null,match && !paused?pointer:null,false,graphics,camera);
   if (match && screen==='match') paint(minimap,match,null,true);

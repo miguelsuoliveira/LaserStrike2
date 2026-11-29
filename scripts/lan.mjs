@@ -327,7 +327,8 @@ function processShots(room, client) {
   while (client.shots.length && match.phase==='active') {
     const shot=client.shots[0];
     const now=performance.now();
-    const valid=shot.round===match.round && now-shot.at<=400 && actor.hp && !actor.reload;
+    const usingRelay=match.objective.actor===actor || (client.commands[0]?.use && match.canInteract(actor));
+    const valid=shot.round===match.round && now-shot.at<=400 && actor.hp && !actor.reload && !usingRelay;
     const wait=client.nextShotAt-now;
     if (valid && wait>0) {
       client.shotTimer=setTimeout(()=>processShots(room,client),Math.ceil(wait));

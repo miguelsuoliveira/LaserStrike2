@@ -49,6 +49,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   aimStick.hidden=aimMode!=='joystick';
   let firePointer, tapPosition, fireTap=false, visible=false;
   const actions=new Map();
+  const useButton=root.querySelector('[data-key=KeyE]');
   function key(code,down) {window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));}
 
   function stick(element,vector,onChange) {
@@ -184,6 +185,10 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
       } else if (visible && tapPosition && (firePointer!==undefined || fireTap)) {
         Object.assign(pointer,mapPointer(canvas,tapPosition,camera));
       }
+    },
+    setUseLabel(label) {
+      const text=actions.has('KeyE') ? 'Use' : label;
+      if (useButton.textContent!==text) useButton.textContent=text;
     },
     firing:()=>firePointer!==undefined || Boolean(aim.x || aim.y) || fireTap,
     consumeFire:()=>{fireTap=false;},

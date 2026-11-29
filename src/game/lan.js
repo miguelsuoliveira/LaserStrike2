@@ -409,6 +409,11 @@ function predictedAmmo(actor) {
 
 function predictShot(now, pose, seenTime) {
   const actor=view.player;
+  if (view.objective.actor===actor || (keys.has('KeyE') && view.canInteract(actor))) {
+    firePressed=false;
+    touch.consumeFire();
+    return;
+  }
   if (!(held || firePressed || touch.firing()) || !actor.hp || actor.reload || keys.has('KeyR') ||
       !predictedAmmo(actor) || now<nextShotAt) return;
   const item=gear[actor.item];
@@ -441,7 +446,13 @@ function frame(now) {
   touch.show(Boolean(active));
   mini.hidden=!touch.visible();
   if (active || needsPaint) {
-    const scene=motion.frame(now,dt,controlsNow());
+    const input=controlsNow();
+    const player=view?.player;
+    if (player && (view.objective.actor===player || (input.use && view.canInteract(player)))) {
+      input.dx=input.dy=0;
+    }
+    if (touch.visible()) touch.setUseLabel(view.useLabel(player));
+    const scene=motion.frame(now,dt,input);
     if (active && internetMode && scene) {
       predictShot(now,scene.player,scene.shotTime);
       if (localBeam && now<localBeam.until) scene.traces=[...scene.traces,{...localBeam,life:(localBeam.until-now)/1000}];

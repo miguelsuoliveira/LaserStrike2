@@ -36,7 +36,7 @@ function clearPath(from,to,arena) {
 
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
-const plantTime = 2, defuseTime = 3;
+const objectiveTime = 5;
 const angleDelta = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const names = ['Iris','Atlas','Mica','Aster','Vale','Dune','Cove','Echo','Sol','Reef'];
 
@@ -190,7 +190,7 @@ export class Match {
   }
 
   fire(a, angle, rewind) {
-    if (a.cooldown || a.reload) return;
+    if (this.objective.actor===a || a.cooldown || a.reload) return;
     if (!a.ammo) return this.reload(a);
     const item = gear[a.item];
     a.ammo--;
@@ -252,23 +252,34 @@ export class Match {
     return carrier===actor ? this.arena.sites.find(zone=>distance(actor,zone)<55) : null;
   }
 
+  canInteract(actor) {
+    const current=this.objective.actor;
+    return actor.hp && (!current?.hp || current===actor) && this.relaySite(actor);
+  }
+
+  useLabel(actor) {
+    if (!actor?.hp || this.objective.actor===actor) return 'Use';
+    if (this.canInteract(actor)) return this.objective.site ? 'Defuse' : 'Plant';
+    return this.nearbyWeapon(actor) ? 'Pick up' : 'Use';
+  }
+
   objectiveAction() {
     const { actor, site, progress } = this.objective;
     if (!actor?.hp) return null;
-    const duration = site ? defuseTime : plantTime;
-    return { actor, label:site ? 'Defusing' : 'Planting', remaining:duration*(1-progress) };
+    return { actor, label:site ? 'Defusing' : 'Planting', remaining:objectiveTime*(1-progress) };
   }
 
   interact(a, dt) {
     const o = this.objective;
-    if (o.actor && o.actor!==a) return;
-    const activating = !o.site && o.carrier===a;
-    const location = this.relaySite(a);
+    const location = this.canInteract(a);
     if (!location) return;
+    const activating = !o.site;
+    if (o.actor!==a) o.progress=0;
     o.engaged = true;
     o.actor = a;
-    o.progress += dt / (activating ? plantTime : defuseTime);
-    if (o.progress < 1) return;
+    a.speed=0;
+    o.progress += dt / objectiveTime;
+    if (o.progress < 1-1e-9) return;
     o.progress = 0;
     o.actor = null;
     if (activating) {
@@ -310,6 +321,11 @@ export class Match {
       a.plantDuel=null;
       a.plan=0;
     }
+    if (this.canInteract(a) && ((carrying && this.arena.sites.some(site=>distance(a,site)<43)) ||
+        (defending && o.site && !a.plantDuel && distance(a,o.site)<44))) {
+      this.interact(a,dt);
+      return;
+    }
     a.openingTime=Math.max(0,a.openingTime-dt);
     if (a.opening && (o.site || !a.openingTime || distance(a,a.opening)<11)) {
       a.opening=null;
@@ -345,11 +361,6 @@ export class Match {
         this.fire(a,a.angle+(this.random()*2-1)*spread);
       }
     }
-    if ((carrying && this.arena.sites.some(site=>distance(a,site)<43)) ||
-        (defending && o.site && !a.plantDuel && distance(a,o.site)<44)) {
-      this.interact(a,dt);
-      return;
-    }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);
     if (upgrade && this.pickUpWeapon(a,upgrade)) a.plan=0;
     if (!point) return;
@@ -380,6 +391,12 @@ export class Match {
       feedback.marker=Math.max(0,feedback.marker-dt);
     }
     o.engaged = false;
+    const operator=o.actor;
+    if (operator && (!operator.hp || (this.humans.has(operator) &&
+        !(operator===this.player ? command : extraCommands.get(operator))?.use))) {
+      o.actor=null;
+      o.progress=0;
+    }
     for (const trace of this.traces) trace.life -= dt;
     this.traces = this.traces.filter(trace=>trace.life>0);
     for (const a of this.actors) {
@@ -393,14 +410,17 @@ export class Match {
       const controls=a===this.player ? command : extraCommands.get(a);
       if (this.humans.has(a)) {
         const inputCommand=controls || {dx:0,dy:0,x:a.x+Math.cos(a.angle),y:a.y+Math.sin(a.angle)};
+        if (inputCommand.use && this.canInteract(a)) {
+          this.interact(a,dt);
+          continue;
+        }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
         a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? 175 : 0)-a.speed)*Math.min(1,dt*16);
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);
         if (inputCommand.fire) this.fire(a,a.angle,inputCommand.rewind);
-        if (inputCommand.use && this.relaySite(a)) this.interact(a,dt);
-        else if (inputCommand.pickup) this.pickUpWeapon(a);
+        if (inputCommand.pickup) this.pickUpWeapon(a);
       } else this.bot(a,dt);
       if (o.dropped && a.team===this.attack && distance(a,o.dropped)<25) {
         o.carrier = a;

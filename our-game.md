@@ -50,3 +50,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] A planting bot cancels and fights back when hit, then starts planting again once clear.
 - [x] Bots spread out around teammates, sidestep during fights, and still follow cover routes.
 - [x] Bots patrol around a planted relay, assign one defuser, and hunt a lone player who stays away from the objective.
+- [x] Bomb-site patrols keep a wider ring and avoid cutting through the bomb.

@@ -339,7 +339,7 @@ for(let n=1;n<=10;n++) {
   assert.equal(defender.plantDuel,guard);
   assert.equal(m.objective.progress,0);
   m.bot(patroller,.1);
-  assert.ok(Math.hypot(patroller.path.at(-1).x-site.x,patroller.path.at(-1).y-site.y)<=69);
+  assert.ok(Math.hypot(patroller.path.at(-1).x-site.x,patroller.path.at(-1).y-site.y)>95);
   guard.hp=0;
   m.bot(defender,.1);
   assert.equal(defender.plantDuel,null);
@@ -541,7 +541,7 @@ for (const covered of [false,true]) {
   Object.assign(other,{x:905,y:220,plan:0});
   m.bot(other,.05);
   assert.notEqual(other.path.at(-1),m.objective.site);
-  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-68)<1e-8);
+  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-105)<1e-8);
   m.bot(hunter,.05);
   assert.equal(m.objective.actor,hunter);
 }

@@ -69,6 +69,15 @@ function firingPosition(bot,target,arena) {
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
 const objectiveTime = 5, defuseCoverRange = 110;
+const guardRadius=105, siteClearance=62;
+
+function staysOutsideSite(from,to,site) {
+  const dx=to.x-from.x, dy=to.y-from.y;
+  const projection=((site.x-from.x)*dx+(site.y-from.y)*dy)/(dx*dx+dy*dy || 1);
+  const t=Math.max(0,Math.min(1,projection));
+  const nearest=Math.hypot(from.x+dx*t-site.x,from.y+dy*t-site.y);
+  return nearest>=Math.min(siteClearance,distance(from,site))-1e-6;
+}
 const angleDelta = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const names = ['Iris','Atlas','Mica','Aster','Vale','Dune','Cove','Echo','Sol','Reef'];
 
@@ -394,8 +403,8 @@ export class Match {
     if (o.site && a!==defuser) {
       for (let i=0;i<8;i++) {
         const angle=a.sitePatrol*Math.PI/4;
-        const post={x:o.site.x+68*Math.cos(angle),y:o.site.y+68*Math.sin(angle)};
-        if (clear(post.x,post.y,radius,this.arena) && distance(a,post)>=16) {
+        const post={x:o.site.x+guardRadius*Math.cos(angle),y:o.site.y+guardRadius*Math.sin(angle)};
+        if (clear(post.x,post.y,radius,this.arena) && distance(a,post)>=16 && staysOutsideSite(a,post,o.site)) {
           guard=post;
           break;
         }
@@ -470,6 +479,10 @@ export class Match {
       a.path=[];
       if (destination && distance(a,destination)>8) {
         a.path=clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
+        if (destination===guard && a.path.some((point,index,path)=>!staysOutsideSite(path[index-1] || a,point,o.site))) {
+          a.path=[];
+          a.sitePatrol=(a.sitePatrol+a.patrolStep+8)%8;
+        }
       }
     }
 

@@ -1,6 +1,6 @@
 import './strike.css';
 import './lan.css';
-import { characterFigure,characterLook,characterSettings,previewLook } from './character-look.js';
+import { applyCharacterCode,carryCharacterLook,characterFigure,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match,gear } from './match.js';
@@ -30,7 +30,7 @@ const keys=new Set(), pointer={x:600,y:360};
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 let inviteBase, internetMode=false;
 let pendingJoin=null, joinTimer;
-let customizing=false, look=characterLook(), rejoinOffer=null, storedSession=null;
+let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
 let name='', roomCode=(new URLSearchParams(location.search).get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -101,7 +101,6 @@ function accept(next) {
   if (state?.code===next.code && next.serial<state.serial) return;
   if (next.pausedBy!==state?.pausedBy) stopInput();
   state=next;
-  if (next.look && !customizing) look=characterLook(next.look);
   if (internetMode && next.match?.phase==='results') rememberRoom(null);
   for (const note of next.notices || []) {
     if (note.id<=lastNotice) continue;
@@ -307,18 +306,20 @@ async function act(action,data) {
   display();
 }
 
+watchCharacterLook(saved=>{look=saved;display();});
 overlay.addEventListener('input',event=>{
+  if (event.target.id==='character-code') event.target.setCustomValidity('');
   if (event.target.id==='player-name') name=event.target.value;
   if (event.target.id==='room-code') roomCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
   if (event.target.id==='look-brightness') {
-    look=characterLook({...look,brightness:Number(event.target.value)});
+    look=saveCharacterLook({...look,brightness:Number(event.target.value)});
     previewLook(overlay,look,state ? [state.team] : [0,1]);
   }
 });
 overlay.addEventListener('change',event=>{
   if (event.target.id==='mobile-aim') {touch.setAimMode(event.target.value);display();return;}
   if (event.target.id==='look-pattern') {
-    look=characterLook({...look,pattern:Number(event.target.value)});
+    look=saveCharacterLook({...look,pattern:Number(event.target.value)});
     display();
   }
   if (event.target.closest('#room-settings')) {
@@ -352,6 +353,12 @@ overlay.addEventListener('click',event=>{
     act('join-decision',{id,accept:decision==='accept'});
   }
   if (action==='customize') {customizing=true;display();}
+  if (action==='apply-character-code') {
+    const imported=applyCharacterCode(overlay);
+    if (!imported) return;
+    look=imported;
+    display();
+  }
   if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
@@ -472,7 +479,7 @@ try {
     const response=await fetch('/lan-host',{signal:AbortSignal.timeout(2500)});
     if (response.ok) {
       const {url}=await response.json();
-      if (url && new URL(url).origin!==location.origin) location.replace(url);
+      if (url && new URL(url).origin!==location.origin) location.replace(carryCharacterLook(url));
     }
   } catch {}
 }

@@ -206,7 +206,7 @@ function api(path, data) {
     room.clock=performance.now();
     for (const peer of room.clients.values()) {peer.commands=[];clearShots(peer);}
   } else if (path==='look') {
-    if (room.match) fail('Customize before the match starts.',409);
+    if (room.match && room.match.phase!=='results') fail('Customize before the match starts.',409);
     client.seats[0].look=characterLook(data.look);
   } else if (path==='team') {
     if (room.match) fail('Teams are locked once the match starts.',409);

@@ -1,5 +1,5 @@
 import './strike.css';
-import { characterLook,characterSettings,previewLook } from './character-look.js';
+import { applyCharacterCode,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match, gear, defaultRounds } from './match.js';
@@ -28,7 +28,7 @@ function resizeArena() {
 
 resizeArena();
 const keys=new Set(), pointer={x:600,y:360};
-let mapId='harbor', look=characterLook();
+let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
 let pickupPressed=false;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
@@ -119,6 +119,11 @@ overlay.addEventListener('click',event=>{
   if (action==='plus') size=Math.min(10,size+1);
   if (action==='map-prev' || action==='map-next') mapId=nextMap(mapId,action==='map-next'?1:-1);
   if (action==='customize') screen='customize';
+  if (action==='apply-character-code') {
+    const imported=applyCharacterCode(overlay);
+    if (!imported) return;
+    look=imported;
+  }
   if (action==='teams') screen='teams';
   if (action==='menu') {screen='menu';match=null;paused=false;}
   if (action==='settings') {settingsFrom=screen;screen='settings';}
@@ -135,14 +140,16 @@ overlay.addEventListener('click',event=>{
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
   display();
 });
+watchCharacterLook(saved=>{look=saved;display();});
 overlay.addEventListener('input',event=>{
+  if (event.target.id==='character-code') event.target.setCustomValidity('');
   if (event.target.id==='look-brightness') {
-    look=characterLook({...look,brightness:Number(event.target.value)});
+    look=saveCharacterLook({...look,brightness:Number(event.target.value)});
     previewLook(overlay,look);
   }
 });
 overlay.addEventListener('change',event=>{
-  if (event.target.id==='look-pattern') {look=characterLook({...look,pattern:Number(event.target.value)});display();}
+  if (event.target.id==='look-pattern') {look=saveCharacterLook({...look,pattern:Number(event.target.value)});display();}
   if (event.target.id==='mobile-aim') touch.setAimMode(event.target.value);
   if (event.target.id==='difficulty') {
     level=event.target.value;

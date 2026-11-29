@@ -21,10 +21,11 @@ export function createLanMotion() {
     }
     if (buffer) {
       clockOffset=Math.min(clockOffset,now-view.serverTime);
-      if (previousArrival) spacing=spacing*.88+Math.min(250,now-previousArrival)*.12;
-      previousArrival=now;
-      if (!history.length || view.serverTime>history.at(-1).time) {
-        history.push({time:view.serverTime,actors:view.actors});
+      const time=view.worldTime ?? view.serverTime;
+      if (!history.length || time>history.at(-1).time) {
+        if (previousArrival) spacing=spacing*.88+Math.min(250,now-previousArrival)*.12;
+        previousArrival=now;
+        history.push({time,actors:view.actors});
         if (history.length>16) history.shift();
       }
     }

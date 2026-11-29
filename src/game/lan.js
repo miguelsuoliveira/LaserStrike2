@@ -422,7 +422,14 @@ function predictShot(now, pose, seenTime) {
   const limit=wallDistance(pose.x,pose.y,dx,dy,item.range,view.arena);
   localBeam={x:pose.x,y:pose.y,bx:pose.x+dx*limit,by:pose.y+dy*limit,team:pose.team,until:now+120};
   audio.play('shot');
-  api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).catch(()=>{pendingShots.delete(sequence);display();});
+  const current=session;
+  api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).then(next=>{
+    if (session===current && next.code) accept(next);
+  }).catch(()=>{
+    if (session!==current) return;
+    pendingShots.delete(sequence);
+    display();
+  });
   display();
 }
 

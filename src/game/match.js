@@ -412,9 +412,13 @@ export class Match {
       o.clock = Math.max(0,o.clock-dt);
       if (!o.clock) this.finish(this.attack,'Relay transmitted');
     } else if (!this.time) this.finish(1-this.attack,'Time expired');
+    this.checkElimination();
+  }
+
+  checkElimination() {
     const alive = this.alive();
     if (!alive[1-this.attack]) this.finish(this.attack,'Opposing team eliminated');
-    if (!alive[this.attack] && !o.site) this.finish(1-this.attack,'Opposing team eliminated');
+    if (!alive[this.attack] && !this.objective.site) this.finish(1-this.attack,'Opposing team eliminated');
   }
 
   alive() {

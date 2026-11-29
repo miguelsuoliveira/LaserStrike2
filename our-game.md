@@ -35,3 +35,5 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] LAN rooms show and enforce the current total player limit.
 - [x] Shared ready flow, round steppers, in-match audio controls, and LAN hit feedback.
 - [x] Ten-second shop, character customization, online reconnect, and shooter-side hit timing.
+
+- [x] Online shots resolve between world ticks, with immediate confirmation for ready shots.

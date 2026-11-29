@@ -174,10 +174,12 @@ async function lanRoom() {
   if (internetMode) {
     assert.equal((await snapshot(host)).match.actors[guestSlot].ammo,9);
     assert.ok(releaseShot);
-    const serverConfirm=guest.waitForResponse(async response=>response.url().endsWith('/lan-api/sync') && response.ok() && (await response.json()).shotAck>0);
+    const serverConfirm=guest.waitForResponse(async response=>response.url().endsWith('/lan-api/fire') && response.ok());
     releaseShot();
     const confirmed=await serverConfirm;
-    assert.equal((await confirmed.json()).match.actors[guestSlot].ammo,8);
+    const shotResult=await confirmed.json();
+    assert.ok(shotResult.shotAck>0);
+    assert.equal(shotResult.match.actors[guestSlot].ammo,8);
     await guest.reload();
     await guest.getByRole('heading',{name:'Rejoin your match?'}).waitFor();
     await button(guest,'Rejoin').click();

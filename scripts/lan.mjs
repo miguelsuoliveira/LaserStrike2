@@ -50,6 +50,7 @@ function removeClient(room, client, now=Date.now(), accidental=false) {
     const {kills,deaths,assists,damage}=actor;
     room.detached.set(client.token,{client,until:now+90000,stats:{kills,deaths,assists,damage}});
   }
+  clearShots(client);
   room.clients.delete(client.token);
   if (wasHost && !replace) {
     room.endedAt=now;
@@ -76,7 +77,10 @@ function start(room) {
   room.match=new Match(room.size,seats[0].team,room.level,Math.random,seats.map(seat=>seat.slot),room.rounds,room.mapId);
   for (const seat of seats) Object.assign(room.match.actors[seat.slot],{name:seat.name,look:seat.look});
   room.sounds=[];
-  for (const client of room.clients.values()) client.shots=[];
+  for (const client of room.clients.values()) {
+    clearShots(client);
+    client.shotRound=0;
+  }
   room.match.onNetworkSound=(name,actor)=>{
     room.sounds.push({id:++room.soundId,name,actor:actor ? room.match.actors.indexOf(actor) : -1,x:actor?.x,y:actor?.y,at:Date.now()});
     if (room.sounds.length>48) room.sounds.shift();
@@ -100,7 +104,7 @@ function snapshot(room, client) {
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
-  base.match={serverTime:internetMode ? performance.now() : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
+  base.match={serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
     actors:m.actors.map(({x,y,hp,angle,name,team,slot,ammo,item,credits,reload,bought,kills,deaths,assists,damage,look})=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,
         angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,bought,kills,deaths,assists,damage,look})),
@@ -168,7 +172,11 @@ function api(path, data) {
     client.epoch++;
     client.seen=Date.now();
     client.commands=[];
-    client.shots=[];
+    clearShots(client);
+    if (saved) {
+      client.shotRound=room.match.round;
+      client.nextShotAt=performance.now()+room.match.actors[client.seats[0].slot].cooldown*1000;
+    }
     return {token:client.token,...snapshot(room,client)};
   }
   const client=room.clients.get(data.token);
@@ -196,7 +204,7 @@ function api(path, data) {
     if (!room.match || room.match.phase==='results') fail('There is no active match to pause.',409);
     room.pausedBy=room.pausedBy ? null : client.seats[0].name;
     room.clock=performance.now();
-    for (const peer of room.clients.values()) {peer.commands=[];peer.shots=[];}
+    for (const peer of room.clients.values()) {peer.commands=[];clearShots(peer);}
   } else if (path==='look') {
     if (room.match) fail('Customize before the match starts.',409);
     client.seats[0].look=characterLook(data.look);
@@ -228,13 +236,16 @@ function api(path, data) {
   } else if (path==='fire' && internetMode) {
     const {sequence,round,x,y,seenTime}=data;
     if (!Number.isSafeInteger(sequence) || sequence<=0 || !Number.isFinite(x) || !Number.isFinite(y)) fail('Invalid shot.');
-    if (room.pausedBy || room.match?.phase!=='active' || round!==room.match.round) fail('The round is closed.',409);
+    if (data.epoch!==client.epoch || room.pausedBy || room.match?.phase!=='active' || round!==room.match.round) fail('The round is closed.',409);
     if (sequence>(client.shotAck || 0) && !client.shots.some(shot=>shot.sequence===sequence)) {
       if (client.shots.length>=8) fail('Too many pending shots.',429);
-      client.shots.push({sequence,round,x:safeNumber(x,0,1200),y:safeNumber(y,0,720),seenTime:Number.isFinite(seenTime) ? Math.max(performance.now()-300,Math.min(performance.now(),seenTime)) : null,at:Date.now()});
+      const now=performance.now();
+      client.shots.push({sequence,round,x:safeNumber(x,0,1200),y:safeNumber(y,0,720),
+        seenTime:Number.isFinite(seenTime) ? Math.max(now-300,Math.min(now,seenTime)) : null,at:now});
       client.shots.sort((a,b)=>a.sequence-b.sequence);
     }
-    return {};
+    processShots(room,client);
+    return sequence<=client.shotAck ? snapshot(room,client) : {};
   } else if (path==='sync') {
     client.commands=client.seats.map((_,i)=>{
       const next=command(data.commands?.[i]);
@@ -294,6 +305,46 @@ function rewindTargets(room, stamp, now) {
   return prev.actors.map((a,i)=>({x:a.x+(next.actors[i].x-a.x)*fraction,y:a.y+(next.actors[i].y-a.y)*fraction}));
 }
 
+function clearShots(client) {
+  clearTimeout(client.shotTimer);
+  client.shotTimer=null;
+  client.shots=[];
+}
+
+function processShots(room, client) {
+  clearTimeout(client.shotTimer);
+  client.shotTimer=null;
+  const match=room.match;
+  if (room.endedAt || room.pausedBy || match?.phase!=='active') {
+    clearShots(client);
+    return;
+  }
+  const actor=match.actors[client.seats[0].slot];
+  if (client.shotRound!==match.round) {
+    client.shotRound=match.round;
+    client.nextShotAt=0;
+  }
+  while (client.shots.length && match.phase==='active') {
+    const shot=client.shots[0];
+    const now=performance.now();
+    const valid=shot.round===match.round && now-shot.at<=400 && actor.hp && !actor.reload;
+    const wait=client.nextShotAt-now;
+    if (valid && wait>0) {
+      client.shotTimer=setTimeout(()=>processShots(room,client),Math.ceil(wait));
+      return;
+    }
+    client.shots.shift();
+    client.shotAck=shot.sequence;
+    if (!valid) continue;
+    // Online humans use a wall-clock cooldown so their shots need no world tick.
+    actor.cooldown=0;
+    actor.angle=Math.atan2(shot.y-actor.y,shot.x-actor.x);
+    match.fire(actor,actor.angle,rewindTargets(room,shot.seenTime,now));
+    client.nextShotAt=now+actor.cooldown*1000;
+    match.checkElimination();
+  }
+}
+
 const tick=setInterval(()=>{
   const now=Date.now(), time=performance.now();
   for (const [id,room] of rooms) {
@@ -320,16 +371,6 @@ const tick=setInterval(()=>{
       client.seats.forEach((seat,i)=>{
         const actor=m.actors[seat.slot];
         const input=now-client.seen<450 ? client.commands[i] : undefined;
-        const shot=internetMode ? client.shots[0] : undefined;
-        if (shot && (shot.round!==m.round || m.phase!=='active' || now-shot.at>400 || !actor.hp || actor.reload || actor.cooldown<=dt)) {
-          client.shots.shift();
-          client.shotAck=shot.sequence;
-          if (shot.round===m.round && m.phase==='active' && now-shot.at<=400 && actor.hp && !actor.reload) {
-            commands.set(actor,{...command(input),x:shot.x,y:shot.y,fire:true,reload:false,rewind:rewindTargets(room,shot.seenTime,time)});
-            if (input) input.pickup=false;
-            return;
-          }
-        }
         if (input) {
           commands.set(actor,{...input});
           input.pickup=false;

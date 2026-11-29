@@ -116,6 +116,7 @@ export class Match {
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
+        strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
@@ -424,7 +425,8 @@ export class Match {
       const seekCover=target && (threat || !clearPath(a,target,this.arena));
       const cover=!urgent && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
       const destination=a.plantDuel ? (approach ? threat : null) :
-        urgent || (a.banking ? null : cover || (approach ? threat : null) || search || a.opening || loot || stops[a.patrol]);
+        urgent || (a.banking ? null : cover || (approach ? threat : null) ||
+          (threat ? null : search || a.opening || loot || stops[a.patrol]));
       a.path=[];
       if (destination && distance(a,destination)>8) {
         a.path=clearPath(a,destination,this.arena) ? [destination] : route(a,destination,this.arena);
@@ -432,13 +434,14 @@ export class Match {
     }
 
     while (a.path.length && distance(a,a.path[0])<5) a.path.shift();
-    const point = a.path[0];
+    let point = a.path[0];
     const enemy=a.enemy?.hp ? a.enemy : null;
     const threat=enemy && visible(a,enemy,this.arena) ? enemy : null;
     const bank=a.banking && enemy && !threat ?
       (enemy===duel ? duelBank : bankShot(a,enemy,gear[a.item].range,this.arena)) : null;
     const inRange=bank!==null || (threat && canReach(a,threat));
     const look=threat || point;
+    const ammo=a.ammo;
     if (look || bank!==null) {
       const desired=bank ?? Math.atan2(look.y-a.y,look.x-a.x);
       const maxTurn = turnRate*dt;
@@ -449,11 +452,41 @@ export class Match {
     }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);
     if (upgrade && this.pickUpWeapon(a,upgrade)) a.plan=0;
-    a.speed+=((point ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
-    if (!point) return;
-    const angle = Math.atan2(point.y-a.y,point.x-a.x);
-    const step = Math.min(distance(a,point),dt*a.speed);
-    move(a,Math.cos(angle)*step,Math.sin(angle)*step,this.arena);
+    if (!point && threat && inRange && ammo===a.ammo) {
+      a.strafeTime-=dt;
+      if (a.strafeTime<=0) {
+        a.strafeSide=-a.strafeSide;
+        a.strafeTime=.35+this.random()*.3;
+      }
+      const gap=Math.max(1,distance(a,threat));
+      for (const side of [a.strafeSide,-a.strafeSide]) {
+        const candidate={x:a.x+(threat.y-a.y)*side*20/gap,y:a.y-(threat.x-a.x)*side*20/gap};
+        if (!clear(candidate.x,candidate.y,radius,this.arena) ||
+            !visible(candidate,threat,this.arena) || distance(candidate,threat)>=gear[a.item].range) continue;
+        point=candidate;
+        a.strafeSide=side;
+        break;
+      }
+    }
+
+    const travel=point ? distance(a,point) : 0;
+    let dx=travel ? (point.x-a.x)/travel : 0;
+    let dy=travel ? (point.y-a.y)/travel : 0;
+    let separating=false;
+    for (const ally of this.actors) {
+      if (ally===a || !ally.hp || ally.team!==a.team) continue;
+      const gap=distance(a,ally), spacing=radius*2+5;
+      if (gap>=spacing) continue;
+      const weight=(1-gap/spacing)*2.5;
+      dx+=weight*(gap ? (a.x-ally.x)/gap : Math.sign(a.slot-ally.slot));
+      dy+=weight*(gap ? (a.y-ally.y)/gap : 0);
+      separating=true;
+    }
+    const direction=Math.hypot(dx,dy);
+    a.speed+=((direction ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
+    if (!direction) return;
+    const step=Math.min(separating ? Infinity : travel,dt*a.speed);
+    move(a,dx/direction*step,dy/direction*step,this.arena);
   }
 
   step(dt, command, extraCommands = new Map()) {

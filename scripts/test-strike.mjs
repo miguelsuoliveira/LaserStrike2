@@ -399,7 +399,7 @@ for (const covered of [false,true]) {
     m.bot(defuser,.1);
     assert.equal(defuser.enemy,attacker);
     assert.equal(m.objective.progress,0);
-    defuser.angle=0;
+    defuser.angle=Math.atan2(attacker.y-defuser.y,attacker.x-defuser.x);
     defuser.reaction=0;
     const ammo=defuser.ammo;
     m.bot(defuser,.1);
@@ -489,6 +489,7 @@ for (const covered of [false,true]) {
   m.bot(planter,.1);
   assert.equal(planter.enemy,attacker);
   assert.equal(m.objective.actor,null);
+  planter.angle=Math.atan2(attacker.y-planter.y,attacker.x-planter.x);
   planter.reaction=0;
   const ammo=planter.ammo;
   m.bot(planter,.1);
@@ -497,5 +498,27 @@ for (const covered of [false,true]) {
   m.bot(planter,.1);
   assert.equal(m.objective.actor,planter);
   assert.ok(m.objective.progress>0);
+}
+{
+  const m=make(2);
+  active(m);
+  const [player,,bot,ally]=m.actors;
+  m.arena={...m.arena,walls:[]};
+  Object.assign(player,{x:260,y:350});
+  Object.assign(bot,{x:100,y:350,opening:null,enemy:player,plan:1,reaction:1,strafeSide:1,strafeTime:.4});
+  Object.assign(ally,{x:100,y:350});
+  for (let i=0;i<10;i++) {
+    m.bot(bot,1/60);
+    m.bot(ally,1/60);
+  }
+  assert.ok(Math.hypot(bot.x-ally.x,bot.y-ally.y)>26);
+  Object.assign(ally,{x:1000,y:600});
+  const before=bot.y;
+  m.bot(bot,1/60);
+  assert.ok(bot.y<before);
+  bot.strafeTime=0;
+  const reversal=bot.y;
+  m.bot(bot,1/60);
+  assert.ok(bot.y>reversal);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

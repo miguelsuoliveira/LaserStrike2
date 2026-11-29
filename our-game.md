@@ -47,3 +47,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Added six character patterns and kept older saved character codes compatible.
 - [x] Bots match player speed, search around cover after losing sight, and use obstacle corners for firing and reloading.
 - [x] Main menus in every mode show Music and Sound Effects toggles.
+- [x] A planting bot cancels and fights back when hit, then starts planting again once clear.

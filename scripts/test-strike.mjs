@@ -472,4 +472,30 @@ for (const covered of [false,true]) {
   assert.ok(!visible(bot.path.at(-1),player,m.arena));
   assert.ok(Math.abs(Math.hypot(bot.x-start.x,bot.y-start.y)-runSpeed*.05)<1e-8);
 }
+{
+  const m=make(2,1);
+  active(m);
+  const [planter,ally,attacker]=m.actors;
+  const site=m.target;
+  m.objective.carrier=planter;
+  Object.assign(planter,{x:site.x,y:site.y,angle:0});
+  Object.assign(ally,{x:site.x,y:site.y+20});
+  Object.assign(attacker,{x:site.x+30,y:site.y});
+  m.interact(planter,2);
+  m.hit(attacker,planter,10);
+  assert.equal(m.objective.actor,null);
+  assert.equal(m.objective.progress,0);
+  assert.equal(m.objective.carrier,planter);
+  m.bot(planter,.1);
+  assert.equal(planter.enemy,attacker);
+  assert.equal(m.objective.actor,null);
+  planter.reaction=0;
+  const ammo=planter.ammo;
+  m.bot(planter,.1);
+  assert.equal(planter.ammo,ammo-1);
+  attacker.hp=0;
+  m.bot(planter,.1);
+  assert.equal(m.objective.actor,planter);
+  assert.ok(m.objective.progress>0);
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

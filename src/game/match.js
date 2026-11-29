@@ -191,8 +191,8 @@ export class Match {
     target.hits.set(from, (target.hits.get(from) || 0) + dealt);
     if (target.hp) {
       const o=this.objective;
-      if (o.site && o.actor===target && !this.humans.has(target)) {
-        const covered=this.actors.some(ally=>ally!==target && ally.hp && ally.team===target.team &&
+      if (o.actor===target && !this.humans.has(target)) {
+        const covered=o.site && this.actors.some(ally=>ally!==target && ally.hp && ally.team===target.team &&
           !this.humans.has(ally) && distance(ally,target)<defuseCoverRange && visible(ally,target,this.arena));
         if (!covered) {
           o.actor=null;
@@ -369,13 +369,17 @@ export class Match {
       a.plan = 0;
     }
     const canReach = (from,to) => distance(from,to)<gear[from.item].range;
-    if (a.plantDuel && (!a.plantDuel.hp || !visible(a,a.plantDuel,this.arena) ||
-        (!canReach(a,a.plantDuel) && !canReach(a.plantDuel,a)))) {
+    const duel=a.plantDuel;
+    const duelVisible=duel?.hp && visible(a,duel,this.arena);
+    const duelBank=duel?.hp && !duelVisible ? bankShot(a,duel,gear[a.item].range,this.arena) : null;
+    if (duel && (!duel.hp || (duelBank===null &&
+        (!duelVisible || (!canReach(a,duel) && !canReach(duel,a)))))) {
       a.plantDuel=null;
       a.plan=0;
     }
-    if (this.canInteract(a) && ((carrying && this.arena.sites.some(site=>distance(a,site)<43)) ||
-        (defending && o.site && !a.plantDuel && distance(a,o.site)<44))) {
+    if (!a.plantDuel && this.canInteract(a) &&
+        ((carrying && this.arena.sites.some(site=>distance(a,site)<43)) ||
+         (defending && o.site && distance(a,o.site)<44))) {
       this.interact(a,dt);
       return;
     }
@@ -395,7 +399,7 @@ export class Match {
       a.plan = .34 + this.random()*.24;
       let threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b,this.arena))
         .sort((left,right)=>distance(a,left)-distance(a,right))[0];
-      let bank=null;
+      let bank=duelBank;
       if (!threat) {
         const rivals=this.actors.filter(b=>b.hp && b.team!==a.team && canReach(a,b))
           .sort((left,right)=>distance(a,left)-distance(a,right));
@@ -431,7 +435,8 @@ export class Match {
     const point = a.path[0];
     const enemy=a.enemy?.hp ? a.enemy : null;
     const threat=enemy && visible(a,enemy,this.arena) ? enemy : null;
-    const bank=a.banking && enemy && !threat ? bankShot(a,enemy,gear[a.item].range,this.arena) : null;
+    const bank=a.banking && enemy && !threat ?
+      (enemy===duel ? duelBank : bankShot(a,enemy,gear[a.item].range,this.arena)) : null;
     const inRange=bank!==null || (threat && canReach(a,threat));
     const look=threat || point;
     if (look || bank!==null) {

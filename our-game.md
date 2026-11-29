@@ -43,3 +43,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Lasers bounce off arena walls and can still pierce several targets per shot.
 - [x] Bots use bank shots and desktop match margins pick up blurred colors from the arena edges.
 - [x] Character looks persist across visits and share a browser profile, with a code for separate site addresses.
+- [x] The player ring turns orange while carrying the relay and white after planting.

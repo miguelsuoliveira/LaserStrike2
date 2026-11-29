@@ -229,7 +229,8 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     paintTacticalCharacter(c,a);
     c.restore();
     if (a===match.player || a===o.carrier) {
-      c.strokeStyle=a===match.player?'white':'#ffdf78'; c.lineWidth=2;
+      c.strokeStyle=a===match.player ? (a===o.carrier ? colors[0] : 'white') : '#ffdf78';
+      c.lineWidth=2;
       circle(c,a.x,a.y,17); c.stroke();
     }
     if (a.hp<100) {

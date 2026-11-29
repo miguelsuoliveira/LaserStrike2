@@ -36,7 +36,7 @@ function clearPath(from,to,arena) {
 
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
-const objectiveTime = 5;
+const objectiveTime = 5, defuseCoverRange = 110;
 const angleDelta = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const names = ['Iris','Atlas','Mica','Aster','Vale','Dune','Cove','Echo','Sol','Reef'];
 
@@ -157,7 +157,20 @@ export class Match {
       feedback.marker=.18;
     }
     target.hits.set(from, (target.hits.get(from) || 0) + dealt);
-    if (target.hp) return;
+    if (target.hp) {
+      const o=this.objective;
+      if (o.site && o.actor===target && !this.humans.has(target)) {
+        const covered=this.actors.some(ally=>ally!==target && ally.hp && ally.team===target.team &&
+          !this.humans.has(ally) && distance(ally,target)<defuseCoverRange && visible(ally,target,this.arena));
+        if (!covered) {
+          o.actor=null;
+          o.progress=0;
+          target.plantDuel=from;
+          target.plan=0;
+        }
+      }
+      return;
+    }
     this.weaponDrops.push(this.droppedWeapon(target));
     target.deaths++;
     from.kills++;

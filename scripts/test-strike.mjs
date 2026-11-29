@@ -380,4 +380,34 @@ for (const arena of arenas) {
   }
 }
 
+
+for (const covered of [false,true]) {
+  const m=make(2);
+  active(m);
+  const [attacker,,defuser,ally]=m.actors;
+  const site=sites[0];
+  Object.assign(attacker,site);
+  m.interact(attacker,5);
+  Object.assign(defuser,site);
+  Object.assign(attacker,{x:site.x+24,y:site.y});
+  Object.assign(ally,covered ? {x:site.x,y:site.y+24} : {x:site.x,y:site.y+120});
+  m.interact(defuser,2);
+  m.hit(attacker,defuser,10);
+  assert.equal(m.objective.actor,covered ? defuser : null);
+  assert.equal(m.objective.progress,covered ? .4 : 0);
+  if (!covered) {
+    m.bot(defuser,.1);
+    assert.equal(defuser.enemy,attacker);
+    assert.equal(m.objective.progress,0);
+    defuser.angle=0;
+    defuser.reaction=0;
+    const ammo=defuser.ammo;
+    m.bot(defuser,.1);
+    assert.equal(defuser.ammo,ammo-1);
+    attacker.hp=0;
+    m.bot(defuser,.1);
+    assert.equal(m.objective.actor,defuser);
+    assert.ok(m.objective.progress>0);
+  }
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

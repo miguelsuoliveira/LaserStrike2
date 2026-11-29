@@ -39,3 +39,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Online shots resolve between world ticks, with immediate confirmation for ready shots.
 - [x] Five-second plant and defuse actions lock movement and shooting, with contextual phone interaction labels.
 - [x] Refined contrast, surface detail, and laser lighting across the three graphics presets.
+- [x] An uncovered defusing bot breaks off to fight the attacker when hit.

@@ -12,13 +12,15 @@ function backdropFor(arena) {
   backdrop.width=width;
   backdrop.height=height;
   const art = backdrop.getContext('2d');
-  art.fillStyle='#51443b';
+  art.fillStyle='#302e2c';
   art.fillRect(0,0,width,height);
-  for (let y=0;y<height;y+=24) for (let x=0;x<width;x+=32) {
-    const shade = (x*23+y*31)%17;
-    art.fillStyle=`rgb(${palette[0]+shade},${palette[1]+shade},${palette[2]+shade})`;
-    art.fillRect(x+(y%48?0:1),y,31,23);
-}
+  for (let y=0;y<height;y+=24) {
+    for (let x=y%48 ? 0 : -16;x<width;x+=32) {
+      const shade = Math.abs(x*23+y*31)%11;
+      art.fillStyle=`rgb(${palette[0]+shade},${palette[1]+shade},${palette[2]+shade})`;
+      art.fillRect(x,y,31,23);
+    }
+  }
 for (const [x,y] of spawn) {
   art.fillStyle='#263b3a';
   art.fillRect(x-45,y-85,124,170);
@@ -51,8 +53,8 @@ for (const [x,y] of (arena===arenas[0] ? [[247,360],[888,360]] : arena.sites.map
   art.restore();
 }
 for (const [x,y,w,h] of walls) {
-  art.fillStyle='#292521';
-  art.fillRect(x+5,y+7,w,h);
+  art.fillStyle='#1f2224';
+  art.fillRect(x+3,y+5,w,h);
   art.fillStyle='#bc9168';
   art.fillRect(x,y,w,h);
   art.fillStyle='#743f38';
@@ -61,12 +63,28 @@ for (const [x,y,w,h] of walls) {
     art.fillStyle=i%3?'#9c5545':'#b06451';
     art.fillRect(x+i,y+8,5,h-16);
   }
+  art.fillStyle='#51322d';
+  art.fillRect(x+4,y+h-5,w-8,2);
   art.strokeStyle='#e0b180';
   art.strokeRect(x+1,y+1,w-2,h-2);
 }
 
 backgrounds.set(arena,backdrop);
 return backdrop;
+}
+
+let armedGlow;
+function relayGlow() {
+  if (armedGlow) return armedGlow;
+  armedGlow=document.createElement('canvas');
+  armedGlow.width=armedGlow.height=160;
+  const c=armedGlow.getContext('2d');
+  const light=c.createRadialGradient(80,80,24,80,80,80);
+  light.addColorStop(0,'#ffad687a');
+  light.addColorStop(1,'#ffad6800');
+  c.fillStyle=light;
+  c.fillRect(0,0,160,160);
+  return armedGlow;
 }
 
 const labelWidths=new WeakMap();
@@ -118,22 +136,25 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   if (!arena) {c.fillStyle='#000';c.fillRect(0,0,width,height);return;}
   c.drawImage(backdropFor(arena),0,0);
   const detail=mini ? null : arenaDetail(quality,arena);
-  const high=!mini && quality==='high';
+  const enhanced=!mini && quality!=='low';
+  const high=enhanced && quality==='high';
   if (detail) c.drawImage(detail,0,0,width,height);
   const o=match?.objective;
   for (const site of arena.sites) {
     const armed=o?.site?.name===site.name;
-    if (high) {
-      const light=c.createRadialGradient(site.x,site.y,27,site.x,site.y,73);
-      light.addColorStop(0,armed?'#ffac6075':'#65e8da55');
-      light.addColorStop(1,'#00000000');
-      c.fillStyle=light;
-      c.fillRect(site.x-73,site.y-73,146,146);
+    if (high && armed) c.drawImage(relayGlow(),site.x-80,site.y-80);
+    if (enhanced) {
+      c.strokeStyle=armed?'#ffbe6680':'#92d6cb60';
+      c.lineWidth=1;
+      circle(c,site.x,site.y,58); c.stroke();
     }
     c.fillStyle=armed?'#f0a05088':'#183e3f9e';
     circle(c,site.x,site.y,53); c.fill();
     c.strokeStyle=armed?'#fff08f':'#88c6bd';
     c.lineWidth=2; c.setLineDash([6,6]); c.stroke(); c.setLineDash([]);
+    c.strokeStyle=armed?'#76512d':'#142d30';
+    c.lineWidth=1;
+    circle(c,site.x,site.y,47); c.stroke();
     c.font='bold 30px system-ui'; c.textAlign='center'; c.fillStyle='#f7ead1';
     c.fillText(site.name,site.x,site.y+10);
   }
@@ -142,14 +163,21 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.strokeStyle=colors[trace.team];
     c.globalAlpha=Math.min(1,trace.life*8);
     c.beginPath(); c.moveTo(trace.x,trace.y); c.lineTo(trace.bx,trace.by);
-    if (high) {
-      c.globalAlpha*=.22;
-      c.lineWidth=11;
+    const opacity=c.globalAlpha;
+    if (enhanced) {
+      c.globalAlpha=opacity*(high ? .24 : .34);
+      c.lineWidth=high ? 11 : 6;
       c.stroke();
-      c.globalAlpha=Math.min(1,trace.life*8);
+      c.globalAlpha=opacity;
     }
     c.lineWidth=3;
     c.stroke();
+    if (enhanced) {
+      c.strokeStyle='#fff4de';
+      c.lineWidth=high ? 1.4 : 1;
+      c.globalAlpha=opacity*.8;
+      c.stroke();
+    }
   }
   c.globalAlpha=1;
   for (const a of match.actors) {

@@ -21,9 +21,9 @@ export function arenaDetail(quality,arena=arenas[0]) {
   const c=layer.getContext('2d');
   c.scale(scale,scale);
 
-  c.fillStyle='#ffe7ab19';
+  c.fillStyle='#ffe7ab20';
   for (let y=0;y<height;y+=24) {
-    for (let x=0;x<width;x+=32) {
+    for (let x=y%48 ? 0 : -16;x<width;x+=32) {
       c.fillRect(x+2,y+1,28,1);
       if (high) {
         c.fillRect(x+(x*3+y)%23,y+6+(x+y)%13,2,1);
@@ -44,12 +44,32 @@ export function arenaDetail(quality,arena=arenas[0]) {
     c.closePath();
     c.fill();
   }
+  if (high) {
+    for (const site of arena.sites) {
+      const light=c.createRadialGradient(site.x,site.y,18,site.x,site.y,82);
+      light.addColorStop(0,'#65e8da54');
+      light.addColorStop(1,'#65e8da00');
+      c.fillStyle=light;
+      c.fillRect(site.x-82,site.y-82,164,164);
+    }
+  }
+
   for (const [x,y,w,h] of walls) {
+    const face=c.createLinearGradient(x,y,x,y+h);
+    face.addColorStop(0,'#ffd9a82e');
+    face.addColorStop(1,'#2113214f');
+    c.fillStyle=face;
+    c.fillRect(x+3,y+3,w-6,h-6);
     c.fillStyle='#332826';
     c.fillRect(x,y+h,w,5);
     c.fillRect(x+w,y+4,4,h);
     c.fillStyle='#ffd2a051';
     c.fillRect(x+5,y+3,w-10,2);
+    c.fillStyle='#f2be8290';
+    for (const bolt of [x+7,x+w-9]) {
+      c.fillRect(bolt,y+7,2,2);
+      c.fillRect(bolt,y+h-9,2,2);
+    }
     if (high) {
       c.fillStyle='#2b222449';
       for (let seam=y+16;seam<y+h-10;seam+=13) c.fillRect(x+6,seam,w-12,1);

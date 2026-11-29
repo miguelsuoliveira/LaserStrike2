@@ -8,6 +8,8 @@ export const gear = [
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
 ].map(([name,cost,damage,capacity,interval,range,description]) => ({name,cost,damage,capacity,interval,range,description}));
 
+export const hitFlashDuration=.22;
+
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
 
@@ -125,7 +127,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:100,
-        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0,
+        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0, hitFlash:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
@@ -191,6 +193,7 @@ export class Match {
     if (from.team === target.team || !target.hp) return;
     const dealt = Math.min(target.hp, damage);
     target.hp -= dealt;
+    target.hitFlash=hitFlashDuration;
     if (target===this.player) this.onSound?.('hurt');
     if (this.humans.has(target)) this.onNetworkSound?.('hurt',target);
     from.damage += dealt;
@@ -571,6 +574,7 @@ export class Match {
   }
 
   step(dt, command, extraCommands = new Map()) {
+    for (const actor of this.actors) actor.hitFlash=Math.max(0,actor.hitFlash-dt);
     this.announcement.time = Math.max(0,this.announcement.time-dt);
     this.announcement.flash = Math.max(0,this.announcement.flash-dt);
     if (this.phase==='results') return;

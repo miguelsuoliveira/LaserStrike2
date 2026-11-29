@@ -220,14 +220,16 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   }
   c.globalAlpha=1;
   for (const a of match.actors) {
-    if (!a.hp) continue;
+    const flash=!mini && match.phase!=='results' ? a.hitFlash : 0;
+    if (!a.hp && !flash) continue;
     c.save(); c.translate(a.x,a.y);
     if (mini) {
       c.fillStyle=colors[a.team]; circle(c,0,0,a===match.player?19:12); c.fill();
       c.restore(); continue;
     }
-    paintTacticalCharacter(c,a);
+    paintTacticalCharacter(c,a,flash);
     c.restore();
+    if (!a.hp) continue;
     if (a===match.player || a===o.carrier) {
       c.strokeStyle=a===match.player ? (a===o.carrier ? colors[0] : 'white') : '#ffdf78';
       c.lineWidth=2;
@@ -335,6 +337,17 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     circle(c,pointer.x,pointer.y,8); c.stroke();
     c.beginPath(); c.moveTo(pointer.x-12,pointer.y); c.lineTo(pointer.x+12,pointer.y);
     c.moveTo(pointer.x,pointer.y-12); c.lineTo(pointer.x,pointer.y+12); c.stroke();
+    if (match.player.reload>0) {
+      const x=Math.min(view.x+view.w-29,Math.max(view.x+29,pointer.x));
+      const y=Math.min(view.y+view.h-5,Math.max(view.y+13,pointer.y+22));
+      c.font=camera ? '700 8px system-ui' : '700 11px system-ui';
+      c.textAlign='center';
+      c.lineWidth=3;
+      c.strokeStyle='#182023';
+      c.fillStyle='#f9f5ed';
+      c.strokeText('Reloading',x,y);
+      c.fillText('Reloading',x,y);
+    }
     const feedback=match.feedback;
     if (feedback.marker>0) {
       c.strokeStyle='#ff464f';

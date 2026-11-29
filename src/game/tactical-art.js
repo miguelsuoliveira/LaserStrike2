@@ -1,3 +1,4 @@
+import { hitFlashDuration } from './match.js';
 import { characterLook,uniformColor } from './character-look.js';
 
 const size = 56;
@@ -104,8 +105,9 @@ function makeSprite(team, stride, brightness, pattern) {
 
 const sprites=new Map();
 const motion=new WeakMap();
+const flashSprites=new WeakMap();
 
-export function paintTacticalCharacter(context, actor) {
+export function paintTacticalCharacter(context, actor, flash=0) {
   const previous=motion.get(actor);
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
   const step=moved<45 ? (previous?.step || 0)+moved : 0;
@@ -118,5 +120,20 @@ export function paintTacticalCharacter(context, actor) {
     if (sprites.size>=180) sprites.delete(sprites.keys().next().value);
     sprites.set(key,makeSprite(actor.team,[0,3,-3][pose],brightness,pattern));
   }
-  context.drawImage(sprites.get(key),-size/2,-size/2,size,size);
+  const sprite=sprites.get(key);
+  if (actor.hp) context.drawImage(sprite,-size/2,-size/2,size,size);
+  if (flash>0) {
+    if (!flashSprites.has(sprite)) {
+      const tinted=document.createElement('canvas');
+      tinted.width=tinted.height=sprite.width;
+      const tint=tinted.getContext('2d');
+      tint.drawImage(sprite,0,0);
+      tint.globalCompositeOperation='source-atop';
+      tint.fillStyle='#ff303d';
+      tint.fillRect(0,0,tinted.width,tinted.height);
+      flashSprites.set(sprite,tinted);
+    }
+    context.globalAlpha=.8*Math.min(1,flash/hitFlashDuration);
+    context.drawImage(flashSprites.get(sprite),-size/2,-size/2,size,size);
+  }
 }

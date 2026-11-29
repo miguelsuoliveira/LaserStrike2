@@ -53,3 +53,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Bomb-site patrols keep a wider ring and avoid cutting through the bomb.
 - [x] Guards patrol roughly half a map away and route around the bomb site and obstacles.
 - [x] One bot handles a dropped or planted relay while nearby guards move out and patrol for opponents.
+- [x] Reloading appears below the crosshair, and hit characters briefly flash red.

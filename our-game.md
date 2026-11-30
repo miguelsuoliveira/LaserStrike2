@@ -68,3 +68,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Random fallback power-ups, HUD boost display, scouting and bot-only team sightings, and a larger shadowed district outside the arena.
 - [x] Longer Shotgun range, distinct pellet streaks, and bots sidestep crowded paths.
 - [x] Speed also boosts reload and recharge, and Health increases magazine capacity by 50% rounded up.
+- [x] Both teams’ shotgun pellets render as short electric sparks.

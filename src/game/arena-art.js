@@ -151,6 +151,45 @@ function paintBombArrow(c,player,site,view) {
   c.restore();
 }
 
+function paintElectricPellet(c,trace) {
+  const segments=[];
+  let total=0;
+  for (let i=1;i<trace.points.length;i++) {
+    const from=trace.points[i-1], to=trace.points[i];
+    const length=Math.hypot(to.x-from.x,to.y-from.y);
+    if (!length) continue;
+    segments.push({from,to,length,start:total});
+    total+=length;
+  }
+  if (!total) return;
+  const progress=Math.max(0,Math.min(1,1-trace.life/.12));
+  const head=total*(.24+.76*progress);
+  const tail=Math.max(0,head-25);
+  const opacity=Math.min(1,trace.life*14);
+  for (const {from,to,length,start} of segments) {
+    const begin=Math.max(0,tail-start), end=Math.min(length,head-start);
+    if (end<=begin) continue;
+    const dx=(to.x-from.x)/length, dy=(to.y-from.y)/length;
+    const point=(along,offset)=>[from.x+dx*along-dy*offset,from.y+dy*along+dx*offset];
+    const flicker=Math.sin(progress*22+dx*9+dy*12);
+    const bend=Math.min(3.2,(end-begin)*.15);
+    c.beginPath();
+    c.moveTo(...point(begin,0));
+    c.lineTo(...point(begin+(end-begin)*.28,bend*flicker));
+    c.lineTo(...point(begin+(end-begin)*.56,-bend));
+    c.lineTo(...point(begin+(end-begin)*.78,bend*.58));
+    c.lineTo(...point(end,0));
+    c.strokeStyle=colors[trace.team];
+    c.lineWidth=3.1;
+    c.globalAlpha=opacity*.64;
+    c.stroke();
+    c.strokeStyle='#fff7e2';
+    c.lineWidth=1.1;
+    c.globalAlpha=opacity;
+    c.stroke();
+  }
+}
+
 export function paint(c, match, pointer, mini=false, quality='low', camera=null, preview=null) {
   const view=camera || {x:0,y:0,w:width,h:height};
   const sx=c.canvas.width/view.w, sy=c.canvas.height/view.h;
@@ -185,21 +224,16 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   }
   if (!match) return;
   for (const trace of match.traces) {
+    if (trace.pellet) {
+      paintElectricPellet(c,trace);
+      continue;
+    }
     c.strokeStyle=colors[trace.team];
     c.globalAlpha=Math.min(1,trace.life*8);
     c.beginPath();
     c.moveTo(trace.points[0].x,trace.points[0].y);
     for (const point of trace.points.slice(1)) c.lineTo(point.x,point.y);
     const opacity=c.globalAlpha;
-    if (trace.pellet) {
-      c.setLineDash([9,15]);
-      c.lineDashOffset=(.12-trace.life)*-105;
-      c.lineWidth=1.7;
-      c.stroke();
-      c.setLineDash([]);
-      c.lineDashOffset=0;
-      continue;
-    }
     if (enhanced) {
       c.globalAlpha=opacity*(high ? .24 : .34);
       c.lineWidth=high ? 11 : 6;

@@ -147,7 +147,8 @@ function nearest(point,neighbors,arena,canConnect) {
   let best = Infinity, index = -1;
   for (let i=0;i<nodes.length;i++) {
     if (!neighbors[i].length) continue;
-    const d = distance(point,nodes[i]);
+    const dx=point.x-nodes[i].x, dy=point.y-nodes[i].y;
+    const d=dx*dx+dy*dy;
     if (d >= best || (canConnect && !canConnect(nodes[i])) || !visible(point,nodes[i],arena)) continue;
     best = d;
     index = i;

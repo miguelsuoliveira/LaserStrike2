@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { unpackActors } from '../src/game/lan-wire.js';
 import { createLanMotion } from '../src/game/lan-motion.js';
 
 const browser=await chromium.launch();
@@ -27,7 +28,12 @@ async function pageAt(address=url) {
 }
 const label=(page,value)=>page.getByLabel(value);
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
-const snapshot=async page=>(await page.waitForResponse(res=>res.url().endsWith('/lan-api/sync') && res.ok())).json();
+const snapshot=async page=>{
+  const response=await page.waitForResponse(res=>res.url().endsWith('/lan-api/sync') && res.ok());
+  const state=await response.json();
+  if (state.match?.actorRows) state.match.actors=unpackActors(state.match.actorRows);
+  return state;
+};
 
 async function capacity() {
   const page=await pageAt();
@@ -140,6 +146,9 @@ async function lanRoom() {
   await button(host,'Start').click();
   await guest.getByText(/1 \/ 3 ready/).waitFor();
   assert.equal((await snapshot(host)).match.phase,'buy');
+  const speedster=guest.locator('[data-action=power-speed]');
+  await speedster.click();
+  await guest.waitForFunction(()=>document.querySelector('[data-action=power-speed]')?.getAttribute('aria-pressed')==='true');
   await button(guest,'Start').click();
   await remaining.getByText(/2 \/ 3 ready/).waitFor();
   await button(remaining,'Start').click();
@@ -179,7 +188,7 @@ async function lanRoom() {
     const confirmed=await serverConfirm;
     const shotResult=await confirmed.json();
     assert.ok(shotResult.shotAck>0);
-    assert.equal(shotResult.match.actors[guestSlot].ammo,8);
+    assert.equal(unpackActors(shotResult.match.actorRows)[guestSlot].ammo,8);
     await guest.reload();
     await guest.getByRole('heading',{name:'Rejoin your match?'}).waitFor();
     await button(guest,'Rejoin').click();
@@ -239,6 +248,12 @@ try {
   const rendered1=onlineMotion.frame(170,1/60,movement).actors[1].x;
   const rendered2=onlineMotion.frame(186,1/60,movement).actors[1].x;
   assert.ok(rendered1>70 && rendered2>rendered1 && rendered2<83.5);
+  const delayed=createLanMotion();
+  delayed.receive(sample(0,70),10);
+  delayed.frame(26,1/60,movement);
+  delayed.receive({...sample(260,138),actors:[player,{...rival,x:138,powerUp:'speed'}]},270);
+  const resumed=delayed.frame(271,1/60,movement).actors[1].x;
+  assert.ok(resumed>70 && resumed<138);
   await capacity();
   await lanRoom();
   assert.deepEqual(errors,[]);

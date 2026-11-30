@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { lanAddress,lanPort } from './lib/lan-network.mjs';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
+import { packActors } from '../src/game/lan-wire.js';
 import { serveOnline } from './lib/serve-online.mjs';
 
 const compress=promisify(gzip);
@@ -88,7 +89,7 @@ function start(room) {
   room.clock=performance.now();
 }
 
-function snapshot(room, client) {
+function snapshot(room, client, compact=false) {
   const clients=[...room.clients.values()];
   const base={code:room.code,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,mapId:room.mapId,
     requests:room.hostToken===client.token ? [...room.requests.values()].filter(request=>!request.outcome && !request.client).map(({id,name})=>({id,name})) : [],
@@ -110,6 +111,10 @@ function snapshot(room, client) {
         angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look})),
     traces:m.traces, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
+  if (compact && internetMode && m.phase==='active') {
+    base.match.actorRows=packActors(base.match.actors);
+    delete base.match.actors;
+  }
   return base;
 }
 
@@ -246,7 +251,7 @@ function api(path, data) {
       client.shots.sort((a,b)=>a.sequence-b.sequence);
     }
     processShots(room,client);
-    return sequence<=client.shotAck ? snapshot(room,client) : {};
+    return sequence<=client.shotAck ? snapshot(room,client,data.compact===true) : {};
   } else if (path==='sync') {
     client.commands=client.seats.map((_,i)=>{
       const next=command(data.commands?.[i]);
@@ -265,7 +270,7 @@ function api(path, data) {
     if (room.pausedBy || !room.match || !seat || !Number.isInteger(data.item)) fail('Invalid purchase.');
     room.match.buy(room.match.actors[seat.slot],data.item);
   } else fail('Unknown room action.',404);
-  return snapshot(room,client);
+  return snapshot(room,client,path==='sync' && data.compact===true);
 }
 
 async function roomRequest(req,res) {

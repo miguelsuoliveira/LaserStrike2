@@ -119,7 +119,8 @@ export function paintSurroundings(c,arena,view) {
   c.drawImage(district(arena),-padding,-padding);
 }
 
-export function paintBarricades(c) {
+let barricades;
+function makeBarricades(c) {
   for (const [x,y,length,angle] of [[0,0,width,0],[width,0,height,Math.PI/2],[width,height,width,Math.PI],[0,height,height,-Math.PI/2]]) {
     c.save();
     c.translate(x,y);
@@ -136,4 +137,16 @@ export function paintBarricades(c) {
     }
     c.restore();
   }
+}
+
+export function paintBarricades(c) {
+  if (!barricades) {
+    barricades=document.createElement('canvas');
+    barricades.width=width+20;
+    barricades.height=height+20;
+    const art=barricades.getContext('2d');
+    art.translate(10,10);
+    makeBarricades(art);
+  }
+  c.drawImage(barricades,-10,-10);
 }

@@ -258,7 +258,9 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy);
   const arena=match?.arena || preview || (match ? arenas[0] : null);
   if (!arena) {c.fillStyle='#000';c.fillRect(0,0,width,height);return;}
-  if (match && !mini && camera) paintSurroundings(c,arena,view);
+  if (match && !mini && camera && (view.x<0 || view.y<0 || view.x+view.w>width || view.y+view.h>height)) {
+    paintSurroundings(c,arena,view);
+  }
   c.drawImage(backdropFor(arena),0,0);
   const detail=mini ? null : arenaDetail(quality,arena);
   const enhanced=!mini && quality!=='low';

@@ -6,6 +6,7 @@ import { mountTouchControls } from './touch-controls.js';
 import { Match,gear,magazineCapacity,shotInterval,shotPaths,weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
+import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
@@ -112,6 +113,7 @@ function accept(next) {
   }
   if (!next.match) {view=null;motion.receive(null);needsPaint=true;return;}
   const snapshot=next.match;
+  if (snapshot.actorRows) snapshot.actors=unpackActors(snapshot.actorRows);
   if (view?.round!==snapshot.round || snapshot.phase!=='active') {
     pendingShots.clear();
     nextShotAt=0;
@@ -258,7 +260,7 @@ async function poll() {
     const commands=!document.hidden && view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
     pickupPressed=false;
     if (!internetMode || gear[view?.player.item]?.beam) {firePressed=false;touch.consumeFire();}
-    const next=await api('sync',{commands});
+    const next=await api('sync',{commands,compact:internetMode});
     if (session===current) {
       accept(next);
       display();
@@ -473,7 +475,7 @@ function predictShot(now, pose, seenTime) {
   localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,weapon:actor.item,until:now+120,pellet:item.pelletAngles.length>1};
   audio.play('shot');
   const current=session;
-  api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).then(next=>{
+  api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime,compact:true}).then(next=>{
     if (session===current && next.code) accept(next);
   }).catch(()=>{
     if (session!==current) return;

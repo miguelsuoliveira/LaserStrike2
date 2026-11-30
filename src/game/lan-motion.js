@@ -2,10 +2,12 @@ import { distance, move } from './arena.js';
 import { boostedSpeed } from './match.js';
 
 const turnDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+const travelLimit=(actor,ms)=>Math.max(65,24+boostedSpeed(actor)*Math.max(0,ms)/1000);
 
 export function createLanMotion() {
   let target, rendered, receivedAt=0;
-  let history=[], clockOffset=Infinity, spacing=55, previousArrival=0, localSpeed=0, timeline=-Infinity;
+  let history=[], clockOffset=Infinity, spacing=55, jitter=0, previousArrival=0, localSpeed=0, timeline=-Infinity;
+  let extrapolating=false, correctionTime=0, previousFrame=-Infinity;
 
   function receive(view, now=performance.now()) {
     const reset=!rendered || !target || !view || target.round!==view.round ||
@@ -16,6 +18,10 @@ export function createLanMotion() {
       history=[];
       clockOffset=Infinity;
       spacing=55;
+      jitter=0;
+      extrapolating=false;
+      correctionTime=0;
+      previousFrame=-Infinity;
       previousArrival=0;
       localSpeed=0;
       timeline=-Infinity;
@@ -24,7 +30,12 @@ export function createLanMotion() {
       clockOffset=Math.min(clockOffset,now-view.serverTime);
       const time=view.worldTime ?? view.serverTime;
       if (!history.length || time>history.at(-1).time) {
-        if (previousArrival) spacing=spacing*.88+Math.min(250,now-previousArrival)*.12;
+        if (previousArrival) {
+          const arrivalGap=Math.min(250,now-previousArrival);
+          const worldGap=time-history.at(-1).time;
+          spacing=spacing*.88+arrivalGap*.12;
+          jitter=jitter*.85+Math.min(120,Math.abs(arrivalGap-worldGap))*.15;
+        }
         previousArrival=now;
         history.push({time,actors:view.actors});
         if (history.length>16) history.shift();
@@ -34,7 +45,11 @@ export function createLanMotion() {
       view.actors.forEach((actor,index)=>{
         const previous=rendered[index];
         const {x,y,angle}=previous;
-        const resetPose=previous.hp!==actor.hp && (!previous.hp || !actor.hp) || distance(actor,previous)>65;
+        const remote=buffer && actor!==view.player;
+        const before=remote ? target.actors[index] : previous;
+        const elapsed=(view.worldTime ?? view.serverTime)-(target.worldTime ?? target.serverTime);
+        const limit=remote && Number.isFinite(elapsed) ? travelLimit(actor,elapsed) : 65;
+        const resetPose=previous.hp!==actor.hp && (!previous.hp || !actor.hp) || distance(actor,before)>limit;
         Object.assign(previous,actor);
         if (!resetPose) Object.assign(previous,{x,y,angle});
       });
@@ -50,10 +65,19 @@ export function createLanMotion() {
     const actors=target.actors;
     const playerIndex=actors.indexOf(target.player);
     const buffered=active && history.length>0;
-    const renderTime=Math.max(timeline,now-clockOffset-Math.max(110,Math.min(250,spacing*2.1)));
-    if (buffered) timeline=renderTime;
+    const expected=now-clockOffset-Math.max(95,Math.min(230,spacing*1.7+jitter*2.4));
+    if (buffered) {
+      const advance=Number.isFinite(previousFrame) ? Math.max(0,now-previousFrame) : dt*1000;
+      const rate=Math.max(.65,Math.min(1.35,1+(expected-timeline-advance)/160));
+      timeline=Number.isFinite(timeline) ? timeline+advance*rate : expected;
+    }
+    previousFrame=now;
+    const renderTime=timeline;
     while (history.length>2 && history[1].time<=renderTime) history.shift();
     const [older,newer]=history;
+    const wasExtrapolating=extrapolating;
+    extrapolating=Boolean(newer && renderTime>newer.time);
+    correctionTime=wasExtrapolating && !extrapolating ? .12 : Math.max(0,correctionTime-dt);
     const fraction=newer ? Math.max(0,Math.min(1,(renderTime-older.time)/(newer.time-older.time))) : 0;
     for (let index=0;index<actors.length;index++) {
       const a=actors[index], pose=rendered[index];
@@ -74,14 +98,16 @@ export function createLanMotion() {
       }
       if (buffered) {
         const from=older.actors[index], to=newer?.actors[index] || from;
-        if (from.hp && to.hp && distance(from,to)<65) {
-          pose.x=from.x+(to.x-from.x)*fraction;
-          pose.y=from.y+(to.y-from.y)*fraction;
-          if (newer && renderTime>newer.time) {
-            const extra=Math.min(45,renderTime-newer.time)/(newer.time-older.time);
-            move(pose,(to.x-from.x)*extra,(to.y-from.y)*extra,target.arena);
+        if (from.hp && to.hp && distance(from,to)<=travelLimit(a,newer ? newer.time-older.time : 0)) {
+          const sample={x:from.x+(to.x-from.x)*fraction,y:from.y+(to.y-from.y)*fraction,powerUp:a.powerUp};
+          if (extrapolating) {
+            const extra=Math.min(80,renderTime-newer.time)/(newer.time-older.time);
+            move(sample,(to.x-from.x)*extra,(to.y-from.y)*extra,target.arena);
           }
-          pose.angle=from.angle+turnDelta(from.angle,to.angle)*fraction;
+          const weight=1-Math.exp(-dt*38)*Math.min(1,correctionTime/.1);
+          pose.x+=(sample.x-pose.x)*weight;
+          pose.y+=(sample.y-pose.y)*weight;
+          pose.angle+=turnDelta(pose.angle,from.angle+turnDelta(from.angle,to.angle)*fraction)*weight;
           continue;
         }
       }

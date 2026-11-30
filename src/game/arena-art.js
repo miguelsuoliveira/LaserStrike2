@@ -1,6 +1,6 @@
 import { paintTacticalCharacter } from './tactical-art.js';
 import { arenaDetail } from './arena-quality.js';
-import { gear } from './match.js';
+import { gear,roundDuration } from './match.js';
 import { width,height,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -219,6 +219,9 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     }
   }
   c.globalAlpha=1;
+  const sinceStart=roundDuration-match.time;
+  const spawnFlash=!mini && match.phase==='active' && sinceStart>=0 && sinceStart<.9 ?
+    (reducedMotion.matches ? .55*(1-sinceStart/.9) : .85*Math.cos(sinceStart*Math.PI/.45)**2*(1-sinceStart/.9)) : 0;
   for (const a of match.actors) {
     const flash=!mini && match.phase!=='results' ? a.hitFlash : 0;
     if (!a.hp && !flash) continue;
@@ -227,7 +230,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.fillStyle=colors[a.team]; circle(c,0,0,a===match.player?19:12); c.fill();
       c.restore(); continue;
     }
-    paintTacticalCharacter(c,a,flash);
+    paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0);
     c.restore();
     if (!a.hp) continue;
     if (a===match.player || a===o.carrier) {

@@ -9,6 +9,7 @@ export const gear = [
 ].map(([name,cost,damage,capacity,interval,range,description]) => ({name,cost,damage,capacity,interval,range,description}));
 
 export const hitFlashDuration=.22;
+export const roundDuration=120;
 
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
@@ -583,7 +584,7 @@ export class Match {
       if (!this.time) {
         if (this.phase==='buy') {
           this.phase='active';
-          this.time=120;
+          this.time=roundDuration;
           this.onSound?.('bell');
           this.onNetworkSound?.('bell');
         } else { this.round++; this.begin(); }

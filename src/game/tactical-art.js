@@ -105,9 +105,9 @@ function makeSprite(team, stride, brightness, pattern) {
 
 const sprites=new Map();
 const motion=new WeakMap();
-const flashSprites=new WeakMap();
+const hitSprites=new WeakMap(), spawnSprites=new WeakMap();
 
-export function paintTacticalCharacter(context, actor, flash=0) {
+export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0) {
   const previous=motion.get(actor);
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
   const step=moved<45 ? (previous?.step || 0)+moved : 0;
@@ -122,18 +122,19 @@ export function paintTacticalCharacter(context, actor, flash=0) {
   }
   const sprite=sprites.get(key);
   if (actor.hp) context.drawImage(sprite,-size/2,-size/2,size,size);
-  if (flash>0) {
+  if (hitFlash>0 || spawnFlash>0) {
+    const flashSprites=hitFlash>0 ? hitSprites : spawnSprites;
     if (!flashSprites.has(sprite)) {
       const tinted=document.createElement('canvas');
       tinted.width=tinted.height=sprite.width;
       const tint=tinted.getContext('2d');
       tint.drawImage(sprite,0,0);
       tint.globalCompositeOperation='source-atop';
-      tint.fillStyle='#ff303d';
+      tint.fillStyle=hitFlash>0 ? '#ff303d' : '#fff';
       tint.fillRect(0,0,tinted.width,tinted.height);
       flashSprites.set(sprite,tinted);
     }
-    context.globalAlpha=.8*Math.min(1,flash/hitFlashDuration);
+    context.globalAlpha=hitFlash>0 ? .8*Math.min(1,hitFlash/hitFlashDuration) : spawnFlash;
     context.drawImage(flashSprites.get(sprite),-size/2,-size/2,size,size);
   }
 }

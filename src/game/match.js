@@ -192,7 +192,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false,
+        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
@@ -388,7 +388,7 @@ export class Match {
     const item=gear[a.item];
     if (!item.beam || a.beamFired) return;
     a.ammo=Math.min(item.capacity,a.ammo+dt*speedMultiplier(a));
-    a.beamTime=a.beamSound=0;
+    a.beamTime=a.beamSound=a.beamSweep=0;
   }
 
   hitAlongPath(a,points,damage,rewind) {
@@ -440,7 +440,7 @@ export class Match {
     this.weaponDrops[index]=this.droppedWeapon(actor);
     actor.item=drop.item;
     actor.ammo=Math.min(drop.ammo,magazineCapacity(actor));
-    actor.reload=actor.beamTime=actor.beamSound=0;
+    actor.reload=actor.beamTime=actor.beamSound=actor.beamSweep=0;
     actor.beamRest=false;
     if (actor===this.player) this.onSound?.('buy');
     if (this.humans.has(actor)) this.onNetworkSound?.('buy',actor);
@@ -670,22 +670,26 @@ export class Match {
     const inRange=bank!==null || (threat && canReach(a,threat));
     const look=threat || point;
     const ammo=a.ammo;
-    if (look || bank!==null) {
-      const desired=bank ?? Math.atan2(look.y-a.y,look.x-a.x);
-      const maxTurn = turnRate*dt;
-      a.angle += Math.max(-maxTurn,Math.min(maxTurn,angleDelta(a.angle,desired)));
-      if (inRange && a.reaction<=0 && Math.abs(angleDelta(a.angle,desired))<(bank===null ? .32 : .06)) {
-        const aim=a.angle+(this.random()*2-1)*spread*(bank===null ? 1 : .25);
-        if (gear[a.item].beam) {
-          if (a.beamRest && a.ammo>=1) a.beamRest=false;
-          if (!a.beamRest && a.ammo>0 && bank===null) this.fireBeam(a,aim,dt);
-          if (!a.ammo) a.beamRest=true;
-        } else this.fire(a,aim);
-      }
+    const beamGun=gear[a.item].beam;
+    const tracking=beamGun && a.beamSweep>0;
+    const desired=bank ?? (look ? Math.atan2(look.y-a.y,look.x-a.x) : a.angle);
+    const maxTurn=(tracking ? Math.min(turnRate,1.8) : turnRate)*dt;
+    a.angle+=Math.max(-maxTurn,Math.min(maxTurn,angleDelta(a.angle,desired)));
+    const linedUp=inRange && a.reaction<=0 && Math.abs(angleDelta(a.angle,desired))<(bank===null ? .32 : .06);
+    if (beamGun) {
+      if (a.beamRest && a.ammo>=1) a.beamRest=false;
+      const engaged=threat && canReach(a,threat);
+      // Keep the beam live while turning, with a short sweep after losing sight.
+      a.beamSweep=engaged && (tracking || linedUp) ? .18 : Math.max(0,a.beamSweep-dt);
+      if (!a.beamRest && a.ammo>0 && a.beamSweep>0) this.fireBeam(a,a.angle,dt);
+      if (!a.ammo) a.beamRest=true;
+    } else if (linedUp) {
+      const aim=a.angle+(this.random()*2-1)*spread*(bank===null ? 1 : .25);
+      this.fire(a,aim);
     }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);
     if (upgrade && this.pickUpWeapon(a,upgrade)) a.plan=0;
-    if (!leaving && !point && threat && inRange && ammo===a.ammo) {
+    if (!leaving && !point && threat && inRange && (beamGun || ammo===a.ammo)) {
       a.strafeTime-=dt;
       if (a.strafeTime<=0) {
         a.strafeSide=-a.strafeSide;

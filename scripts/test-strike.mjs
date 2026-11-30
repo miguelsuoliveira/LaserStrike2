@@ -816,4 +816,31 @@ for (const [powerUp,scale,offset,hit] of [
   move(target,-12,0,m.arena);
   assert.equal(target.x,powerUp==='health' ? 25 : 13);
 }
+{
+  const m=make(1);
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  const [player,bot]=m.actors;
+  const item=gear.findIndex(weapon=>weapon.beam);
+  Object.assign(player,{x:420,y:300});
+  Object.assign(bot,{x:250,y:300,angle:0,item,ammo:5,enemy:player,plan:4,reaction:0,path:[]});
+  const beamAngle=()=>{
+    assert.equal(m.traces.filter(trace=>trace.beam).length,1);
+    const [from,to]=m.traces.at(-1).points;
+    return Math.atan2(to.y-from.y,to.x-from.x);
+  };
+  m.bot(bot,.05);
+  let angle=beamAngle();
+  assert.ok(Math.abs(angle)<1e-8);
+  player.y=440;
+  bot.reaction=1;
+  for (let i=0;i<5;i++) {
+    const charge=bot.ammo;
+    m.bot(bot,.05);
+    const next=beamAngle();
+    assert.ok(bot.ammo<charge);
+    assert.ok(next>angle && next-angle<=.09+1e-8);
+    angle=next;
+  }
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

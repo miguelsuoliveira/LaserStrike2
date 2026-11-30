@@ -151,42 +151,6 @@ function paintBombArrow(c,player,site,view) {
   c.restore();
 }
 
-function paintSighting(c,spot,view,mini,mobile) {
-  const x=Math.max(view.x+24,Math.min(view.x+view.w-24,spot.x));
-  const y=Math.max(view.y+24,Math.min(view.y+view.h-24,spot.y));
-  const offscreen=x!==spot.x || y!==spot.y;
-  c.save();
-  c.globalAlpha=Math.min(1,spot.remaining*1.6);
-  c.translate(x,y);
-  c.strokeStyle='#ff7378';
-  c.fillStyle='#ff9699';
-  c.lineWidth=mini ? 6 : 2;
-  if (offscreen) {
-    c.save();
-    c.rotate(Math.atan2(spot.y-y,spot.x-x));
-    c.beginPath();
-    c.moveTo(-5,-6);
-    c.lineTo(7,0);
-    c.lineTo(-5,6);
-    c.stroke();
-    c.restore();
-  } else {
-    circle(c,0,0,mini ? 19 : 23);
-    c.stroke();
-  }
-  if (!mini) {
-    c.font=mobile ? '700 8px system-ui' : '700 11px system-ui';
-    c.textAlign='center';
-    c.lineWidth=3;
-    c.strokeStyle='#211d26';
-    const labelX=Math.max(view.x+43,Math.min(view.x+view.w-43,x))-x;
-    const labelY=y>view.y+view.h-37 ? -27 : 28;
-    c.strokeText('Enemy spotted',labelX,labelY);
-    c.fillText('Enemy spotted',labelX,labelY);
-  }
-  c.restore();
-}
-
 export function paint(c, match, pointer, mini=false, quality='low', camera=null, preview=null) {
   const view=camera || {x:0,y:0,w:width,h:height};
   const sx=c.canvas.width/view.w, sy=c.canvas.height/view.h;
@@ -331,8 +295,6 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.fillText(text,x,y);
     }
   }
-  const spot=match.teamSighting ?? match.teamSightings?.[match.player.team];
-  if (spot && match.phase==='active') paintSighting(c,spot,view,mini,Boolean(camera && !camera.desktop));
   if (o.dropped) paintRelay(c,o.dropped);
   if (o.site) {
     paintRelay(c,o.site,true);

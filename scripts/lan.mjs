@@ -105,8 +105,8 @@ function snapshot(room, client) {
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
   base.match={serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
-    actors:m.actors.map(({x,y,hp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look})=>
-      ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,
+    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look})=>
+      ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
         angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look})),
     traces:m.traces, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
@@ -253,6 +253,9 @@ function api(path, data) {
       next.pickup ||= Boolean(client.commands[i]?.pickup);
       return next;
     });
+  } else if (path==='power-up') {
+    const actor=room.match?.actors[client.seats[0].slot];
+    if (room.pausedBy || !actor || !room.match.setPowerUp(actor,data.powerUp)) fail('Power-ups are chosen before the first round starts.');
   } else if (path==='ready') {
     if (room.pausedBy || room.match?.phase!=='buy') fail('The buy phase is closed.',409);
     room.match.markReady(room.match.actors[client.seats[0].slot]);

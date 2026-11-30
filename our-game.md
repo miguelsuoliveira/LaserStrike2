@@ -60,3 +60,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Touch joysticks scale with display size, up to triple size on desktop.
 - [x] Phone camera shows more of the arena and zooms farther out on larger mobile displays.
 - [x] The local player briefly flashes white when each round begins.
+- [x] First-shop power-ups boost damage, speed or health, shopping waits for Start, and the desktop camera follows with a light zoom.

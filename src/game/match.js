@@ -8,6 +8,11 @@ export const gear = [
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
 ].map(([name,cost,damage,capacity,interval,range,description]) => ({name,cost,damage,capacity,interval,range,description}));
 
+export const powerUps=['damage','speed','health'];
+export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? 1.5 : 1);
+export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? 1.5 : 1);
+const maxHealth=actor=>actor.powerUp==='health' ? 150 : 100;
+
 export const hitFlashDuration=.22;
 export const roundDuration=120;
 
@@ -99,7 +104,7 @@ export class Match {
     this.traces = [];
     this.actors = Array.from({length:2*size}, (_,i) => ({
       team:Number(i>=size), slot:i%size, name:names[(i+(i>=size?3:0))%10],
-      credits:0, item:0, kills:0, deaths:0, assists:0, damage:0, hp:100,
+      credits:0, item:0, kills:0, deaths:0, assists:0, damage:0, hp:100, powerUp:null,
     }));
     this.player = this.actors[side*size];
     this.player.name = 'You';
@@ -110,7 +115,7 @@ export class Match {
   begin() {
     this.attack = Number(this.round > this.roundsBeforeSwitch);
     this.phase = 'buy';
-    this.time = 10;
+    this.time = 0;
     this.readyCountdown = false;
     this.traces.length = 0;
     this.weaponDrops = [];
@@ -127,7 +132,7 @@ export class Match {
       const [x,y]=this.arena.spawn[spawnSide];
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
-        x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:100,
+        x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0, hitFlash:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
@@ -143,6 +148,16 @@ export class Match {
     this.feedback=this.player.feedback;
     const attackers = this.actors.filter(a=>a.team===this.attack);
     this.objective.carrier = attackers[Math.floor(this.random()*attackers.length)];
+    if (this.round===1) for (const actor of this.actors) {
+      if (!this.humans.has(actor)) this.setPowerUp(actor,powerUps[Math.floor(this.random()*powerUps.length)]);
+    }
+  }
+
+  setPowerUp(actor,powerUp) {
+    if (this.phase!=='buy' || this.round!==1 || actor.ready || !powerUps.includes(powerUp)) return false;
+    actor.powerUp=powerUp;
+    actor.hp=actor.maxHp=maxHealth(actor);
+    return true;
   }
 
   markReady(actor) {
@@ -276,7 +291,7 @@ export class Match {
         if (along<0 || Math.abs(cross)>radius) continue;
         if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
         hitActors.add(b);
-        this.hit(a,b,item.damage);
+        this.hit(a,b,weaponDamage(a,item));
       }
     }
     this.traces.push({points,team:a.team,shooter:this.actors.indexOf(a),life:.12});
@@ -553,9 +568,10 @@ export class Match {
       separating=true;
     }
     const direction=Math.hypot(dx,dy);
-    a.speed+=((direction ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
+    const maxSpeed=boostedSpeed(a);
+    a.speed+=((direction ? maxSpeed : 0)-a.speed)*Math.min(1,dt*16);
     if (!direction && !leaving) return;
-    const step=Math.min(separating || leaving ? Infinity : travel,dt*(direction ? a.speed : runSpeed));
+    const step=Math.min(separating || leaving ? Infinity : travel,dt*(direction ? a.speed : maxSpeed));
     const next=direction ? {x:a.x+dx/direction*step,y:a.y+dy/direction*step} : a;
     const start={x:a.x,y:a.y};
     if (!keepOut || keepOut(a,next)) move(a,next.x-a.x,next.y-a.y,this.arena);
@@ -578,7 +594,7 @@ export class Match {
     for (const actor of this.actors) actor.hitFlash=Math.max(0,actor.hitFlash-dt);
     this.announcement.time = Math.max(0,this.announcement.time-dt);
     this.announcement.flash = Math.max(0,this.announcement.flash-dt);
-    if (this.phase==='results') return;
+    if (this.phase==='results' || (this.phase==='buy' && !this.readyCountdown)) return;
     this.time = Math.max(0,this.time-dt);
     if (this.phase!=='active') {
       if (!this.time) {
@@ -622,7 +638,7 @@ export class Match {
           continue;
         }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
-        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? runSpeed : 0)-a.speed)*Math.min(1,dt*16);
+        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? boostedSpeed(a) : 0)-a.speed)*Math.min(1,dt*16);
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);

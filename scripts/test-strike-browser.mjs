@@ -85,7 +85,7 @@ try {
   assert.equal(await page.locator('#hud .topbar').textContent(),before);
   await page.getByRole('button',{name:'Resume'}).click();
   const beforeBell=await page.evaluate(()=>window.testAudioStarts);
-  await page.getByRole('button',{name:'Ready',exact:true}).click();
+  await page.getByRole('button',{name:'Start',exact:true}).click();
   await page.clock.runFor(1100);
   await expect('ACTIVE');
   assert.equal(await page.evaluate(()=>window.testAudioStarts)-beforeBell,3);
@@ -155,7 +155,7 @@ try {
   await expect('Match drawn');
   assert.equal(await page.locator('.winners-stage').count(),0);
   await page.getByRole('button',{name:'Play again'}).click();
-  await page.getByRole('button',{name:'Ready',exact:true}).click();
+  await page.getByRole('button',{name:'Start',exact:true}).click();
   await page.clock.runFor(1100);
   await expect('ACTIVE');
   await page.evaluate(()=>{

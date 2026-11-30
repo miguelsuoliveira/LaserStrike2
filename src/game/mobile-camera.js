@@ -15,6 +15,11 @@ export function mobileCamera(player, aspect, shortSide=390) {
   };
 }
 
+export function desktopCamera(player) {
+  const w=width*.88, h=height*.88;
+  return {x:clamp(player.x-w/2,0,width-w),y:clamp(player.y-h/2,0,height-h),w,h,desktop:true};
+}
+
 export function offscreenObjective(camera, objective) {
   const site=objective?.site || objective?.dropped;
   if (!camera || !site) return null;

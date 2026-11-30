@@ -1,12 +1,12 @@
 import './strike.css';
 import { applyCharacterCode,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
-import { mapPointer } from './mobile-camera.js';
+import { desktopCamera,mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
-import { Match, gear, defaultRounds } from './match.js';
+import { Match, gear, defaultRounds, weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 
@@ -28,12 +28,13 @@ function resizeArena() {
 
 resizeArena();
 const keys=new Set(), pointer={x:600,y:360};
+let mousePoint;
 let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
 let pickupPressed=false;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
-const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='') =>
-  `<section class="panel${extraClass?' '+extraClass:''}"><div class="kicker">${kicker}</div><h1>${title}</h1>${body}</section>`;
+const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='', headingAside='') =>
+  `<section class="panel${extraClass?' '+extraClass:''}"><div class="kicker">${kicker}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${body}</section>`;
 const btn=(label,action,primary=false)=>`<button data-action="${action}" ${primary?'class="primary"':''}>${label}</button>`;
 const score=()=>`<span class="a">${match.score[0]}</span> <span class="divider">:</span> <span class="b">${match.score[1]}</span>`;
 const controls=[
@@ -56,8 +57,8 @@ function shop() {
   return shell('Equipment',`<p class="tagline">${p.credits.toLocaleString()} credits · One purchase per round</p>
     <div class="shop">${gear.map((item,i)=>{
       const owned=i===p.item, blocked=owned||p.bought||p.credits<item.cost||p.ready;
-      return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${item.damage} HP per hit · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
-    }).join('')}</div><div class="actions">${match.readyCountdown?'<strong>Round starting…</strong>':btn('Ready','ready',true)}</div>`,'PREPARATION · SUPPLY DESK');
+      return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per hit · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
+    }).join('')}</div><div class="actions">${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true)}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
 }
 
 function display() {
@@ -101,7 +102,7 @@ function drawHud() {
   const relayHint=canInteract && match.relaySite(p);
   const drop=!relayHint && canInteract && match.nearbyWeapon(p);
   const hint=relayHint ? 'Hold E' : drop ? `E · Pick up ${gear[drop.item].name}` : '';
-  const html=`<div class="topbar"><span class="a">LIB · ${alive[0]} LIVE</span><strong>${score()}</strong><span class="b">CL · ${alive[1]} LIVE</span><span>ROUND ${match.round} / ${match.roundLimit}</span><span>${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}</span><span>${match.phase.toUpperCase()}</span></div>
+  const html=`<div class="topbar"><span class="a">LIB · ${alive[0]} LIVE</span><strong>${score()}</strong><span class="b">CL · ${alive[1]} LIVE</span><span>ROUND ${match.round} / ${match.roundLimit}</span>${match.phase==='buy'?'':`<span>${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}</span>`}<span>${match.phase.toUpperCase()}</span></div>
   <div class="objective">${objective}${hint?' · '+hint:''}${o.actor===p? `<progress value="${o.progress}" max="1"></progress>`:''}</div>
   <div class="bottom"><b>${p.hp} HP</b><b>${item.name} · ${p.reload?'Reloading':p.ammo+' / '+item.capacity}</b><b>${p.credits.toLocaleString()} CR</b></div>`;
   if (html!==lastHud) { hud.innerHTML=html; lastHud=html; }
@@ -140,6 +141,7 @@ overlay.addEventListener('click',event=>{
   if (action==='round-minus') rounds--;
   if (action==='round-plus') rounds++;
   if (action.startsWith('team-')) start(Number(action.at(-1)));
+  if (action.startsWith('power-')) match.setPowerUp(match.player,action.slice(6));
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
   display();
 });
@@ -179,7 +181,7 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>{keys.clear();fire=false;pickupPressed=false;});
 canvas.addEventListener('pointermove',event=>{
-  if (event.pointerType!=='touch') Object.assign(pointer,mapPointer(canvas,event,camera));
+  if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });
 canvas.addEventListener('pointerdown',event=>{if (event.button===0 && event.pointerType!=='touch') fire=true;});
 window.addEventListener('pointerup',()=>{fire=false;});
@@ -192,6 +194,7 @@ function frame(now) {
   last=now;
   audio.update(screen==='match' && match.phase==='active' && match.objective.site ? match.objective.clock : null,paused);
   touch.show(screen==='match' && !paused && match?.phase==='active');
+  if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
   if (match && screen==='match' && !paused) {
     match.step(dt,{...pointer,dx:touch.move.x || Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
@@ -201,7 +204,10 @@ function frame(now) {
     if (!motion) match.traces.length=0;
   }
   if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
-  camera=touch.camera(canvas,match?.player,match?.objective);
+  camera=touch.camera(canvas,match?.player,match?.objective) ||
+    (!touch.mobileVisible() && match?.phase==='active' && match.player.hp ? desktopCamera(match.player) : null);
+  if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
+  touch.aimAt(pointer,camera,match?.player);
   paint(context,screen==='match'?match:null,match && !paused?pointer:null,false,graphics,camera);
   if (match && screen==='match') paint(minimap,match,null,true);
   drawHud();

@@ -137,13 +137,13 @@ async function lanRoom() {
   await button(guest,'Music off').waitFor();
   await button(guest,'Sound effects on').click();
   await button(guest,'Sound effects off').click();
-  await button(host,'Ready').click();
+  await button(host,'Start').click();
   await guest.getByText(/1 \/ 3 ready/).waitFor();
   assert.equal((await snapshot(host)).match.phase,'buy');
-  await button(guest,'Ready').click();
+  await button(guest,'Start').click();
   await remaining.getByText(/2 \/ 3 ready/).waitFor();
-  await button(remaining,'Ready').click();
-  await guest.getByRole('heading',{name:'Preparation'}).waitFor({state:'hidden',timeout:8000});
+  await button(remaining,'Start').click();
+  await guest.getByRole('heading',{name:'Equipment'}).waitFor({state:'hidden',timeout:8000});
   await guest.getByText(/^Round 1 \/ 10/).waitFor();
   const before=await snapshot(guest);
   assert.equal(before.match.actors.length,6);

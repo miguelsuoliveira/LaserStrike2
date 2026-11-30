@@ -1,13 +1,13 @@
 import './strike.css';
 import './lan.css';
 import { applyCharacterCode,carryCharacterLook,characterFigure,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
-import { mapPointer } from './mobile-camera.js';
+import { desktopCamera,mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
-import { Match,gear } from './match.js';
+import { Match,gear,weaponDamage } from './match.js';
 import { width,height,sides,colors,laserPath,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -29,6 +29,7 @@ const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
 const lanSetup=query.get('mode')==='lan';
 const keys=new Set(), pointer={x:600,y:360};
+let mousePoint, choosingPower=false;
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 let inviteBase, internetMode=false;
 let pendingJoin=null, joinTimer;
@@ -37,7 +38,7 @@ const resumeKey='laser-strike-online-room';
 let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
-const panel = (title,body) => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><h1>${title}</h1>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
+const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
 const title = 'LASER <span>STRIKE 2</span>';
 const controls = '<p class="tagline">WASD move, mouse aim and shoot, R reload, E interact, hold Tab for scoreboard</p>';
 
@@ -161,11 +162,12 @@ function lobby() {
 }
 
 function shop() {
-  return panel('Preparation',`<p class="tagline">${state.ready} / ${state.players.length} ready · ${Math.ceil(view.time)}s remaining</p>${state.seats.map((slot,index)=>{
+  return panel('Equipment',`<p class="tagline">${state.ready} / ${state.players.length} ready</p>${state.seats.map((slot,index)=>{
     const actor=view.actors[slot];
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${gear.map((item,i)=>`
-      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${item.damage} HP</button>`).join('')}</div>`;
-  }).join('')}<div class="actions">${state.isReady?'':button('Ready','ready','primary')}</div>`);
+      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP</button>`).join('')}</div>`;
+  }).join('')}<div class="actions">${state.isReady?'':choosingPower?'<button disabled>Start</button>':button('Start','ready','primary')}</div>`,
+  view.round===1 ? powerUpPicker(view.player) : '');
 }
 
 function canShowScoreboard() {
@@ -218,7 +220,7 @@ function display() {
       return `<b>${escape(a.name)} · ${a.hp} HP · ${gear[a.item].name} · Ammo ${internetMode ? predictedAmmo(a) : a.ammo}/${gear[a.item].capacity}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b>`;
     }).join('');
     const status=view.objective.site ? 'Relay active at '+view.objective.site.name : view.objective.dropped ? 'Relay dropped' : 'Relay carried by '+(view.objective.carrier?.name || sides[view.attack]);
-    const next=`<div class="topbar">Round ${view.round} / ${view.roundLimit} · ${view.score.join(' : ')} · ${clock}s · Room ${escape(state.code)}</div><div class="objective">${escape(status)}</div><div class="bottom">${players}</div>`;
+    const next=`<div class="topbar">Round ${view.round} / ${view.roundLimit} · ${view.score.join(' : ')}${view.phase==='buy'?'':` · ${clock}s`} · Room ${escape(state.code)}</div><div class="objective">${escape(status)}</div><div class="bottom">${players}</div>`;
     if(hud.dataset.render!==next){hud.innerHTML=next;hud.dataset.render=next;}
   }
 }
@@ -227,6 +229,7 @@ const touch=mountTouchControls(canvas,()=>schedulePoll(0),audioToggles.panel);
 let camera=null;
 
 function controlsNow() {
+  if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,view?.player);
   return {...pointer,dx:touch.move.x || +keys.has('KeyD')-+keys.has('KeyA'),dy:touch.move.y || +keys.has('KeyS')-+keys.has('KeyW'),
     fire:!internetMode&&(held||firePressed||touch.firing()),reload:keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0),use:keys.has('KeyE'),pickup:pickupPressed};
@@ -366,6 +369,11 @@ overlay.addEventListener('click',event=>{
   if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
+  if (action.startsWith('power-') && !choosingPower) {
+    choosingPower=true;
+    display();
+    act('power-up',{powerUp:action.slice(6)}).finally(()=>{choosingPower=false;display();});
+  }
   if (action==='ready') touch.enterFullscreen();
   if (action==='start' || action==='leave' || action==='pause' || action==='ready') act(action);
   if (action==='map-prev' || action==='map-next') act('settings',{size:state.size,level:state.level,rounds:state.rounds,mapId:nextMap(state.mapId,action==='map-next'?1:-1)});
@@ -402,7 +410,7 @@ addEventListener('keyup',event=>{
 });
 addEventListener('blur',()=>{keys.clear();held=false;firePressed=false;displayScoreboard();schedulePoll(0);});
 canvas.addEventListener('pointermove',event=>{
-  if (event.pointerType!=='touch') Object.assign(pointer,mapPointer(canvas,event,camera));
+  if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });
 canvas.addEventListener('pointerdown',event=>{if(event.button===0 && event.pointerType!=='touch' && view?.phase==='active' && !state?.pausedBy && !ending) {held=true;firePressed=true;schedulePoll(0);}});
 addEventListener('pointerup',()=>{if (held) {held=false;schedulePoll(0);}});
@@ -467,7 +475,10 @@ function frame(now) {
       predictShot(now,scene.player,scene.shotTime);
       if (localBeam && now<localBeam.until) scene.traces=[...scene.traces,{...localBeam,life:(localBeam.until-now)/1000}];
     }
-    camera=touch.camera(canvas,scene?.player,scene?.objective);
+    camera=touch.camera(canvas,scene?.player,scene?.objective) ||
+      (!touch.mobileVisible() && scene?.phase==='active' && scene.player.hp ? desktopCamera(scene.player) : null);
+    if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
+    touch.aimAt(pointer,camera,scene?.player);
     paint(context,scene,active?pointer:null,false,'low',camera);
     if (!mini.hidden) paint(miniContext,scene,null,true);
     needsPaint=false;

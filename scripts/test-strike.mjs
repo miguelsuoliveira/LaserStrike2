@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Match, gear } from '../src/game/match.js';
+import { Match, gear, boostedSpeed, weaponDamage } from '../src/game/match.js';
 import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
@@ -314,7 +314,9 @@ for(let n=1;n<=10;n++) {
   const m=make(1);
   advance(m,9.9);
   assert.equal(m.phase,'buy');
-  advance(m,.2);
+  advance(m,60);
+  assert.equal(m.phase,'buy');
+  active(m);
   assert.equal(m.phase,'active');
   const p=m.player, enemy=m.actors[1];
   Object.assign(p,{x:50,y:350});
@@ -439,7 +441,7 @@ for (const covered of [false,true]) {
   assert.equal(bot.banking,true);
   bot.reaction=0;
   m.bot(bot,.1);
-  assert.equal(target.hp,100-gear[0].damage);
+  assert.equal(target.hp,100-weaponDamage(bot,gear[0]));
   assert.equal(m.traces.at(-1).points[1].y,0);
 }
 {
@@ -586,5 +588,25 @@ for (const planted of [false,true]) {
     const gap=Math.hypot(bot.x-bomb.x,bot.y-bomb.y);
     assert.ok(bot===handler ? gap<32 : gap>=95, `${planted}: ${bot.name} at ${gap}`);
   }
+}
+{
+  const m=make(2);
+  const player=m.player;
+  assert.ok(m.actors.filter(actor=>actor!==player).every(actor=>actor.powerUp));
+  assert.ok(m.setPowerUp(player,'damage'));
+  assert.equal(weaponDamage(player,gear[0]),33);
+  assert.ok(m.setPowerUp(player,'speed'));
+  assert.equal(boostedSpeed(player),runSpeed*1.5);
+  assert.ok(m.setPowerUp(player,'health'));
+  assert.equal(player.hp,150);
+  advance(m,100);
+  assert.equal(m.phase,'buy');
+  active(m);
+  assert.equal(m.setPowerUp(player,'speed'),false);
+  m.finish(player.team,'Test');
+  next(m);
+  assert.equal(player.hp,150);
+  assert.equal(player.powerUp,'health');
+  assert.equal(m.setPowerUp(player,'speed'),false);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

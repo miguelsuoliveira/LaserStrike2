@@ -49,6 +49,16 @@ button.a i{border-radius:50%}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;color:#c8d2cf}
 .controls div{display:flex;align-items:center;gap:7px}
 kbd{background:#10191b;border:1px solid #566563;padding:3px 6px;border-radius:4px;color:#eaf6f3;font-size:.8em}
+.panel-heading:has(.power-up-picker){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin-bottom:12px}
+.power-up-picker h2{margin:0 0 4px;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
+.power-up-picker h2 span:first-child{color:#ffd17a}
+.power-up-picker h2 span:last-child{color:#96dcff}
+.power-up-options{display:flex;flex-wrap:wrap;gap:4px}
+.power-up-options button{font-size:.72rem;padding:5px 7px;text-transform:capitalize;color:var(--power-color)}
+.power-up-options button[aria-pressed=true]{border-color:var(--power-color);background:#26363d}
+.power-up-damage{--power-color:#ff8b89}
+.power-up-speed{--power-color:#83efa9}
+.power-up-health{--power-color:#82c4ff}
 .shop{display:grid;gap:6px}
 .shop button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px}
 .shop small{display:block;font-weight:400}

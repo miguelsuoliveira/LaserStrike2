@@ -194,7 +194,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.font='bold 30px system-ui'; c.textAlign='center'; c.fillStyle='#f7ead1';
     c.fillText(site.name,site.x,site.y+10);
   }
-  paintDesktopMargins(c.canvas,Boolean(match && !camera && !document.body.classList.contains('touch-match')));
+  paintDesktopMargins(c.canvas,Boolean(match && (!camera || camera.desktop) && !document.body.classList.contains('touch-match')));
   if (!match) return;
   for (const trace of match.traces) {
     c.strokeStyle=colors[trace.team];
@@ -238,9 +238,10 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.lineWidth=2;
       circle(c,a.x,a.y,17); c.stroke();
     }
-    if (a.hp<100) {
+    const maxHp=a.maxHp ?? 100;
+    if (a.hp<maxHp) {
       c.fillStyle='#181f28'; c.fillRect(a.x-12,a.y-21,24,3);
-      c.fillStyle=colors[a.team]; c.fillRect(a.x-12,a.y-21,24*a.hp/100,3);
+      c.fillStyle=colors[a.team]; c.fillRect(a.x-12,a.y-21,24*a.hp/maxHp,3);
     }
   }
   if (!mini) {
@@ -316,7 +317,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.save();
     c.globalAlpha=Math.min(1,time*6);
     c.textAlign='center';
-    c.font=`900 ${camera ? 26 : 62}px system-ui`;
+    c.font=`900 ${camera && !camera.desktop ? 26 : 62}px system-ui`;
     c.lineJoin='round';
     c.lineWidth=9;
     c.strokeStyle='#291218';
@@ -343,7 +344,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     if (match.player.reload>0) {
       const x=Math.min(view.x+view.w-29,Math.max(view.x+29,pointer.x));
       const y=Math.min(view.y+view.h-5,Math.max(view.y+13,pointer.y+22));
-      c.font=camera ? '700 8px system-ui' : '700 11px system-ui';
+      c.font=camera && !camera.desktop ? '700 8px system-ui' : '700 11px system-ui';
       c.textAlign='center';
       c.lineWidth=3;
       c.strokeStyle='#182023';

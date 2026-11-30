@@ -1,6 +1,12 @@
-import { roundOptions } from './match.js';
+import { roundOptions,powerUps } from './match.js';
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
+
+export function powerUpPicker(actor) {
+  return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>
+    <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" class="power-up-${powerUp}" data-action="power-${powerUp}"
+      aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>1.5× ${powerUp}</button>`).join('')}</div></section>`;
+}
 
 const previews=new Map();
 function mapPreviewUrl(arena) {

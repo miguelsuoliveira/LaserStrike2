@@ -30,6 +30,7 @@ h2{font-size:1.05rem;margin:12px 0}
 .tagline{margin:0 0 20px}
 .actions,.teams,.stepper{display:flex;gap:10px;align-items:center}
 .actions{margin:14px 0}
+.menu-actions{justify-content:center;flex-wrap:wrap}
 .actions.grid,.teams{display:grid;grid-template-columns:1fr 1fr}
 button,select{font:inherit;color:inherit;background:#253234;border:1px solid #546463;border-radius:4px;padding:9px 15px;font-weight:700;cursor:pointer}
 button:hover:not(:disabled),button:focus-visible{border-color:var(--mint);background:#354749}
@@ -170,7 +171,7 @@ th,td{padding:5px;text-align:left;border-bottom:1px solid #445350;white-space:no
 body.menu-background{background:linear-gradient(#081114bb,#081114da),var(--menu-preview) center/cover no-repeat #000}
 body.menu-background #arena{visibility:hidden}
 body.menu-background #overlay:has(.panel){background:none;backdrop-filter:none}
-.map-picker{width:min(100%,302px);margin:12px 0}
+.map-picker{width:min(100%,302px);margin:12px auto}
 .map-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .map-picker-heading button{padding:4px 10px;font-size:1.1rem}
 .map-picker img{display:block;width:100%;height:auto;border:1px solid #546463}

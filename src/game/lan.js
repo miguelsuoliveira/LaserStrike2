@@ -161,7 +161,7 @@ function lobby() {
     ${requests}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
     <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${touch.settingsMarkup()}${controls}
-    <div class="actions">${state.host?button('Start match','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
+    <div class="actions menu-actions">${state.host?button('Start match','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
 }
 
 function shop() {

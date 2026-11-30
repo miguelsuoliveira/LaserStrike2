@@ -23,6 +23,7 @@ export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? 1.5 : 1);
 export const magazineCapacity=(actor,item=gear[actor.item])=>
   !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*1.5) : item.capacity;
 const reloadMultiplier=actor=>actor.powerUp==='speed' ? 1.5 : 1;
+export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' ? 1.5 : 1);
 export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? 1.5 : 1);
 const maxHealth=actor=>actor.powerUp==='health' ? 150 : 100;
 
@@ -341,7 +342,7 @@ export class Match {
     const bot = a!==this.player;
     this.onSound?.('shot',{bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
     this.onNetworkSound?.('shot',a);
-    a.cooldown = item.interval;
+    a.cooldown = shotInterval(a,item);
     const shooter=this.actors.indexOf(a);
     for (const points of shotPaths(a,angle,item,this.arena)) {
       this.hitAlongPath(a,points,weaponDamage(a,item),rewind);
@@ -358,10 +359,11 @@ export class Match {
     if (elapsed<=0) return;
     a.ammo=a.ammo-elapsed<1e-8 ? 0 : a.ammo-elapsed;
     a.beamTime+=elapsed;
-    const pulses=Math.floor((a.beamTime+1e-9)/item.interval);
+    const interval=shotInterval(a,item);
+    const pulses=Math.floor((a.beamTime+1e-9)/interval);
     const [points]=shotPaths(a,angle,item,this.arena);
     if (pulses) {
-      a.beamTime=Math.max(0,a.beamTime-pulses*item.interval);
+      a.beamTime=Math.max(0,a.beamTime-pulses*interval);
       this.hitAlongPath(a,points,weaponDamage(a,item)*pulses,rewind);
     }
     const shooter=this.actors.indexOf(a);

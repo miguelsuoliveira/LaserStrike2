@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Match, gear, boostedSpeed, magazineCapacity, weaponDamage } from '../src/game/match.js';
+import { Match, gear, boostedSpeed, magazineCapacity, shotInterval, weaponDamage } from '../src/game/match.js';
 import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
@@ -746,5 +746,29 @@ for (const planted of [false,true]) {
   player.ammo=1;
   advance(m,1);
   assert.equal(player.ammo,2.5);
+}
+{
+  const m=make(2);
+  const player=m.player, target=m.actors[2];
+  m.setPowerUp(player,'damage');
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  m.bot=()=>{};
+  Object.assign(player,{x:100,y:350});
+  Object.assign(target,{x:170,y:350});
+  const firing={...idle,x:250,y:350,fire:true};
+  m.step(.01,firing);
+  assert.equal(target.hp,67);
+  assert.equal(player.cooldown,shotInterval(player,gear[0]));
+  m.step(.23,firing);
+  assert.equal(target.hp,67);
+  m.step(.011,firing);
+  assert.equal(target.hp,34);
+  player.item=gear.findIndex(item=>item.name==='Laser');
+  player.ammo=5;
+  m.step(.05,firing);
+  assert.equal(target.hp,34);
+  m.step(.02,firing);
+  assert.equal(target.hp,28);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

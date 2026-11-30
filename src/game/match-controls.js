@@ -1,18 +1,23 @@
-import { roundOptions,powerUps,gear } from './match.js';
+import { roundOptions,powerUps,gear,shotInterval } from './match.js';
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
 
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
 
 const powerUpLabels={
-  damage:{name:'Destroyer',description:'1.5× damage'},
+  damage:{name:'Destroyer',description:'1.5× damage and fire rate'},
   speed:{name:'Speedster',description:'1.5× movement, reload, and recharge speed'},
-  health:{name:'Tanker',description:'1.5× health and magazine capacity'},
+  health:{name:'Tanker',description:'1.5× health and magazine size (rounded up)'},
 };
 
 export function powerUpStatus(actor) {
   if (!powerUps.includes(actor.powerUp)) return '';
   return `<b class="power-up-stat power-up-${actor.powerUp}">${powerUpLabels[actor.powerUp].name}</b>`;
+}
+
+export function damageUnit(actor,item) {
+  if (item.beam) return Number(shotInterval(actor,item).toFixed(3))+'s';
+  return item.pelletAngles.length>1 ? 'pellet' : 'hit';
 }
 
 export function beamChargeText(actor) {
@@ -22,7 +27,8 @@ export function beamChargeText(actor) {
 export function powerUpPicker(actor) {
   return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>
     <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" class="power-up-${powerUp}" data-action="power-${powerUp}"
-      title="${powerUpLabels[powerUp].description}" aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>${powerUpLabels[powerUp].name}</button>`).join('')}</div></section>`;
+      aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>
+      <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div></section>`;
 }
 
 const previews=new Map();

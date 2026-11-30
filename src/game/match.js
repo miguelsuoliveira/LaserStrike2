@@ -6,7 +6,13 @@ export const gear = [
   ['Prism',2000,34,6,.54,410,'Long-range, deliberate pulses'],
   ['Vortex',3000,23,15,.27,365,'Steady pressure at midrange'],
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
-].map(([name,cost,damage,capacity,interval,range,description]) => ({name,cost,damage,capacity,interval,range,description}));
+  ['Shotgun',1500,10,5,.72,190,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
+].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0]]) =>
+  ({name,cost,damage,capacity,interval,range,description,pelletAngles}));
+
+export function shotPaths(actor,angle,item,arena) {
+  return item.pelletAngles.map(offset=>laserPath(actor.x,actor.y,angle+offset,item.range,arena));
+}
 
 export const powerUps=['damage','speed','health'];
 export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? 1.5 : 1);
@@ -141,7 +147,8 @@ export class Match {
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
-        const options = gear.map((_,i)=>i).filter(i=>i>a.item && gear[i].cost<=a.credits);
+        const options=gear.map((_,i)=>i).filter(i=>gear[i].cost>gear[a.item].cost && gear[i].cost<=a.credits)
+          .sort((left,right)=>gear[left].cost-gear[right].cost);
         if (options.length) this.buy(a, options.at(-1));
       }
     }
@@ -276,25 +283,27 @@ export class Match {
     this.onSound?.('shot',{bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
     this.onNetworkSound?.('shot',a);
     a.cooldown = item.interval;
-    const points=laserPath(a.x,a.y,angle,item.range,this.arena);
-    const hitActors=new Set();
-    for (let i=1;i<points.length;i++) {
-      const from=points[i-1], to=points[i];
-      const length=distance(from,to);
-      if (!length) continue;
-      const dx=(to.x-from.x)/length, dy=(to.y-from.y)/length;
-      for (const [index,b] of this.actors.entries()) {
-        if (!b.hp || a.team===b.team || hitActors.has(b)) continue;
-        const pose=rewind?.[index] || b;
-        const x=pose.x-from.x, y=pose.y-from.y;
-        const along=x*dx+y*dy, cross=x*dy-y*dx;
-        if (along<0 || Math.abs(cross)>radius) continue;
-        if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
-        hitActors.add(b);
-        this.hit(a,b,weaponDamage(a,item));
+    const shooter=this.actors.indexOf(a);
+    for (const points of shotPaths(a,angle,item,this.arena)) {
+      const hitActors=new Set();
+      for (let i=1;i<points.length;i++) {
+        const from=points[i-1], to=points[i];
+        const length=distance(from,to);
+        if (!length) continue;
+        const dx=(to.x-from.x)/length, dy=(to.y-from.y)/length;
+        for (const [index,b] of this.actors.entries()) {
+          if (!b.hp || a.team===b.team || hitActors.has(b)) continue;
+          const pose=rewind?.[index] || b;
+          const x=pose.x-from.x, y=pose.y-from.y;
+          const along=x*dx+y*dy, cross=x*dy-y*dx;
+          if (along<0 || Math.abs(cross)>radius) continue;
+          if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
+          hitActors.add(b);
+          this.hit(a,b,weaponDamage(a,item));
+        }
       }
+      this.traces.push({points,team:a.team,shooter,life:.12});
     }
-    this.traces.push({points,team:a.team,shooter:this.actors.indexOf(a),life:.12});
     if (!a.ammo) this.reload(a);
   }
 

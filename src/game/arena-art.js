@@ -126,7 +126,7 @@ function relayGlow() {
 const labelWidths=new WeakMap();
 const circle = (c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);};
 function paintDroppedWeapon(c,drop,selected) {
-  const length=[18,22,31,25,29][drop.item];
+  const length=[18,22,31,25,29,27][drop.item];
   const edge=selected?'#ffe097':'#9aaeb4';
   c.save();
   c.translate(drop.x,drop.y);
@@ -161,6 +161,28 @@ function paintRelay(c,point,armed=false) {
   c.fillRect(9,-5,2,10);
   c.fillStyle='#e2e9e4';
   for (const x of [-5,-1,3]) c.fillRect(x,4,2,1);
+  c.restore();
+}
+
+function paintBombArrow(c,player,site,view) {
+  const angle=Math.atan2(site.y-player.y,site.x-player.x);
+  const x=Math.max(view.x+12,Math.min(view.x+view.w-12,player.x+Math.cos(angle)*39));
+  const y=Math.max(view.y+12,Math.min(view.y+view.h-12,player.y+Math.sin(angle)*39));
+  c.save();
+  c.translate(x,y);
+  c.rotate(angle);
+  c.beginPath();
+  c.moveTo(10,0);
+  c.lineTo(-7,-8);
+  c.lineTo(-4,0);
+  c.lineTo(-7,8);
+  c.closePath();
+  c.lineJoin='round';
+  c.strokeStyle='#35151a';
+  c.lineWidth=3;
+  c.stroke();
+  c.fillStyle='#ff515f';
+  c.fill();
   c.restore();
 }
 
@@ -220,8 +242,9 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   }
   c.globalAlpha=1;
   const sinceStart=roundDuration-match.time;
-  const spawnFlash=!mini && match.phase==='active' && sinceStart>=0 && sinceStart<.9 ?
-    (reducedMotion.matches ? .55*(1-sinceStart/.9) : .85*Math.cos(sinceStart*Math.PI/.45)**2*(1-sinceStart/.9)) : 0;
+  const spawnFlashDuration=5;
+  const spawnFlash=!mini && match.phase==='active' && sinceStart>=0 && sinceStart<spawnFlashDuration ?
+    (reducedMotion.matches ? .45 : .85*Math.cos(sinceStart*Math.PI/.7)**2)*Math.min(1,(spawnFlashDuration-sinceStart)/.4) : 0;
   for (const a of match.actors) {
     const flash=!mini && match.phase!=='results' ? a.hitFlash : 0;
     if (!a.hp && !flash) continue;
@@ -307,7 +330,10 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     }
   }
   if (o.dropped) paintRelay(c,o.dropped);
-  if (o.site) paintRelay(c,o.site,true);
+  if (o.site) {
+    paintRelay(c,o.site,true);
+    if (!mini && camera?.desktop && match.phase==='active' && match.player.hp) paintBombArrow(c,match.player,o.site,view);
+  }
   if (!mini && match.announcement.time>0) {
     const {label,time,flash}=match.announcement;
     if (flash>0 && !reducedMotion.matches) {

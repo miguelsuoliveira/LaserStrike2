@@ -223,6 +223,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     firing:()=>firePointer!==undefined || Boolean(aim.x || aim.y) || fireTap,
     consumeFire:()=>{fireTap=false;},
     show(active) {
+      document.body.classList.toggle('phone-layout',mobileLayout());
       activeMatch=Boolean(active);
       updateVisibility();
     },

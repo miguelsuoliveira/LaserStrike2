@@ -57,7 +57,7 @@ function shop() {
   return shell('Equipment',`<p class="tagline">${p.credits.toLocaleString()} credits · One purchase per round</p>
     <div class="shop">${gear.map((item,i)=>{
       const owned=i===p.item, blocked=owned||p.bought||p.credits<item.cost||p.ready;
-      return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per hit · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
+      return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per ${item.pelletAngles.length>1?'pellet':'hit'} · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
     }).join('')}</div><div class="actions">${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true)}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
 }
 

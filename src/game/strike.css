@@ -66,6 +66,8 @@ kbd{background:#10191b;border:1px solid #566563;padding:3px 6px;border-radius:4p
 .topbar,.objective{left:50%;transform:translateX(-50%);width:max-content;max-width:98vw}
 .topbar{top:8px;display:flex;gap:clamp(4px,1.8vw,20px);align-items:center}
 .objective{top:56px;text-align:center;color:#ffe097}
+body:not(.phone-layout) .topbar{font-size:clamp(.85rem,1.35vw,1.55rem);padding:clamp(8px,.85vw,16px) clamp(12px,1.4vw,27px)}
+body:not(.phone-layout) .objective{top:clamp(56px,4.7vw,87px)}
 .objective progress{display:block;margin:4px auto 0;accent-color:var(--mint)}
 .bottom{bottom:10px;left:10px;display:flex;gap:15px}
 #map{position:fixed;right:10px;bottom:10px;width:min(18vw,180px);height:auto;border:1px solid #78928d;pointer-events:none}

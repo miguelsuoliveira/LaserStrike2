@@ -3,8 +3,8 @@ import './lan.css';
 import { applyCharacterCode,carryCharacterLook,characterFigure,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
 import { desktopCamera,mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
-import { Match,gear,weaponDamage } from './match.js';
-import { width,height,sides,colors,laserPath,arenaFor } from './arena.js';
+import { Match,gear,shotPaths,weaponDamage } from './match.js';
+import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
@@ -165,7 +165,7 @@ function shop() {
   return panel('Equipment',`<p class="tagline">${state.ready} / ${state.players.length} ready</p>${state.seats.map((slot,index)=>{
     const actor=view.actors[slot];
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${gear.map((item,i)=>`
-      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP</button>`).join('')}</div>`;
+      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP${item.pelletAngles.length>1?' per pellet':''}</button>`).join('')}</div>`;
   }).join('')}<div class="actions">${state.isReady?'':choosingPower?'<button disabled>Start</button>':button('Start','ready','primary')}</div>`,
   view.round===1 ? powerUpPicker(view.player) : '');
 }
@@ -442,8 +442,7 @@ function predictShot(now, pose, seenTime) {
   const sequence=++shotSequence;
   pendingShots.set(sequence,actor.item);
   const angle=Math.atan2(pointer.y-pose.y,pointer.x-pose.x);
-  const points=laserPath(pose.x,pose.y,angle,item.range,view.arena);
-  localBeam={points,team:pose.team,until:now+120};
+  localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,until:now+120};
   audio.play('shot');
   const current=session;
   api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).then(next=>{
@@ -473,7 +472,10 @@ function frame(now) {
     const scene=motion.frame(now,dt,input);
     if (active && internetMode && scene) {
       predictShot(now,scene.player,scene.shotTime);
-      if (localBeam && now<localBeam.until) scene.traces=[...scene.traces,{...localBeam,life:(localBeam.until-now)/1000}];
+      if (localBeam && now<localBeam.until) {
+        const life=(localBeam.until-now)/1000;
+        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,life}))];
+      }
     }
     camera=touch.camera(canvas,scene?.player,scene?.objective) ||
       (!touch.mobileVisible() && scene?.phase==='active' && scene.player.hp ? desktopCamera(scene.player) : null);

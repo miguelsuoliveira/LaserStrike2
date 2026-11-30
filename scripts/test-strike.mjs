@@ -609,4 +609,23 @@ for (const planted of [false,true]) {
   assert.equal(player.powerUp,'health');
   assert.equal(m.setPowerUp(player,'speed'),false);
 }
+{
+  const m=make(2);
+  const player=m.player, close=m.actors[2], far=m.actors[3];
+  m.arena={...m.arena,walls:[]};
+  const item=gear.findIndex(weapon=>weapon.name==='Shotgun');
+  assert.equal(gear[item].cost,1500);
+  assert.ok(gear[item].range<gear[0].range);
+  player.credits=1500;
+  assert.ok(m.buy(player,item));
+  Object.assign(player,{x:100,y:350});
+  Object.assign(close,{x:130,y:350});
+  Object.assign(far,{x:305,y:350});
+  m.fire(player,0);
+  assert.equal(player.ammo,gear[item].capacity-1);
+  assert.equal(m.traces.length,5);
+  assert.equal(new Set(m.traces.map(trace=>trace.points.at(-1).y)).size,5);
+  assert.equal(close.hp,50);
+  assert.equal(far.hp,100);
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

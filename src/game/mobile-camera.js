@@ -7,7 +7,10 @@ export function mobileCamera(player, aspect, shortSide=390) {
   const widest=Math.min(width,height*aspect);
   const phoneWidth=Math.min(widest,aspect>=1 ? 490 : 680*aspect);
   const zoomOut=clamp((shortSide-390)/(960-390),0,1);
-  const w=phoneWidth+(widest-phoneWidth)*zoomOut;
+  const desired=phoneWidth+(widest-phoneWidth)*zoomOut;
+  const tabletBlend=clamp((shortSide-500)/(720-500),0,1);
+  const tabletWidth=Math.min(desired,widest*.7);
+  const w=desired+(tabletWidth-desired)*tabletBlend;
   const h=w/aspect;
   return {
     x:clamp(player.x-w/2,-edgeReveal,width-w+edgeReveal),

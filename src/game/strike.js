@@ -1,6 +1,6 @@
 import './strike.css';
 import { applyCharacterCode,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
-import { desktopCamera,mapPointer } from './mobile-camera.js';
+import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match, gear, defaultRounds, weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
@@ -204,8 +204,7 @@ function frame(now) {
     if (!motion) match.traces.length=0;
   }
   if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
-  camera=touch.camera(canvas,match?.player,match?.objective) ||
-    (!touch.mobileVisible() && match?.phase==='active' && match.player.hp ? desktopCamera(match.player) : null);
+  camera=touch.camera(canvas,match?.player,match?.objective,match?.phase);
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
   paint(context,screen==='match'?match:null,match && !paused?pointer:null,false,graphics,camera);

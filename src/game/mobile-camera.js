@@ -1,6 +1,7 @@
 import { width,height,radius } from './arena.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const edgeReveal=90;
 
 export function mobileCamera(player, aspect, shortSide=390) {
   const widest=Math.min(width,height*aspect);
@@ -9,21 +10,25 @@ export function mobileCamera(player, aspect, shortSide=390) {
   const w=phoneWidth+(widest-phoneWidth)*zoomOut;
   const h=w/aspect;
   return {
-    x:clamp(player.x-w/2,0,width-w),
-    y:clamp(player.y-h/2,0,height-h),
+    x:clamp(player.x-w/2,-edgeReveal,width-w+edgeReveal),
+    y:clamp(player.y-h/2,-edgeReveal,height-h+edgeReveal),
     w,h,
   };
 }
 
-export function desktopCamera(player) {
-  const w=width*.74, h=height*.74;
+export function desktopCamera(player,aspect=width/height) {
+  const zoom=player ? .74 : 1;
+  const w=Math.max(width*zoom,height*zoom*aspect), h=w/aspect;
   const follow=(position,arenaSize,viewSize)=>{
-    const scroll=arenaSize-viewSize;
+    const center=(arenaSize-viewSize)/2;
+    if (!player) return center;
+    const reveal=Math.max(edgeReveal,-center);
+    const first=-reveal, last=arenaSize-viewSize+reveal;
     const progress=clamp((position-radius)/(arenaSize-radius*2),0,1);
-    const centered=clamp(position-viewSize/2,0,scroll);
-    return scroll*progress*.6+centered*.4;
+    const centered=clamp(position-viewSize/2,first,last);
+    return (first+(last-first)*progress)*.6+centered*.4;
   };
-  return {x:follow(player.x,width,w),y:follow(player.y,height,h),w,h,desktop:true};
+  return {x:follow(player?.x,width,w),y:follow(player?.y,height,h),w,h,desktop:true};
 }
 
 export function offscreenObjective(camera, objective) {

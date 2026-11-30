@@ -23,7 +23,7 @@ const actionFields = ['fire','reload','use','pickup'];
 function command(raw) {
   return {
     dx:safeNumber(raw?.dx,-1,1),dy:safeNumber(raw?.dy,-1,1),
-    x:safeNumber(raw?.x,0,1200),y:safeNumber(raw?.y,0,720),
+    x:safeNumber(raw?.x,-1200,2400),y:safeNumber(raw?.y,-720,1440),
     ...Object.fromEntries(actionFields.map(key=>[key,raw?.[key]===true])),
   };
 }
@@ -240,7 +240,7 @@ function api(path, data) {
     if (sequence>(client.shotAck || 0) && !client.shots.some(shot=>shot.sequence===sequence)) {
       if (client.shots.length>=8) fail('Too many pending shots.',429);
       const now=performance.now();
-      client.shots.push({sequence,round,x:safeNumber(x,0,1200),y:safeNumber(y,0,720),
+      client.shots.push({sequence,round,x:safeNumber(x,-1200,2400),y:safeNumber(y,-720,1440),
         seenTime:Number.isFinite(seenTime) ? Math.max(now-300,Math.min(now,seenTime)) : null,at:now});
       client.shots.sort((a,b)=>a.sequence-b.sequence);
     }

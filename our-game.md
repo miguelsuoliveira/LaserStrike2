@@ -64,3 +64,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Added the short-range shotgun, longer player flash, scalable desktop HUD, and a nearby planted-bomb arrow.
 - [x] Added a continuous Laser that deals damage every tenth of a second and self-recharges when idle.
 - [x] Desktop matches use a closer camera that starts panning earlier as the player moves.
+- [x] Clear arena edges reveal streets, food stalls, and trees behind a barricade.

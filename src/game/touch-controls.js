@@ -1,5 +1,5 @@
 import './touch-controls.css';
-import { mobileCamera,offscreenObjective,mapPointer } from './mobile-camera.js';
+import { desktopCamera,mobileCamera,offscreenObjective,mapPointer } from './mobile-camera.js';
 
 export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const preference=new URLSearchParams(location.search).get('mobile');
@@ -192,7 +192,9 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
       aimStick.hidden=mode!=='joystick';
       try {localStorage.setItem(aimPreference,mode);} catch {}
     },
-    camera(canvas,player,objective) {
+    camera(canvas,player,objective,phase) {
+      const desktop=Boolean(player && !mobileLayout());
+      canvas.classList.toggle('desktop-arena',desktop);
       const zoomed=Boolean(mobileVisible && player?.hp>0);
       canvas.classList.toggle('mobile-zoomed',zoomed);
       const screenWidth=canvas.clientWidth, screenHeight=canvas.clientHeight;
@@ -206,7 +208,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
         indicator.style.top=direction.y*100+'%';
         arrow.style.transform=`rotate(${direction.angle}rad)`;
       }
-      return camera;
+      return desktop && aspect>0 ? desktopCamera(phase==='active' && player.hp ? player : null,aspect) : camera;
     },
     aimAt(pointer,camera,actor) {
       if (visible && aimMode==='joystick' && actor && (lastAim.x || lastAim.y)) {

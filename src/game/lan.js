@@ -1,7 +1,7 @@
 import './strike.css';
 import './lan.css';
 import { applyCharacterCode,carryCharacterLook,characterFigure,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
-import { desktopCamera,mapPointer } from './mobile-camera.js';
+import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match,gear,shotPaths,weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
@@ -487,8 +487,7 @@ function frame(now) {
         scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,life,beam:localBeam.beam}))];
       }
     }
-    camera=touch.camera(canvas,scene?.player,scene?.objective) ||
-      (!touch.mobileVisible() && scene?.phase==='active' && scene.player.hp ? desktopCamera(scene.player) : null);
+    camera=touch.camera(canvas,scene?.player,scene?.objective,scene?.phase);
     if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
     touch.aimAt(pointer,camera,scene?.player);
     paint(context,scene,active?pointer:null,false,'low',camera);

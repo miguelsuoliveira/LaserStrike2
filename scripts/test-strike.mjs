@@ -621,15 +621,17 @@ for (const planted of [false,true]) {
   m.arena={...m.arena,walls:[]};
   const item=gear.findIndex(weapon=>weapon.name==='Shotgun');
   assert.equal(gear[item].cost,1500);
+  assert.equal(gear[item].range,228);
   assert.ok(gear[item].range<gear[0].range);
   player.credits=1500;
   assert.ok(m.buy(player,item));
   Object.assign(player,{x:100,y:350});
   Object.assign(close,{x:130,y:350});
-  Object.assign(far,{x:305,y:350});
+  Object.assign(far,{x:350,y:350});
   m.fire(player,0);
   assert.equal(player.ammo,gear[item].capacity-1);
   assert.equal(m.traces.length,5);
+  assert.ok(m.traces.every(trace=>trace.pellet && !trace.beam));
   assert.equal(new Set(m.traces.map(trace=>trace.points.at(-1).y)).size,5);
   assert.equal(close.hp,20);
   assert.equal(far.hp,100);
@@ -699,5 +701,22 @@ for (const planted of [false,true]) {
   assert.equal(m.teamSightings[0].x,245);
   m.updateSightings(3.5);
   assert.equal(m.teamSightings[0],null);
+}
+{
+  const m=make(2);
+  active(m);
+  const [player,orange,blue,other]=m.actors;
+  m.arena={...m.arena,walls:[]};
+  m.objective.carrier=player;
+  other.hp=0;
+  Object.assign(player,{x:40,y:40});
+  Object.assign(orange,{x:420,y:360,path:[{x:520,y:360}],enemy:blue,opening:null,plan:4,reaction:4});
+  Object.assign(blue,{x:440,y:360,path:[{x:320,y:360}],enemy:orange,opening:null,plan:4,reaction:4});
+  for (let i=0;i<60;i++) {
+    m.bot(orange,1/60);
+    m.bot(blue,1/60);
+    if (i>12) assert.ok(Math.hypot(orange.x-blue.x,orange.y-blue.y)>=26);
+  }
+  assert.ok(orange.x>blue.x+60);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

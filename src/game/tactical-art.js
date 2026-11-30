@@ -112,7 +112,7 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0)
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
   const step=moved<45 ? (previous?.step || 0)+moved : 0;
   motion.set(actor,{x:actor.x,y:actor.y,step});
-  const pose=moved>.15 && moved<45 ? 1+Math.floor(step/9)%2 : 0;
+  const pose=moved>.4 && moved<45 ? 1+Math.floor(step/9)%2 : 0;
   context.rotate(actor.angle);
   const {brightness,pattern}=characterLook(actor.look);
   const key=`${actor.team}:${brightness}:${pattern}:${pose}`;

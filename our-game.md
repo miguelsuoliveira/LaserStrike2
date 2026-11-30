@@ -66,3 +66,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Desktop matches use a closer camera that starts panning earlier as the player moves.
 - [x] Clear arena edges reveal streets, food stalls, and trees behind a barricade.
 - [x] Random fallback power-ups, HUD boost display, scouting and bot-only team sightings, and a larger shadowed district outside the arena.
+- [x] Longer Shotgun range, distinct pellet streaks, and bots sidestep crowded paths.

@@ -191,6 +191,15 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.moveTo(trace.points[0].x,trace.points[0].y);
     for (const point of trace.points.slice(1)) c.lineTo(point.x,point.y);
     const opacity=c.globalAlpha;
+    if (trace.pellet) {
+      c.setLineDash([9,15]);
+      c.lineDashOffset=(.12-trace.life)*-105;
+      c.lineWidth=1.7;
+      c.stroke();
+      c.setLineDash([]);
+      c.lineDashOffset=0;
+      continue;
+    }
     if (enhanced) {
       c.globalAlpha=opacity*(high ? .24 : .34);
       c.lineWidth=high ? 11 : 6;

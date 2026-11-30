@@ -6,7 +6,7 @@ export const gear = [
   ['Prism',2000,34,6,.54,410,'Long-range, deliberate pulses'],
   ['Vortex',3000,23,15,.27,365,'Steady pressure at midrange'],
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
-  ['Shotgun',1500,16,5,.72,190,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
+  ['Shotgun',1500,16,5,.72,228,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
   ['Laser',2500,4,5,.1,420,'Continuous beam with a self-recharging five-second charge',[0],true],
 ].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false]) =>
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
@@ -96,6 +96,28 @@ function firingPosition(bot,target,arena) {
     best=reloading ? shelter : point;
   }
   return best;
+}
+
+function sidestepCrowd(bot,point,actors,arena,keepOut) {
+  let blocker=null, closest=radius*2+11;
+  for (const other of actors) {
+    if (other===bot || !other.hp) continue;
+    const gap=distance(bot,other);
+    if (gap>=closest) continue;
+    const ahead=point && (other.x-bot.x)*(point.x-bot.x)+(other.y-bot.y)*(point.y-bot.y) >
+      gap*distance(bot,point)*.72;
+    if (gap>=radius*2 && !ahead) continue;
+    closest=gap;
+    blocker=other;
+  }
+  if (!blocker) return null;
+  let awayX=(bot.x-blocker.x)/(closest || 1), awayY=(bot.y-blocker.y)/(closest || 1);
+  if (!closest) awayX=actors.indexOf(bot)<actors.indexOf(blocker) ? -1 : 1;
+  for (const [outward,lateral] of [[.65,1],[.65,-1],[1,0],[0,1],[0,-1]]) {
+    const candidate={x:bot.x+(awayX*outward-awayY*lateral)*25,y:bot.y+(awayY*outward+awayX*lateral)*25};
+    if (clear(candidate.x,candidate.y,radius,arena) && (!keepOut || keepOut(bot,candidate))) return candidate;
+  }
+  return null;
 }
 
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
@@ -319,7 +341,7 @@ export class Match {
     const shooter=this.actors.indexOf(a);
     for (const points of shotPaths(a,angle,item,this.arena)) {
       this.hitAlongPath(a,points,weaponDamage(a,item),rewind);
-      this.traces.push({points,team:a.team,shooter,life:.12});
+      this.traces.push({points,team:a.team,shooter,life:.12,pellet:item.pelletAngles.length>1});
     }
     if (!a.ammo) this.reload(a);
   }
@@ -667,12 +689,14 @@ export class Match {
       }
     }
 
+    const sidestep=!leaving && sidestepCrowd(a,point,this.actors,this.arena,keepOut);
+    if (sidestep) point=sidestep;
     const travel=point ? distance(a,point) : 0;
     let dx=travel ? (point.x-a.x)/travel : 0;
     let dy=travel ? (point.y-a.y)/travel : 0;
     let separating=false;
     for (const ally of this.actors) {
-      if (leaving || ally===a || !ally.hp || ally.team!==a.team) continue;
+      if (leaving || sidestep || ally===a || !ally.hp || ally.team!==a.team) continue;
       const gap=distance(a,ally), spacing=radius*2+5;
       if (gap>=spacing) continue;
       const weight=(1-gap/spacing)*2.5;

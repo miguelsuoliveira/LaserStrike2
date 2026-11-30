@@ -452,7 +452,7 @@ function predictShot(now, pose, seenTime) {
   const sequence=++shotSequence;
   pendingShots.set(sequence,actor.item);
   const angle=Math.atan2(pointer.y-pose.y,pointer.x-pose.x);
-  localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,until:now+120};
+  localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,until:now+120,pellet:item.pelletAngles.length>1};
   audio.play('shot');
   const current=session;
   api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime}).then(next=>{
@@ -484,7 +484,7 @@ function frame(now) {
       predictShot(now,scene.player,scene.shotTime);
       if (localBeam && now<localBeam.until) {
         const life=(localBeam.until-now)/1000;
-        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,life,beam:localBeam.beam}))];
+        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,life,beam:localBeam.beam,pellet:localBeam.pellet}))];
       }
     }
     camera=touch.camera(canvas,scene?.player,scene?.objective,scene?.phase);

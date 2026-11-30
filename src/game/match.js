@@ -20,6 +20,9 @@ export function shotPaths(actor,angle,item,arena) {
 
 export const powerUps=['damage','speed','health'];
 export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? 1.5 : 1);
+export const magazineCapacity=(actor,item=gear[actor.item])=>
+  !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*1.5) : item.capacity;
+const reloadMultiplier=actor=>actor.powerUp==='speed' ? 1.5 : 1;
 export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? 1.5 : 1);
 const maxHealth=actor=>actor.powerUp==='health' ? 150 : 100;
 
@@ -182,7 +185,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0, hitFlash:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false,
+        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
@@ -213,6 +216,7 @@ export class Match {
     if (this.phase!=='buy' || this.round!==1 || actor.ready || !powerUps.includes(powerUp)) return false;
     actor.powerUp=powerUp;
     actor.hp=actor.maxHp=maxHealth(actor);
+    actor.ammo=magazineCapacity(actor);
     return true;
   }
 
@@ -240,7 +244,7 @@ export class Match {
       actor.item === item || actor.credits < gear[item].cost) return false;
     actor.credits -= gear[item].cost;
     actor.item = item;
-    actor.ammo = gear[item].capacity;
+    actor.ammo = magazineCapacity(actor);
     actor.bought = true;
     if (actor===this.player) this.onSound?.('buy');
     if (this.humans.has(actor)) this.onNetworkSound?.('buy',actor);
@@ -322,8 +326,8 @@ export class Match {
   }
 
   reload(a) {
-    if (!gear[a.item].beam && !a.reload && a.ammo < gear[a.item].capacity) {
-      a.reload = 1.1;
+    if (!gear[a.item].beam && !a.reload && a.ammo < magazineCapacity(a)) {
+      a.reload = 1.1/reloadMultiplier(a);
       if (a===this.player) this.onSound?.('reload');
       if (this.humans.has(a)) this.onNetworkSound?.('reload',a);
     }
@@ -375,7 +379,7 @@ export class Match {
   updateBeamCharge(a,dt) {
     const item=gear[a.item];
     if (!item.beam || a.beamFired) return;
-    a.ammo=Math.min(item.capacity,a.ammo+dt);
+    a.ammo=Math.min(item.capacity,a.ammo+dt*reloadMultiplier(a));
     a.beamTime=a.beamSound=0;
   }
 
@@ -426,7 +430,7 @@ export class Match {
     if (index<0) return false;
     this.weaponDrops[index]=this.droppedWeapon(actor);
     actor.item=drop.item;
-    actor.ammo=drop.ammo;
+    actor.ammo=Math.min(drop.ammo,magazineCapacity(actor));
     actor.reload=actor.beamTime=actor.beamSound=0;
     actor.beamRest=false;
     if (actor===this.player) this.onSound?.('buy');
@@ -767,7 +771,7 @@ export class Match {
       a.beamFired=false;
       if (a.reload) {
         a.reload = Math.max(0,a.reload-dt);
-        if (!a.reload) a.ammo = gear[a.item].capacity;
+        if (!a.reload) a.ammo = magazineCapacity(a);
       }
       const controls=a===this.player ? command : extraCommands.get(a);
       if (this.humans.has(a)) {

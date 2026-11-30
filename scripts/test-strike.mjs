@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Match, gear, boostedSpeed, weaponDamage } from '../src/game/match.js';
+import { Match, gear, boostedSpeed, magazineCapacity, weaponDamage } from '../src/game/match.js';
 import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
@@ -718,5 +718,33 @@ for (const planted of [false,true]) {
     if (i>12) assert.ok(Math.hypot(orange.x-blue.x,orange.y-blue.y)>=26);
   }
   assert.ok(orange.x>blue.x+60);
+}
+{
+  const m=make(1);
+  const player=m.player;
+  m.setPowerUp(player,'health');
+  assert.equal(player.ammo,14);
+  assert.equal(magazineCapacity(player,gear.find(item=>item.name==='Shotgun')),8);
+  assert.equal(magazineCapacity(player,gear.find(item=>item.name==='Laser')),5);
+  active(m);
+  player.ammo=1;
+  m.reload(player);
+  advance(m,1.1);
+  assert.equal(player.ammo,14);
+}
+{
+  const m=make(1);
+  const player=m.player;
+  m.setPowerUp(player,'speed');
+  active(m);
+  player.ammo=1;
+  m.reload(player);
+  assert.ok(Math.abs(player.reload-1.1/1.5)<1e-8);
+  advance(m,.74);
+  assert.equal(player.ammo,9);
+  player.item=gear.findIndex(item=>item.name==='Laser');
+  player.ammo=1;
+  advance(m,1);
+  assert.equal(player.ammo,2.5);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

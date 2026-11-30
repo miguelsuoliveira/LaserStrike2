@@ -1,6 +1,6 @@
 import { width,height } from './arena.js';
 
-const padding=390;
+const padding=460;
 const surroundings=new WeakMap();
 
 function randomFor(key) {
@@ -56,6 +56,10 @@ function district(arena) {
   const random=randomFor(arena.id);
   c.fillStyle='#374d40';
   c.fillRect(-padding,-padding,texture.width,texture.height);
+  c.fillStyle='#465449';
+  c.fillRect(-202,-202,width+404,height+404);
+  c.fillStyle='#586059';
+  c.fillRect(-157,-157,width+314,height+314);
   c.fillStyle='#222a2e';
   c.fillRect(-126,-126,width+252,height+252);
   c.strokeStyle='#7f8275';
@@ -78,6 +82,24 @@ function district(arena) {
       else tree(c,along,-30,11+random()*5);
       tree(c,along,-155-random()*22,15+random()*11);
       if (random()<.48) tree(c,along+15,-215-random()*90,13+random()*13);
+      if (offset%3===0) {
+        foodStall(c,along,-139,colors[Math.floor(random()*colors.length)],0);
+      } else {
+        c.fillStyle='#7f806b';
+        c.fillRect(along-11,-149,22,17);
+        c.fillStyle='#423b35';
+        c.fillRect(along-8,-146,16,5);
+        c.fillRect(along-8,-137,16,3);
+      }
+      if (random()<.7) {
+        const far=-248-random()*80;
+        c.fillStyle='#242f2f';
+        c.fillRect(along-20,far-15,44,32);
+        c.fillStyle=random()<.5 ? '#686353' : '#596d66';
+        c.fillRect(along-23,far-18,44,31);
+        c.fillStyle='#938873';
+        c.fillRect(along-20,far-16,38,3);
+      }
     }
     for (const offset of [102,length-102]) {
       c.fillStyle='#b9b9a2';
@@ -85,12 +107,14 @@ function district(arena) {
     }
     c.restore();
   }
+  c.fillStyle='#0c152278';
+  c.fillRect(-padding,-padding,texture.width,texture.height);
   surroundings.set(arena,texture);
   return texture;
 }
 
 export function paintSurroundings(c,arena,view) {
-  c.fillStyle='#374d40';
+  c.fillStyle='#23343a';
   c.fillRect(view.x,view.y,view.w,view.h);
   c.drawImage(district(arena),-padding,-padding);
 }

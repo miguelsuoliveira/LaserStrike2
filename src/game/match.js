@@ -35,6 +35,20 @@ const patrols = [
   [{x:1086,y:369},{x:980,y:120},{x:832,y:223},{x:735,y:353},{x:815,y:501},{x:1000,y:592}],
 ];
 const openingOffsets=[-132,-66,0,66,132];
+function scoutingRoute(arena,spawnSide) {
+  const east=arena.spawn[spawnSide][0]<width/2;
+  const points=[];
+  for (const fraction of [.21,.5,.79]) {
+    const y=height*fraction;
+    for (const depth of [.72,.82,.64,.9]) {
+      const x=width*(east ? depth : 1-depth);
+      if (!clear(x,y,radius+4,arena)) continue;
+      points.push({x,y});
+      break;
+    }
+  }
+  return points;
+}
 const openingLanes=arena=>arena.spawn.map(([x,y],side)=>openingOffsets.map(offset=>{
   const targetY=Math.max(24,Math.min(696,y+offset));
   const direction=side ? -1 : 1;
@@ -107,6 +121,7 @@ export class Match {
     this.score = [0,0];
     this.arena=arenaFor(mapId);
     this.openingLanes=openingLanes(this.arena);
+    this.scoutingRoutes=[scoutingRoute(this.arena,0),scoutingRoute(this.arena,1)];
     this.openingRotation=[0,0];
     this.round = 1;
     this.roundLimit = rounds;
@@ -134,6 +149,8 @@ export class Match {
     this.announcement = {label:'',time:0,flash:0};
     this.loneWatch=[null,null];
     this.bombDuty=null;
+    this.teamSightings=[null,null];
+    this.sightingScan=0;
     this.objective = { site:null, carrier:null, dropped:null, progress:0, actor:null, clock:0 };
     this.target=this.arena.sites[Math.floor(this.random()*this.arena.sites.length)];
     this.openingRotation=this.openingRotation.map(value=>(value+1+Math.floor(this.random()*4))%5);
@@ -147,7 +164,7 @@ export class Match {
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
-        sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false,
+        sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
       if (!this.humans.has(a)) {
@@ -159,8 +176,14 @@ export class Match {
     this.feedback=this.player.feedback;
     const attackers = this.actors.filter(a=>a.team===this.attack);
     this.objective.carrier = attackers[Math.floor(this.random()*attackers.length)];
+    if (attackers.length>2) for (const team of [0,1]) {
+      const scouts=this.actors.filter(actor=>actor.team===team && !this.humans.has(actor) && actor!==this.objective.carrier);
+      const scout=scouts.at(-1);
+      const points=this.scoutingRoutes[Number(team!==this.attack)];
+      if (scout && points.length) scout.scoutIndex=(scout.slot+this.round)%points.length;
+    }
     if (this.round===1) for (const actor of this.actors) {
-      if (!this.humans.has(actor)) this.setPowerUp(actor,powerUps[Math.floor(this.random()*powerUps.length)]);
+      if (!this.humans.has(actor)) this.chooseRandomPowerUp(actor);
     }
   }
 
@@ -171,14 +194,20 @@ export class Match {
     return true;
   }
 
+  chooseRandomPowerUp(actor) {
+    if (!actor.powerUp) this.setPowerUp(actor,powerUps[Math.floor(this.random()*powerUps.length)]);
+  }
+
   markReady(actor) {
     if (this.phase!=='buy' || !this.humans.has(actor)) return;
+    this.chooseRandomPowerUp(actor);
     actor.ready=true;
     this.checkReady();
   }
 
   checkReady() {
     if (this.phase==='buy' && !this.readyCountdown && [...this.humans].every(actor=>actor.ready)) {
+      for (const actor of this.actors) this.chooseRandomPowerUp(actor);
       this.readyCountdown=true;
       this.time=0;
     }
@@ -433,6 +462,25 @@ export class Match {
     } else this.finish(a.team,'Relay disabled');
   }
 
+  updateSightings(dt) {
+    for (const [team,sighting] of this.teamSightings.entries()) {
+      if (sighting && (sighting.remaining-=dt)<=0) this.teamSightings[team]=null;
+    }
+    this.sightingScan-=dt;
+    if (this.sightingScan>0) return;
+    this.sightingScan=.25;
+    const living=[[],[]], sightRange=360;
+    for (const actor of this.actors) if (actor.hp) living[actor.team].push(actor);
+    let nearest=sightRange, pair;
+    for (const orange of living[0]) for (const blue of living[1]) {
+      const gap=distance(orange,blue);
+      if (gap>=nearest || !visible(orange,blue,this.arena)) continue;
+      nearest=gap;
+      pair=[blue,orange];
+    }
+    if (pair) this.teamSightings=pair.map(({x,y})=>({x,y,remaining:3.5}));
+  }
+
   watchLonePlayers(dt) {
     const objective=this.objective.site || this.objective.dropped || {x:width/2,y:height/2};
     const living=this.actors.filter(actor=>actor.hp);
@@ -490,6 +538,13 @@ export class Match {
     const urgent=duty || chase;
     const stops=this.arena.id==='harbor' ? patrols[Number(defending)] :
       [...this.arena.sites,...[...this.arena.spawn].reverse().map(([x,y])=>({x,y}))];
+    const scouting=this.scoutingRoutes[Number(defending)];
+    let scoutPost=scouting[a.scoutIndex];
+    if (scoutPost && distance(a,scoutPost)<24) {
+      a.scoutIndex=(a.scoutIndex+1)%scouting.length;
+      scoutPost=scouting[a.scoutIndex];
+      a.plan=0;
+    }
     a.patrol%=stops.length;
     if (!urgent && !keepOut && distance(a,stops[a.patrol])<20) {
       a.patrol = (a.patrol+a.patrolStep+stops.length)%stops.length;
@@ -542,14 +597,16 @@ export class Match {
       }
       const approach = threat && !canReach(a,threat) && canReach(threat,a);
       const loot = !threat && !urgent && this.nearbyWeapon(a,lootSearchRange,true);
-      const search=a.contactTime && a.lastContact && distance(a,a.lastContact)>16 ? a.lastContact : null;
+      const alert=this.teamSightings[a.team];
+      const search=a.contactTime && a.lastContact && distance(a,a.lastContact)>16 ? a.lastContact :
+        alert && distance(a,alert)>25 ? alert : null;
       const target=threat && !a.banking ? threat : search;
       const seekCover=target && (threat || !clearPath(a,target,this.arena));
       const cover=(!urgent && !keepOut || chase && !duty) && !a.banking && seekCover ? firingPosition(a,target,this.arena) : null;
       const closingIn=chase && threat===chase && !approach;
       const destination=a.plantDuel ? (approach ? threat : null) :
         (closingIn && !duty ? cover : urgent) || (a.banking ? null : cover || (approach ? threat : null) ||
-          (threat || keepOut ? null : search || a.opening || loot || stops[a.patrol]));
+          (threat || keepOut ? null : search || a.opening || scoutPost || loot || stops[a.patrol]));
       const pathTo=point=>clearPath(a,point,this.arena) && (!keepOut || keepOut(a,point)) ?
         [point] : route(a,point,this.arena,keepOut);
       a.path=!leaving && destination && distance(a,destination)>8 ? pathTo(destination) : [];
@@ -669,6 +726,7 @@ export class Match {
       feedback.marker=Math.max(0,feedback.marker-dt);
     }
     this.watchLonePlayers(dt);
+    this.updateSightings(dt);
     o.engaged = false;
     const operator=o.actor;
     if (operator && (!operator.hp || (this.humans.has(operator) &&

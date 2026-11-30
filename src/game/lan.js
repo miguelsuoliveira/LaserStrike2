@@ -7,7 +7,7 @@ import { Match,gear,shotPaths,weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -217,7 +217,7 @@ function display() {
     const clock=Math.ceil(view.objective.site && view.phase==='active' ? view.objective.clock : view.time);
     const players=state.seats.map(id=>{
       const a=view.actors[id], drop=a.hp && view.nearbyWeapon(a);
-      return `<b>${escape(a.name)} · ${a.hp} HP · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(internetMode ? predictedAmmo(a) : a.ammo)+'/'+gear[a.item].capacity}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b>`;
+      return `<b>${escape(a.name)} · ${a.hp} HP · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(internetMode ? predictedAmmo(a) : a.ammo)+'/'+gear[a.item].capacity}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b>${powerUpStatus(a)}`;
     }).join('');
     const status=view.objective.site ? 'Relay active at '+view.objective.site.name : view.objective.dropped ? 'Relay dropped' : 'Relay carried by '+(view.objective.carrier?.name || sides[view.attack]);
     const next=`<div class="topbar">Round ${view.round} / ${view.roundLimit} · ${view.score.join(' : ')}${view.phase==='buy'?'':` · ${clock}s`} · Room ${escape(state.code)}</div><div class="objective">${escape(status)}</div><div class="bottom">${players}</div>`;

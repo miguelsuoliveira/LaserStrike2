@@ -1,7 +1,7 @@
 import { width,height,radius } from './arena.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
-const edgeReveal=90;
+const edgeReveal=155;
 
 export function mobileCamera(player, aspect, shortSide=390) {
   const widest=Math.min(width,height*aspect);

@@ -4,6 +4,11 @@ import { arenas,sides } from './arena.js';
 
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
 
+export function powerUpStatus(actor) {
+  if (!powerUps.includes(actor.powerUp)) return '';
+  return `<b class="power-up-stat power-up-${actor.powerUp}">1.5× ${actor.powerUp}</b>`;
+}
+
 export function beamChargeText(actor) {
   return 'Charge '+actor.ammo.toFixed(1)+' / '+gear[actor.item].capacity+'s';
 }

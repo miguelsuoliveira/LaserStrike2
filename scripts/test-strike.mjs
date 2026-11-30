@@ -5,7 +5,13 @@ import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
 const advance=(m,seconds)=>m.step(seconds,idle);
-const active=m=>{m.markReady(m.player);advance(m,1);};
+const active=m=>{
+  const chosen=m.player.powerUp;
+  m.markReady(m.player);
+  // Most combat fixtures measure the player's base stats.
+  if (!chosen) {m.player.powerUp=null;m.player.hp=m.player.maxHp=100;}
+  advance(m,1);
+};
 const next=m=>advance(m,m.time);
 
 for(let n=1;n<=10;n++) for(const side of [0,1]) {
@@ -661,5 +667,37 @@ for (const planted of [false,true]) {
   assert.equal(target.hp,48);
   for (let i=0;i<100;i++) m.step(.05,idle);
   assert.equal(player.ammo,5);
+}
+{
+  const m=make(3);
+  assert.equal(m.player.powerUp,null);
+  m.markReady(m.player);
+  assert.equal(m.player.powerUp,'damage');
+  for (const team of [0,1]) {
+    const scouts=m.actors.filter(actor=>actor.team===team && actor.scoutIndex>=0);
+    assert.equal(scouts.length,1);
+    assert.ok(!m.humans.has(scouts[0]));
+    const otherHalf=m.scoutingRoutes[team][scouts[0].scoutIndex];
+    assert.equal(otherHalf.x>600,team===0);
+  }
+  assert.ok(make(2).actors.every(actor=>actor.scoutIndex<0));
+}
+{
+  const m=make(2);
+  m.arena={...m.arena,walls:[[170,130,30,120]]};
+  const [player,scout,enemy,other]=m.actors;
+  Object.assign(player,{x:85,y:180});
+  Object.assign(scout,{x:220,y:105});
+  Object.assign(enemy,{x:245,y:180});
+  other.hp=0;
+  assert.equal(visible(player,enemy,m.arena),false);
+  m.updateSightings(.25);
+  assert.deepEqual(m.teamSightings[0],{x:245,y:180,remaining:3.5});
+  scout.hp=0;
+  enemy.x=290;
+  m.updateSightings(.25);
+  assert.equal(m.teamSightings[0].x,245);
+  m.updateSightings(3.5);
+  assert.equal(m.teamSightings[0],null);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

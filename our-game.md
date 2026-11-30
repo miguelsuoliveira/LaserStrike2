@@ -62,3 +62,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] The local player briefly flashes white when each round begins.
 - [x] First-shop power-ups boost damage, speed or health, shopping waits for Start, and the desktop camera follows with a light zoom.
 - [x] Added the short-range shotgun, longer player flash, scalable desktop HUD, and a nearby planted-bomb arrow.
+- [x] Added a continuous Laser that deals damage every tenth of a second and self-recharges when idle.

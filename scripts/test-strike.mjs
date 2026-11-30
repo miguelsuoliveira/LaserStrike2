@@ -628,4 +628,38 @@ for (const planted of [false,true]) {
   assert.equal(close.hp,50);
   assert.equal(far.hp,100);
 }
+{
+  const m=make(3);
+  const player=m.player, target=m.actors[3], blocked=m.actors[4];
+  m.arena={...m.arena,walls:[[250,300,30,100]]};
+  const item=gear.findIndex(weapon=>weapon.name==='Laser');
+  assert.equal(gear[item].cost,2500);
+  player.credits=2500;
+  assert.ok(m.buy(player,item));
+  active(m);
+  m.bot=()=>{};
+  Object.assign(player,{x:100,y:350});
+  Object.assign(target,{x:170,y:350,hp:150});
+  Object.assign(blocked,{x:330,y:350});
+  const fire={...idle,x:400,y:350,fire:true};
+  m.step(.05,fire);
+  assert.equal(target.hp,150);
+  m.step(.05,fire);
+  assert.equal(target.hp,148);
+  for (let i=0;i<98;i++) m.step(.05,fire);
+  assert.equal(player.ammo,0);
+  assert.equal(target.hp,50);
+  assert.equal(blocked.hp,100);
+  const trace=m.traces.find(shot=>shot.beam);
+  assert.equal(trace.points.length,2);
+  assert.equal(trace.points.at(-1).x,250);
+  m.step(.5,fire);
+  assert.equal(player.ammo,0);
+  for (let i=0;i<20;i++) m.step(.05,idle);
+  assert.ok(Math.abs(player.ammo-1)<1e-8);
+  m.step(.1,fire);
+  assert.equal(target.hp,48);
+  for (let i=0;i<100;i++) m.step(.05,idle);
+  assert.equal(player.ammo,5);
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

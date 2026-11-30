@@ -7,11 +7,15 @@ export const gear = [
   ['Vortex',3000,23,15,.27,365,'Steady pressure at midrange'],
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
   ['Shotgun',1500,10,5,.72,190,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
-].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0]]) =>
-  ({name,cost,damage,capacity,interval,range,description,pelletAngles}));
+  ['Laser',2500,2,5,.1,420,'Continuous beam with a self-recharging five-second charge',[0],true],
+].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false]) =>
+  ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
 
 export function shotPaths(actor,angle,item,arena) {
-  return item.pelletAngles.map(offset=>laserPath(actor.x,actor.y,angle+offset,item.range,arena));
+  return item.pelletAngles.map(offset=>{
+    const path=laserPath(actor.x,actor.y,angle+offset,item.range,arena);
+    return item.beam ? path.slice(0,2) : path;
+  });
 }
 
 export const powerUps=['damage','speed','health'];
@@ -139,7 +143,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0, hitFlash:0,
+        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:gear[a.item].capacity, reload:0, cooldown:0, hitFlash:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
@@ -267,7 +271,7 @@ export class Match {
   }
 
   reload(a) {
-    if (!a.reload && a.ammo < gear[a.item].capacity) {
+    if (!gear[a.item].beam && !a.reload && a.ammo < gear[a.item].capacity) {
       a.reload = 1.1;
       if (a===this.player) this.onSound?.('reload');
       if (this.humans.has(a)) this.onNetworkSound?.('reload',a);
@@ -275,7 +279,7 @@ export class Match {
   }
 
   fire(a, angle, rewind) {
-    if (this.objective.actor===a || a.cooldown || a.reload) return;
+    if (gear[a.item].beam || this.objective.actor===a || a.cooldown || a.reload) return;
     if (!a.ammo) return this.reload(a);
     const item = gear[a.item];
     a.ammo--;
@@ -285,26 +289,63 @@ export class Match {
     a.cooldown = item.interval;
     const shooter=this.actors.indexOf(a);
     for (const points of shotPaths(a,angle,item,this.arena)) {
-      const hitActors=new Set();
-      for (let i=1;i<points.length;i++) {
-        const from=points[i-1], to=points[i];
-        const length=distance(from,to);
-        if (!length) continue;
-        const dx=(to.x-from.x)/length, dy=(to.y-from.y)/length;
-        for (const [index,b] of this.actors.entries()) {
-          if (!b.hp || a.team===b.team || hitActors.has(b)) continue;
-          const pose=rewind?.[index] || b;
-          const x=pose.x-from.x, y=pose.y-from.y;
-          const along=x*dx+y*dy, cross=x*dy-y*dx;
-          if (along<0 || Math.abs(cross)>radius) continue;
-          if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
-          hitActors.add(b);
-          this.hit(a,b,weaponDamage(a,item));
-        }
-      }
+      this.hitAlongPath(a,points,weaponDamage(a,item),rewind);
       this.traces.push({points,team:a.team,shooter,life:.12});
     }
     if (!a.ammo) this.reload(a);
+  }
+
+  fireBeam(a,angle,dt,rewind) {
+    if (this.objective.actor===a) return;
+    const item=gear[a.item];
+    a.beamFired=true;
+    const elapsed=Math.min(dt,a.ammo);
+    if (elapsed<=0) return;
+    a.ammo=a.ammo-elapsed<1e-8 ? 0 : a.ammo-elapsed;
+    a.beamTime+=elapsed;
+    const pulses=Math.floor((a.beamTime+1e-9)/item.interval);
+    const [points]=shotPaths(a,angle,item,this.arena);
+    if (pulses) {
+      a.beamTime=Math.max(0,a.beamTime-pulses*item.interval);
+      this.hitAlongPath(a,points,weaponDamage(a,item)*pulses,rewind);
+    }
+    const shooter=this.actors.indexOf(a);
+    this.traces=this.traces.filter(trace=>!trace.beam || trace.shooter!==shooter);
+    this.traces.push({points,team:a.team,shooter,life:.075,beam:true});
+    a.beamSound-=elapsed;
+    if (a.beamSound<=0) {
+      const bot=a!==this.player;
+      this.onSound?.('beam',{bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
+      this.onNetworkSound?.('beam',a);
+      a.beamSound=.24;
+    }
+  }
+
+  updateBeamCharge(a,dt) {
+    const item=gear[a.item];
+    if (!item.beam || a.beamFired) return;
+    a.ammo=Math.min(item.capacity,a.ammo+dt);
+    a.beamTime=a.beamSound=0;
+  }
+
+  hitAlongPath(a,points,damage,rewind) {
+    const hitActors=new Set();
+    for (let i=1;i<points.length;i++) {
+      const from=points[i-1], to=points[i];
+      const length=distance(from,to);
+      if (!length) continue;
+      const dx=(to.x-from.x)/length, dy=(to.y-from.y)/length;
+      for (const [index,b] of this.actors.entries()) {
+        if (!b.hp || a.team===b.team || hitActors.has(b)) continue;
+        const pose=rewind?.[index] || b;
+        const x=pose.x-from.x, y=pose.y-from.y;
+        const along=x*dx+y*dy, cross=x*dy-y*dx;
+        if (along<0 || Math.abs(cross)>radius) continue;
+        if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
+        hitActors.add(b);
+        this.hit(a,b,damage);
+      }
+    }
   }
 
   droppedWeapon(actor) {
@@ -335,7 +376,8 @@ export class Match {
     this.weaponDrops[index]=this.droppedWeapon(actor);
     actor.item=drop.item;
     actor.ammo=drop.ammo;
-    actor.reload=0;
+    actor.reload=actor.beamTime=actor.beamSound=0;
+    actor.beamRest=false;
     if (actor===this.player) this.onSound?.('buy');
     if (this.humans.has(actor)) this.onNetworkSound?.('buy',actor);
     return true;
@@ -419,7 +461,7 @@ export class Match {
     const canReach = (from,to) => distance(from,to)<gear[from.item].range;
     const duel=a.plantDuel;
     const duelVisible=duel?.hp && visible(a,duel,this.arena);
-    const duelBank=duel?.hp && !duelVisible ? bankShot(a,duel,gear[a.item].range,this.arena) : null;
+    const duelBank=duel?.hp && !duelVisible && !gear[a.item].beam ? bankShot(a,duel,gear[a.item].range,this.arena) : null;
     if (duel && (!duel.hp || (duelBank===null &&
         (!duelVisible || (!canReach(a,duel) && !canReach(duel,a)))))) {
       a.plantDuel=null;
@@ -481,7 +523,7 @@ export class Match {
       let threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b,this.arena))
         .sort((left,right)=>distance(a,left)-distance(a,right))[0];
       let bank=duelBank;
-      if (!threat) {
+      if (!threat && !gear[a.item].beam) {
         const rivals=this.actors.filter(b=>b.hp && b.team!==a.team && canReach(a,b))
           .sort((left,right)=>distance(a,left)-distance(a,right));
         for (const rival of rivals) {
@@ -541,7 +583,12 @@ export class Match {
       const maxTurn = turnRate*dt;
       a.angle += Math.max(-maxTurn,Math.min(maxTurn,angleDelta(a.angle,desired)));
       if (inRange && a.reaction<=0 && Math.abs(angleDelta(a.angle,desired))<(bank===null ? .32 : .06)) {
-        this.fire(a,a.angle+(this.random()*2-1)*spread*(bank===null ? 1 : .25));
+        const aim=a.angle+(this.random()*2-1)*spread*(bank===null ? 1 : .25);
+        if (gear[a.item].beam) {
+          if (a.beamRest && a.ammo>=1) a.beamRest=false;
+          if (!a.beamRest && a.ammo>0 && bank===null) this.fireBeam(a,aim,dt);
+          if (!a.ammo) a.beamRest=true;
+        } else this.fire(a,aim);
       }
     }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);
@@ -635,6 +682,7 @@ export class Match {
       if (!a.hp || this.phase!=='active') continue;
       a.cooldown = Math.max(0,a.cooldown-dt);
       a.reaction -= dt;
+      a.beamFired=false;
       if (a.reload) {
         a.reload = Math.max(0,a.reload-dt);
         if (!a.reload) a.ammo = gear[a.item].capacity;
@@ -644,6 +692,7 @@ export class Match {
         const inputCommand=controls || {dx:0,dy:0,x:a.x+Math.cos(a.angle),y:a.y+Math.sin(a.angle)};
         if (inputCommand.use && this.canInteract(a)) {
           this.interact(a,dt);
+          this.updateBeamCharge(a,dt);
           continue;
         }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
@@ -651,9 +700,13 @@ export class Match {
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);
-        if (inputCommand.fire) this.fire(a,a.angle,inputCommand.rewind);
+        if (inputCommand.fire) {
+          if (gear[a.item].beam) this.fireBeam(a,a.angle,dt,inputCommand.rewind);
+          else this.fire(a,a.angle,inputCommand.rewind);
+        }
         if (inputCommand.pickup) this.pickUpWeapon(a);
       } else this.bot(a,dt);
+      this.updateBeamCharge(a,dt);
       if (o.dropped && a.team===this.attack && distance(a,o.dropped)<25) {
         o.carrier = a;
         o.dropped = null;

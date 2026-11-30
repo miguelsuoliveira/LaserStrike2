@@ -7,7 +7,7 @@ import { Match,gear,shotPaths,weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -29,7 +29,7 @@ const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
 const lanSetup=query.get('mode')==='lan';
 const keys=new Set(), pointer={x:600,y:360};
-let mousePoint, choosingPower=false;
+let mousePoint, beamSeenTime, choosingPower=false;
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 let inviteBase, internetMode=false;
 let pendingJoin=null, joinTimer;
@@ -124,7 +124,7 @@ function accept(next) {
     if (sound.id<=lastSound) continue;
     lastSound=sound.id;
     if (internetMode && sound.name==='shot' && sound.actor===id) continue;
-    const remoteShot=sound.name==='shot' && sound.actor!==id;
+    const remoteShot=(sound.name==='shot' || sound.name==='beam') && sound.actor!==id;
     const gap=remoteShot ? Math.hypot(sound.x-actors[id].x,sound.y-actors[id].y) : 0;
     audio.play(sound.name,{bot:remoteShot,volume:remoteShot ? Math.max(0,.55-gap/1100) : 1});
   }
@@ -165,7 +165,7 @@ function shop() {
   return panel('Equipment',`<p class="tagline">${state.ready} / ${state.players.length} ready</p>${state.seats.map((slot,index)=>{
     const actor=view.actors[slot];
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${gear.map((item,i)=>`
-      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP${item.pelletAngles.length>1?' per pellet':''}</button>`).join('')}</div>`;
+      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP${item.beam?' per 0.1s':item.pelletAngles.length>1?' per pellet':''}</button>`).join('')}</div>`;
   }).join('')}<div class="actions">${state.isReady?'':choosingPower?'<button disabled>Start</button>':button('Start','ready','primary')}</div>`,
   view.round===1 ? powerUpPicker(view.player) : '');
 }
@@ -217,7 +217,7 @@ function display() {
     const clock=Math.ceil(view.objective.site && view.phase==='active' ? view.objective.clock : view.time);
     const players=state.seats.map(id=>{
       const a=view.actors[id], drop=a.hp && view.nearbyWeapon(a);
-      return `<b>${escape(a.name)} · ${a.hp} HP · ${gear[a.item].name} · Ammo ${internetMode ? predictedAmmo(a) : a.ammo}/${gear[a.item].capacity}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b>`;
+      return `<b>${escape(a.name)} · ${a.hp} HP · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(internetMode ? predictedAmmo(a) : a.ammo)+'/'+gear[a.item].capacity}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b>`;
     }).join('');
     const status=view.objective.site ? 'Relay active at '+view.objective.site.name : view.objective.dropped ? 'Relay dropped' : 'Relay carried by '+(view.objective.carrier?.name || sides[view.attack]);
     const next=`<div class="topbar">Round ${view.round} / ${view.roundLimit} · ${view.score.join(' : ')}${view.phase==='buy'?'':` · ${clock}s`} · Room ${escape(state.code)}</div><div class="objective">${escape(status)}</div><div class="bottom">${players}</div>`;
@@ -231,8 +231,10 @@ let camera=null;
 function controlsNow() {
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,view?.player);
+  const beam=gear[view?.player.item]?.beam;
   return {...pointer,dx:touch.move.x || +keys.has('KeyD')-+keys.has('KeyA'),dy:touch.move.y || +keys.has('KeyS')-+keys.has('KeyW'),
-    fire:!internetMode&&(held||firePressed||touch.firing()),reload:keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0),use:keys.has('KeyE'),pickup:pickupPressed};
+    fire:(!internetMode || beam)&&(held||firePressed||touch.firing()),seenTime:beam ? beamSeenTime : undefined,
+    reload:!beam && (keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0)),use:keys.has('KeyE'),pickup:pickupPressed};
 }
 
 function schedulePoll(delay) {
@@ -248,7 +250,7 @@ async function poll() {
   try {
     const commands=view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
     pickupPressed=false;
-    if (!internetMode) {firePressed=false;touch.consumeFire();}
+    if (!internetMode || gear[view?.player.item]?.beam) {firePressed=false;touch.consumeFire();}
     const next=await api('sync',{commands});
     if (session===current) {
       accept(next);
@@ -428,14 +430,22 @@ function predictedAmmo(actor) {
 
 function predictShot(now, pose, seenTime) {
   const actor=view.player;
+  const item=gear[actor.item];
   if (view.objective.actor===actor || (keys.has('KeyE') && view.canInteract(actor))) {
     firePressed=false;
     touch.consumeFire();
     return;
   }
+  if (item.beam) {
+    beamSeenTime=seenTime;
+    if ((held || firePressed || touch.firing()) && actor.hp && actor.ammo>0) {
+      const angle=Math.atan2(pointer.y-pose.y,pointer.x-pose.x);
+      localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,until:now+75,beam:true};
+    }
+    return;
+  }
   if (!(held || firePressed || touch.firing()) || !actor.hp || actor.reload || keys.has('KeyR') ||
       !predictedAmmo(actor) || now<nextShotAt) return;
-  const item=gear[actor.item];
   nextShotAt=now+item.interval*1000;
   firePressed=false;
   touch.consumeFire();
@@ -474,7 +484,7 @@ function frame(now) {
       predictShot(now,scene.player,scene.shotTime);
       if (localBeam && now<localBeam.until) {
         const life=(localBeam.until-now)/1000;
-        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,life}))];
+        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,life,beam:localBeam.beam}))];
       }
     }
     camera=touch.camera(canvas,scene?.player,scene?.objective) ||

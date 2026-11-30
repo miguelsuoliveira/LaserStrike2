@@ -126,7 +126,7 @@ function relayGlow() {
 const labelWidths=new WeakMap();
 const circle = (c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);};
 function paintDroppedWeapon(c,drop,selected) {
-  const length=[18,22,31,25,29,27][drop.item];
+  const length=[18,22,31,25,29,27,30][drop.item];
   const edge=selected?'#ffe097':'#9aaeb4';
   c.save();
   c.translate(drop.x,drop.y);
@@ -231,7 +231,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.stroke();
       c.globalAlpha=opacity;
     }
-    c.lineWidth=3;
+    c.lineWidth=trace.beam ? 4 : 3;
     c.stroke();
     if (enhanced) {
       c.strokeStyle='#fff4de';

@@ -5,6 +5,7 @@ const beat = .23;
 const frequency = note => 440 * 2 ** ((note-69)/12);
 const cues = {
   shot: [[470,.09,'triangle',.28,155]],
+  beam: [[270,.25,'sine',.17,245]],
   hit: [[780,.075,'sine',.31,570]],
   hurt: [[160,.17,'triangle',.28,73]],
   reload: [[220,.07,'square',.12,120],[480,.07,'triangle',.2,710]],

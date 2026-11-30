@@ -10,7 +10,7 @@ const port=internetMode ? Number(process.env.PORT || 8080) : lanPort;
 const publicOrigin=internetMode ? new URL(process.env.ONLINE_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).origin : null;
 import { arenas } from '../src/game/arena.js';
 import { characterLook } from '../src/game/character-look.js';
-import { Match,defaultRounds,roundOptions } from '../src/game/match.js';
+import { Match,defaultRounds,roundOptions,gear } from '../src/game/match.js';
 
 const rooms = new Map();
 const disconnectAfter=12000, closedRoomLifetime=30000;
@@ -100,7 +100,7 @@ function snapshot(room, client) {
   const actorIndex = actor => actor ? m.actors.indexOf(actor) : -1;
   const o=m.objective;
   const slot=client.seats[0].slot;
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.actor<0 || sound.actor===slot));
+  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.name==='beam' || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
@@ -249,7 +249,7 @@ function api(path, data) {
   } else if (path==='sync') {
     client.commands=client.seats.map((_,i)=>{
       const next=command(data.commands?.[i]);
-      if (internetMode) next.fire=false;
+      if (internetMode) next.seenTime=data.commands?.[i]?.seenTime;
       next.pickup ||= Boolean(client.commands[i]?.pickup);
       return next;
     });
@@ -376,7 +376,12 @@ const tick=setInterval(()=>{
         const actor=m.actors[seat.slot];
         const input=now-client.seen<450 ? client.commands[i] : undefined;
         if (input) {
-          commands.set(actor,{...input});
+          const next={...input};
+          if (internetMode) {
+            next.fire=next.fire && gear[actor.item].beam;
+            if (next.fire) next.rewind=rewindTargets(room,next.seenTime,time);
+          }
+          commands.set(actor,next);
           input.pickup=false;
         }
       });

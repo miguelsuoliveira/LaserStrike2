@@ -1,6 +1,10 @@
-import { roundOptions,powerUps } from './match.js';
+import { roundOptions,powerUps,gear } from './match.js';
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
+
+export function beamChargeText(actor) {
+  return 'Charge '+actor.ammo.toFixed(1)+' / '+gear[actor.item].capacity+'s';
+}
 
 export function powerUpPicker(actor) {
   return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>

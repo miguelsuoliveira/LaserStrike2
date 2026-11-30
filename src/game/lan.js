@@ -26,14 +26,15 @@ const motion=createLanMotion();
 let needsPaint=true, lastFrame=performance.now(), pollTimer;
 let lastNotice=0, ending=false;
 const mainMenu=new URL('/',location.href);
-const lanSetup=new URLSearchParams(location.search).get('mode')==='lan';
+const query=new URLSearchParams(location.search);
+const lanSetup=query.get('mode')==='lan';
 const keys=new Set(), pointer={x:600,y:360};
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 let inviteBase, internetMode=false;
 let pendingJoin=null, joinTimer;
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
-let name='', roomCode=(new URLSearchParams(location.search).get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false;
+let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
 const panel = (title,body) => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><h1>${title}</h1>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
@@ -190,7 +191,7 @@ function display() {
   audioToggles.show(!ending && Boolean(view || (!state && !customizing)));
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
-  else if (lanSetup) html=panel(title,`<p class="tagline">Start the LAN server on the host computer, then open it below. Friends on the same Wi‑Fi can join using the room link from the lobby.</p>
+  else if (lanSetup) html=panel(title,`<p class="tagline">On the host computer, run <code>npm run lan</code> in the game folder, then open the local server below. Friends on the same Wi‑Fi can join using the room link from the lobby.</p>
     <div class="actions"><a class="lan-link" href="${escape(carryCharacterLook('http://localhost:5188/lan.html'))}">Open local LAN</a><a class="lan-link" href="/">Back</a></div>`);
   else if (!online) html=panel(title,`<p class="tagline">LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.</p>
     <div class="actions">${button('Try again','retry','primary')}<a class="lan-link" href="/">Back</a></div>`);
@@ -479,7 +480,8 @@ if (!lanSetup) try {
   await checkRejoin();
 } catch {
   try {
-    const response=await fetch('/lan-host',{signal:AbortSignal.timeout(2500)});
+    const startLocal=query.get('start')==='local' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    const response=await fetch('/lan-host',{method:startLocal?'POST':'GET',signal:AbortSignal.timeout(8500)});
     if (response.ok) {
       const {url}=await response.json();
       if (url && new URL(url).origin!==location.origin) location.replace(carryCharacterLook(url));

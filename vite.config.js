@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { lanAddress,lanPort } from './scripts/lib/lan-network.mjs';
 
 const TUNING_FILE = path.resolve('src/tuning.json');
@@ -61,23 +62,57 @@ function gameJamTools() {
         }
         next();
       });
-      server.middlewares.use('/lan-host',async (req,res)=>{
-        if (req.method!=='GET') {res.statusCode=405;res.end();return;}
-        const address=lanAddress();
-        let available=false;
-        if (address) {
-          const origin=`http://127.0.0.1:${lanPort}`;
-          try {
-            const response=await fetch(origin+'/lan-api/info',{
-              method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
-              body:'{}',signal:AbortSignal.timeout(800),
-            });
-            available=response.ok && (await response.json()).available===true;
-          } catch {}
+      let lanChild, launchingLan;
+      const localLanOrigin=`http://127.0.0.1:${lanPort}`;
+      async function lanReady() {
+        try {
+          const response=await fetch(localLanOrigin+'/lan-api/info',{
+            method:'POST',headers:{Origin:localLanOrigin,'Content-Type':'application/json'},
+            body:'{}',signal:AbortSignal.timeout(350),
+          });
+          if (!response.ok) return false;
+          const info=await response.json();
+          return info.available===true && info.internetMode===false;
+        } catch {return false;}
+      }
+      async function launchLan() {
+        const child=spawn(process.execPath,['scripts/lan.mjs'],{
+          cwd:server.config.root,stdio:'ignore',windowsHide:true,
+        });
+        lanChild=child;
+        let stopped=false;
+        function onStop() {
+          stopped=true;
+          if (lanChild===child) lanChild=null;
         }
+        child.once('error',onStop);
+        child.once('exit',onStop);
+        for (let attempt=0;attempt<25 && !stopped;attempt++) {
+          if (await lanReady()) return true;
+          await new Promise(resolve=>setTimeout(resolve,180));
+        }
+        if (!stopped) child.kill();
+        return false;
+      }
+      server.httpServer?.once('close',()=>lanChild?.kill());
+      server.middlewares.use('/lan-host',async (req,res)=>{
+        const start=req.method==='POST';
+        if (!start && req.method!=='GET') {res.statusCode=405;res.end();return;}
+        if (start && (isVisitor(req) || req.headers.origin!==`http://${req.headers.host}` ||
+            !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))) {
+          res.statusCode=403;
+          res.end();
+          return;
+        }
+        let available=await lanReady();
+        if (start && !available) {
+          launchingLan ??=launchLan().finally(()=>{launchingLan=null;});
+          available=await launchingLan;
+        }
+        const address=start ? '127.0.0.1' : lanAddress();
         res.setHeader('Content-Type','application/json');
         res.setHeader('Cache-Control','no-store');
-        res.end(JSON.stringify({url:available ? `http://${address}:${lanPort}/lan.html` : null}));
+        res.end(JSON.stringify({url:available && address ? `http://${address}:${lanPort}/lan.html` : null}));
       });
       server.middlewares.use('/__id', (req, res) => res.end(serverId));
 

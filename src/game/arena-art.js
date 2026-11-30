@@ -2,7 +2,7 @@ import { paintTacticalCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
 import { gear,roundDuration } from './match.js';
-import { width,height,arenas,colors,actorScale } from './arena.js';
+import { width,height,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const backgrounds=new WeakMap();
@@ -301,22 +301,21 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     if (!a.hp && !flash) continue;
     c.save(); c.translate(a.x,a.y);
     if (mini) {
-      c.fillStyle=colors[a.team]; circle(c,0,0,(a===match.player?19:12)*actorScale(a)); c.fill();
+      c.fillStyle=colors[a.team]; circle(c,0,0,a===match.player?19:12); c.fill();
       c.restore(); continue;
     }
     paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0);
     c.restore();
     if (!a.hp) continue;
-    const scale=actorScale(a);
     if (a===match.player || a===o.carrier) {
       c.strokeStyle=a===match.player ? (a===o.carrier ? colors[0] : 'white') : '#ffdf78';
       c.lineWidth=2;
-      circle(c,a.x,a.y,17*scale); c.stroke();
+      circle(c,a.x,a.y,17); c.stroke();
     }
     const maxHp=a.maxHp ?? 100;
     if (a.hp<maxHp) {
-      c.fillStyle='#181f28'; c.fillRect(a.x-12,a.y-21*scale,24,3);
-      c.fillStyle=colors[a.team]; c.fillRect(a.x-12,a.y-21*scale,24*a.hp/maxHp,3);
+      c.fillStyle='#181f28'; c.fillRect(a.x-12,a.y-21,24,3);
+      c.fillStyle=colors[a.team]; c.fillRect(a.x-12,a.y-21,24*a.hp/maxHp,3);
     }
   }
   if (!mini) {
@@ -327,7 +326,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     const labels=[];
     for (const a of match.actors) {
       if (!a.hp || a===match.player) continue;
-      const y=a.y<36 ? a.y+27*actorScale(a) : a.y-25*actorScale(a);
+      const y=a.y<36 ? a.y+27 : a.y-25;
       let halfWidth=labelWidths.get(a);
       if (halfWidth===undefined) {
         halfWidth=c.measureText(a.name).width/2+3;

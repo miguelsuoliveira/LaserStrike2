@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear, boostedSpeed, magazineCapacity, shotInterval, weaponDamage } from '../src/game/match.js';
-import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible, actorRadius } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
@@ -801,8 +801,9 @@ for (const planted of [false,true]) {
   m.interact(defender,1);
   assert.equal(m.reason,'Relay disabled');
 }
-for (const [powerUp,scale,offset,hit] of [
-  ['health',1.1,14,true],['damage',1,14,false],['damage',1,12,true],['speed',.9,12,false],
+for (const [powerUp,offset,hit] of [
+  ['health',14,false],['damage',14,false],['speed',14,false],
+  ['health',12,true],['damage',12,true],['speed',12,true],
 ]) {
   const m=make(1);
   m.arena={...m.arena,walls:[]};
@@ -811,10 +812,9 @@ for (const [powerUp,scale,offset,hit] of [
   Object.assign(target,{x:170,y:300+offset,powerUp});
   m.fire(shooter,0);
   assert.equal(target.hp<100,hit);
-  assert.ok(Math.abs(actorRadius(target)-13*scale)<1e-8);
   target.x=25;
   move(target,-12,0,m.arena);
-  assert.equal(target.x,powerUp==='health' ? 25 : 13);
+  assert.equal(target.x,13);
 }
 {
   const m=make(1);

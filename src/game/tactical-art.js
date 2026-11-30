@@ -1,4 +1,3 @@
-import { actorScale } from './arena.js';
 import { hitFlashDuration } from './match.js';
 import { characterLook,uniformColor } from './character-look.js';
 
@@ -115,8 +114,6 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0)
   motion.set(actor,{x:actor.x,y:actor.y,step});
   const pose=moved>.4 && moved<45 ? 1+Math.floor(step/9)%2 : 0;
   context.rotate(actor.angle);
-  const scale=actorScale(actor);
-  context.scale(scale,scale);
   const {brightness,pattern}=characterLook(actor.look);
   const key=`${actor.team}:${brightness}:${pattern}:${pose}`;
   if (!sprites.has(key)) {

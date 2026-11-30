@@ -1,7 +1,5 @@
 export const width = 1200, height = 720, radius = 13;
 export const runSpeed = 175;
-export const actorScale=actor=>actor.powerUp==='health' ? 1.1 : actor.powerUp==='speed' ? .9 : 1;
-export const actorRadius=actor=>radius*actorScale(actor);
 export const sides = ['Liberals', 'Counter Liberals'];
 export const colors = ['#ffa465', '#6db6ff'];
 export const sites = [{ x: 894, y: 147, name: 'A' }, { x: 894, y: 569, name: 'B' }];
@@ -43,9 +41,8 @@ export function clear(x, y, r = radius, arena=arenas[0]) {
 }
 
 export function move(actor, dx, dy, arena) {
-  const r=actorRadius(actor);
-  if (clear(actor.x + dx, actor.y,r,arena)) actor.x += dx;
-  if (clear(actor.x, actor.y + dy,r,arena)) actor.y += dy;
+  if (clear(actor.x + dx, actor.y,radius,arena)) actor.x += dx;
+  if (clear(actor.x, actor.y + dy,radius,arena)) actor.y += dy;
 }
 
 function castWalls(x,y,dx,dy,max,arena) {
@@ -133,15 +130,13 @@ const step = 24;
 const columns = width / step, rows = height / step;
 const nodes = Array.from({length:columns*rows}, (_,i) => ({ x: i%columns*step+12, y: Math.floor(i/columns)*step+12 }));
 const navigation=new WeakMap();
-function neighborsFor(arena,r) {
-  if (!navigation.has(arena)) navigation.set(arena,new Map());
-  const paths=navigation.get(arena);
-  if (!paths.has(r)) {
-    const open=nodes.map(node=>clear(node.x,node.y,r+2,arena));
-    paths.set(r,nodes.map((_,i)=>open[i] ?
+function neighborsFor(arena) {
+  if (!navigation.has(arena)) {
+    const open=nodes.map(node=>clear(node.x,node.y,radius+2,arena));
+    navigation.set(arena,nodes.map((_,i)=>open[i] ?
       [i%columns ? i-1 : -1, i%columns<columns-1 ? i+1 : -1, i-columns,i+columns].filter(j=>open[j]) : []));
   }
-  return paths.get(r);
+  return navigation.get(arena);
 }
 function nearest(point,neighbors,arena,canConnect) {
   let best = Infinity, index = -1;
@@ -156,7 +151,7 @@ function nearest(point,neighbors,arena,canConnect) {
   return index;
 }
 export function route(from,to,arena=arenas[0],canTravel) {
-  const neighbors=neighborsFor(arena,actorRadius(from));
+  const neighbors=neighborsFor(arena);
   const start=nearest(from,neighbors,arena,canTravel && (point=>canTravel(from,point)));
   const end=nearest(to,neighbors,arena,canTravel && (point=>canTravel(point,to)));
   if (start < 0 || end < 0) return [];

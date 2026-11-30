@@ -26,6 +26,7 @@ const motion=createLanMotion();
 let needsPaint=true, lastFrame=performance.now(), pollTimer;
 let lastNotice=0, ending=false;
 const mainMenu=new URL('/',location.href);
+const lanSetup=new URLSearchParams(location.search).get('mode')==='lan';
 const keys=new Set(), pointer={x:600,y:360};
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 let inviteBase, internetMode=false;
@@ -189,6 +190,8 @@ function display() {
   audioToggles.show(!ending && Boolean(view || (!state && !customizing)));
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
+  else if (lanSetup) html=panel(title,`<p class="tagline">Start the LAN server on the host computer, then open it below. Friends on the same Wi‑Fi can join using the room link from the lobby.</p>
+    <div class="actions"><a class="lan-link" href="${escape(carryCharacterLook('http://localhost:5188/lan.html'))}">Open local LAN</a><a class="lan-link" href="/">Back</a></div>`);
   else if (!online) html=panel(title,`<p class="tagline">LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.</p>
     <div class="actions">${button('Try again','retry','primary')}<a class="lan-link" href="/">Back</a></div>`);
   else if (customizing) html=customizePanel();
@@ -470,7 +473,7 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-try {
+if (!lanSetup) try {
   ({inviteBase,internetMode}=await api('info'));
   online=true;
   await checkRejoin();

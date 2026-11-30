@@ -4,7 +4,9 @@
 .touch-stick::after{content:'';position:absolute;inset:29%;border:1px solid #bce8e1;border-radius:50%;background:#73c8bf40;transform:translate(var(--stick-x,0),var(--stick-y,0));pointer-events:none}
 .touch-move{left:max(12px,env(safe-area-inset-left))}
 .touch-aim{right:max(12px,env(safe-area-inset-right))}
-.touch-match #arena{touch-action:none}
+.touch-match #arena,.touch-desktop-match #arena{touch-action:none}
+.touch-desktop .touch-aim{background:#17262b80}
+.touch-desktop .touch-fullscreen{display:none}
 .touch-actions{position:absolute;top:92px;right:max(8px,env(safe-area-inset-right));display:grid;grid-template-columns:1fr;gap:5px}
  .touch-popover{position:absolute;right:calc(100% + 6px);top:0;display:grid;min-width:126px;grid-template-columns:1fr 1fr;gap:4px;padding:5px;background:#162226ed;border:1px solid #546463;border-radius:5px}
 .touch-fullscreen,.touch-popover .match-audio{grid-column:1/-1}

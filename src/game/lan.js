@@ -453,7 +453,7 @@ function frame(now) {
   audio.update(view?.phase==='active' && view.objective.site ? view.objective.clock : null,Boolean(state?.pausedBy));
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active));
-  mini.hidden=!touch.visible();
+  mini.hidden=!touch.mobileVisible();
   if (active || needsPaint) {
     const input=controlsNow();
     const player=view?.player;

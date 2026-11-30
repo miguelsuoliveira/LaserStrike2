@@ -55,3 +55,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] One bot handles a dropped or planted relay while nearby guards move out and patrol for opponents.
 - [x] Reloading appears below the crosshair, and hit characters briefly flash red.
 - [x] The hosted main menu has separate Play LAN Server and Play Online buttons.
+- [x] Tapping a touchscreen desktop reveals touch controls while keeping the desktop layout.

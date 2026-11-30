@@ -4,7 +4,8 @@ import { mobileCamera,offscreenObjective,mapPointer } from './mobile-camera.js';
 export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const preference=new URLSearchParams(location.search).get('mobile');
   const coarse=matchMedia('(pointer: coarse)');
-  const enabled=()=>preference==='1' || preference!=='0' && coarse.matches;
+  const mobileLayout=()=>preference==='1' || preference!=='0' && coarse.matches;
+  const touchCapable=matchMedia('(any-pointer: coarse)');
   const aimPreference='laser-strike-mobile-aim';
   let aimMode='joystick';
   try {if (localStorage.getItem(aimPreference)==='tap') aimMode='tap';} catch {}
@@ -34,7 +35,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const isFullscreen=()=>Boolean(document.fullscreenElement || document.webkitFullscreenElement);
   const updateFullscreen=()=>{fullscreen.hidden=!requestFullscreen || isFullscreen();};
   function enterFullscreen() {
-    if (!enabled() || !requestFullscreen || isFullscreen()) return;
+    if (!mobileLayout() || !requestFullscreen || isFullscreen()) return;
     try {requestFullscreen.call(page)?.catch(()=>{});} catch {}
   }
   fullscreen.addEventListener('click',enterFullscreen);
@@ -48,6 +49,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const aimStick=root.querySelector('.touch-aim');
   aimStick.hidden=aimMode!=='joystick';
   let firePointer, tapPosition, fireTap=false, visible=false;
+  let activeMatch=false, desktopTouch=false, mobileVisible=false;
   const actions=new Map();
   const useButton=root.querySelector('[data-key=KeyE]');
   function key(code,down) {window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));}
@@ -148,13 +150,39 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     move.x=move.y=0;
     fireTap=false;
   }
+  function updateVisibility() {
+    const mobile=activeMatch && mobileLayout();
+    const show=activeMatch && (mobile || desktopTouch);
+    if (visible===show && mobileVisible===mobile) return;
+    visible=show;
+    mobileVisible=mobile;
+    if (!show) {
+      reset();
+      popover.hidden=true;
+      menu.setAttribute('aria-expanded','false');
+    }
+    if (audioPanel) (mobile ? popover : document.body).prepend(audioPanel);
+    root.hidden=!show;
+    root.classList.toggle('touch-desktop',show && !mobile);
+    document.body.classList.toggle('touch-match',mobile);
+    document.body.classList.toggle('touch-desktop-match',show && !mobile);
+  }
+  addEventListener('pointerdown',event=>{
+    if (event.pointerType!=='touch' || mobileLayout() || desktopTouch) return;
+    desktopTouch=true;
+    updateVisibility();
+  },{capture:true});
+  canvas.addEventListener('pointermove',event=>{
+    if (event.pointerType==='mouse' && !mobileVisible && !aim.x && !aim.y) lastAim.x=lastAim.y=0;
+  });
   addEventListener('blur',reset);
   return {
     move,
     enterFullscreen,
     visible:()=>visible,
+    mobileVisible:()=>mobileVisible,
     settingsMarkup() {
-      return enabled() ? `<label class="settings-row">Shooting controls <select id="mobile-aim"><option value="joystick" ${aimMode==='joystick'?'selected':''}>Joystick</option><option value="tap" ${aimMode==='tap'?'selected':''}>Tap to shoot</option></select></label>` : '';
+      return (mobileLayout() || touchCapable.matches || desktopTouch) ? `<label class="settings-row">Shooting controls <select id="mobile-aim"><option value="joystick" ${aimMode==='joystick'?'selected':''}>Joystick</option><option value="tap" ${aimMode==='tap'?'selected':''}>Tap to shoot</option></select></label>` : '';
     },
     setAimMode(mode) {
       if (mode!=='joystick' && mode!=='tap') return;
@@ -164,7 +192,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
       try {localStorage.setItem(aimPreference,mode);} catch {}
     },
     camera(canvas,player,objective) {
-      const zoomed=Boolean(visible && player?.hp>0);
+      const zoomed=Boolean(mobileVisible && player?.hp>0);
       canvas.classList.toggle('mobile-zoomed',zoomed);
       const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
       const camera=zoomed ? mobileCamera(player,aspect) : null;
@@ -193,17 +221,8 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     firing:()=>firePointer!==undefined || Boolean(aim.x || aim.y) || fireTap,
     consumeFire:()=>{fireTap=false;},
     show(active) {
-      const show=active && enabled();
-      if (visible===show) return;
-      visible=show;
-      if (!show) {
-        reset();
-        popover.hidden=true;
-        menu.setAttribute('aria-expanded','false');
-      }
-      if (audioPanel) (show ? popover : document.body).prepend(audioPanel);
-      root.hidden=!show;
-      document.body.classList.toggle('touch-match',show);
+      activeMatch=Boolean(active);
+      updateVisibility();
     },
   };
 }

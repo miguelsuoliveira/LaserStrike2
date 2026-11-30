@@ -1,4 +1,4 @@
-import { width,height } from './arena.js';
+import { width,height,radius } from './arena.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
@@ -16,8 +16,14 @@ export function mobileCamera(player, aspect, shortSide=390) {
 }
 
 export function desktopCamera(player) {
-  const w=width*.88, h=height*.88;
-  return {x:clamp(player.x-w/2,0,width-w),y:clamp(player.y-h/2,0,height-h),w,h,desktop:true};
+  const w=width*.74, h=height*.74;
+  const follow=(position,arenaSize,viewSize)=>{
+    const scroll=arenaSize-viewSize;
+    const progress=clamp((position-radius)/(arenaSize-radius*2),0,1);
+    const centered=clamp(position-viewSize/2,0,scroll);
+    return scroll*progress*.6+centered*.4;
+  };
+  return {x:follow(player.x,width,w),y:follow(player.y,height,h),w,h,desktop:true};
 }
 
 export function offscreenObjective(camera, objective) {

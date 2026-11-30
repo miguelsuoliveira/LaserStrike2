@@ -631,7 +631,7 @@ for (const planted of [false,true]) {
   assert.equal(player.ammo,gear[item].capacity-1);
   assert.equal(m.traces.length,5);
   assert.equal(new Set(m.traces.map(trace=>trace.points.at(-1).y)).size,5);
-  assert.equal(close.hp,50);
+  assert.equal(close.hp,20);
   assert.equal(far.hp,100);
 }
 {
@@ -645,13 +645,13 @@ for (const planted of [false,true]) {
   active(m);
   m.bot=()=>{};
   Object.assign(player,{x:100,y:350});
-  Object.assign(target,{x:170,y:350,hp:150});
+  Object.assign(target,{x:170,y:350,hp:250});
   Object.assign(blocked,{x:330,y:350});
   const fire={...idle,x:400,y:350,fire:true};
   m.step(.05,fire);
-  assert.equal(target.hp,150);
+  assert.equal(target.hp,250);
   m.step(.05,fire);
-  assert.equal(target.hp,148);
+  assert.equal(target.hp,246);
   for (let i=0;i<98;i++) m.step(.05,fire);
   assert.equal(player.ammo,0);
   assert.equal(target.hp,50);
@@ -664,7 +664,7 @@ for (const planted of [false,true]) {
   for (let i=0;i<20;i++) m.step(.05,idle);
   assert.ok(Math.abs(player.ammo-1)<1e-8);
   m.step(.1,fire);
-  assert.equal(target.hp,48);
+  assert.equal(target.hp,46);
   for (let i=0;i<100;i++) m.step(.05,idle);
   assert.equal(player.ammo,5);
 }

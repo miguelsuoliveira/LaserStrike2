@@ -6,8 +6,8 @@ export const gear = [
   ['Prism',2000,34,6,.54,410,'Long-range, deliberate pulses'],
   ['Vortex',3000,23,15,.27,365,'Steady pressure at midrange'],
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
-  ['Shotgun',1500,10,5,.72,190,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
-  ['Laser',2500,2,5,.1,420,'Continuous beam with a self-recharging five-second charge',[0],true],
+  ['Shotgun',1500,16,5,.72,190,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
+  ['Laser',2500,4,5,.1,420,'Continuous beam with a self-recharging five-second charge',[0],true],
 ].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false]) =>
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
 

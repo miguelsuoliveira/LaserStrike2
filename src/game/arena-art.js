@@ -183,11 +183,73 @@ function paintElectricPellet(c,trace) {
     c.lineWidth=3.1;
     c.globalAlpha=opacity*.64;
     c.stroke();
-    c.strokeStyle='#fff7e2';
+    c.strokeStyle='#f7f1ff';
     c.lineWidth=1.1;
     c.globalAlpha=opacity;
     c.stroke();
   }
+}
+
+const shotStyles={
+  Spark:{core:'#fff0a1',width:1.6},
+  Ripple:{core:'#8ef4ff',width:1.7,dash:[12,7]},
+  Prism:{core:'#dfb6ff',width:1.25,shape:'rails'},
+  Vortex:{core:'#91ffd1',width:1.45,shape:'wave'},
+  Nova:{core:'#ffc18e',width:3.1},
+  Laser:{core:'#ffd2fb',width:2.6},
+};
+
+function lineShot(c,points,shape) {
+  c.beginPath();
+  if (!shape) {
+    c.moveTo(points[0].x,points[0].y);
+    for (let i=1;i<points.length;i++) c.lineTo(points[i].x,points[i].y);
+    return;
+  }
+  for (let i=1;i<points.length;i++) {
+    const from=points[i-1],to=points[i];
+    const length=Math.hypot(to.x-from.x,to.y-from.y);
+    if (!length) continue;
+    const dx=(to.x-from.x)/length,dy=(to.y-from.y)/length;
+    if (shape==='rails') {
+      for (const offset of [-2.4,2.4]) {
+        c.moveTo(from.x-dy*offset,from.y+dx*offset);
+        c.lineTo(to.x-dy*offset,to.y+dx*offset);
+      }
+    } else {
+      c.moveTo(from.x,from.y);
+      for (let along=7;along<length;along+=7) {
+        const wave=2.7*Math.sin(along*.33);
+        c.lineTo(from.x+dx*along-dy*wave,from.y+dy*along+dx*wave);
+      }
+      c.lineTo(to.x,to.y);
+    }
+  }
+}
+
+function paintTagShot(c,trace,enhanced,high) {
+  if (trace.pellet) {
+    paintElectricPellet(c,trace);
+    return;
+  }
+  const style=shotStyles[gear[trace.weapon]?.name] || (trace.beam ? shotStyles.Laser : shotStyles.Spark);
+  const alpha=Math.min(1,trace.life*8);
+  c.lineCap='round';
+  c.lineJoin='round';
+  if (style.dash) c.setLineDash(style.dash);
+  lineShot(c,trace.points,style.shape);
+  c.strokeStyle=colors[trace.team];
+  if (enhanced) {
+    c.globalAlpha=alpha*(high ? .22 : .3);
+    c.lineWidth=style.width+(high ? 8 : 4);
+    c.stroke();
+  }
+  c.globalAlpha=alpha;
+  c.lineWidth=style.width+(trace.beam ? 3.2 : 1.8);
+  c.stroke();
+  c.strokeStyle=style.core;
+  c.lineWidth=style.width;
+  c.stroke();
 }
 
 export function paint(c, match, pointer, mini=false, quality='low', camera=null, preview=null) {
@@ -224,32 +286,10 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   }
   if (!match) return;
   for (const trace of match.traces) {
-    if (trace.pellet) {
-      paintElectricPellet(c,trace);
-      continue;
-    }
-    c.strokeStyle=colors[trace.team];
-    c.globalAlpha=Math.min(1,trace.life*8);
-    c.beginPath();
-    c.moveTo(trace.points[0].x,trace.points[0].y);
-    for (const point of trace.points.slice(1)) c.lineTo(point.x,point.y);
-    const opacity=c.globalAlpha;
-    if (enhanced) {
-      c.globalAlpha=opacity*(high ? .24 : .34);
-      c.lineWidth=high ? 11 : 6;
-      c.stroke();
-      c.globalAlpha=opacity;
-    }
-    c.lineWidth=trace.beam ? 4 : 3;
-    c.stroke();
-    if (enhanced) {
-      c.strokeStyle='#fff4de';
-      c.lineWidth=high ? 1.4 : 1;
-      c.globalAlpha=opacity*.8;
-      c.stroke();
-    }
+    c.save();
+    paintTagShot(c,trace,enhanced,high);
+    c.restore();
   }
-  c.globalAlpha=1;
   const sinceStart=roundDuration-match.time;
   const spawnFlashDuration=5;
   const spawnFlash=!mini && match.phase==='active' && sinceStart>=0 && sinceStart<spawnFlashDuration ?

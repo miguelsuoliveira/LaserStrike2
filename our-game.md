@@ -70,3 +70,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Speed also boosts reload and recharge, and Health increases magazine capacity by 50% rounded up.
 - [x] Both teams’ shotgun pellets render as short electric sparks.
 - [x] Audio starts when permitted, falls silent when unfocused, and switching tabs pauses the match.
+- [x] Each gun has its own laser-tag shot color and shape.

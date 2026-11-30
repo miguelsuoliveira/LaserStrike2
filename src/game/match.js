@@ -345,7 +345,7 @@ export class Match {
     const shooter=this.actors.indexOf(a);
     for (const points of shotPaths(a,angle,item,this.arena)) {
       this.hitAlongPath(a,points,weaponDamage(a,item),rewind);
-      this.traces.push({points,team:a.team,shooter,life:.12,pellet:item.pelletAngles.length>1});
+      this.traces.push({points,team:a.team,shooter,weapon:a.item,life:.12,pellet:item.pelletAngles.length>1});
     }
     if (!a.ammo) this.reload(a);
   }
@@ -366,7 +366,7 @@ export class Match {
     }
     const shooter=this.actors.indexOf(a);
     this.traces=this.traces.filter(trace=>!trace.beam || trace.shooter!==shooter);
-    this.traces.push({points,team:a.team,shooter,life:.075,beam:true});
+    this.traces.push({points,team:a.team,shooter,weapon:a.item,life:.075,beam:true});
     a.beamSound-=elapsed;
     if (a.beamSound<=0) {
       const bot=a!==this.player;

@@ -2,8 +2,11 @@ import { width,height } from './arena.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
-export function mobileCamera(player, aspect) {
-  const w=Math.min(width,height*aspect,aspect>=1 ? 420 : 620*aspect);
+export function mobileCamera(player, aspect, shortSide=390) {
+  const widest=Math.min(width,height*aspect);
+  const phoneWidth=Math.min(widest,aspect>=1 ? 490 : 680*aspect);
+  const zoomOut=clamp((shortSide-390)/(960-390),0,1);
+  const w=phoneWidth+(widest-phoneWidth)*zoomOut;
   const h=w/aspect;
   return {
     x:clamp(player.x-w/2,0,width-w),

@@ -58,3 +58,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Tapping a touchscreen desktop reveals touch controls while keeping the desktop layout.
 - [x] The local main menu starts LAN on demand and groups LAN beside Online on the hosted menu.
 - [x] Touch joysticks scale with display size, up to triple size on desktop.
+- [x] Phone camera shows more of the arena and zooms farther out on larger mobile displays.

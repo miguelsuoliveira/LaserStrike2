@@ -195,8 +195,9 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     camera(canvas,player,objective) {
       const zoomed=Boolean(mobileVisible && player?.hp>0);
       canvas.classList.toggle('mobile-zoomed',zoomed);
-      const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
-      const camera=zoomed ? mobileCamera(player,aspect) : null;
+      const screenWidth=canvas.clientWidth, screenHeight=canvas.clientHeight;
+      const aspect=screenWidth/Math.max(1,screenHeight);
+      const camera=zoomed && screenWidth>0 ? mobileCamera(player,aspect,Math.min(screenWidth,screenHeight)) : null;
       const direction=offscreenObjective(camera,objective);
       indicator.hidden=!direction;
       if (direction) {

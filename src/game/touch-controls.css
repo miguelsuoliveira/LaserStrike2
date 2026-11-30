@@ -1,6 +1,10 @@
-.touch-controls{position:fixed;inset:0;z-index:6;pointer-events:none}
+.touch-controls{position:fixed;inset:0;z-index:6;pointer-events:none;--stick-size:clamp(74px,22vmin,120px)}
+@media(min-width:600px) and (min-height:540px){
+  .touch-controls{--stick-size:clamp(120px,24vmin,216px)}
+}
+.touch-desktop{--stick-size:min(clamp(222px,66vmin,360px),43vw,max(74px,calc(100dvh - 224px)))}
 .touch-stick,.touch-actions button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
-.touch-stick{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:clamp(74px,22vmin,120px);aspect-ratio:1;display:grid;place-items:center;border:1px solid #8eacad;border-radius:50%;background:#17262bc9;color:#f0fffb;font-size:.72rem;font-weight:700}
+.touch-stick{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:var(--stick-size);aspect-ratio:1;display:grid;place-items:center;border:1px solid #8eacad;border-radius:50%;background:#17262bc9;color:#f0fffb;font-size:.72rem;font-weight:700}
 .touch-stick::after{content:'';position:absolute;inset:29%;border:1px solid #bce8e1;border-radius:50%;background:#73c8bf40;transform:translate(var(--stick-x,0),var(--stick-y,0));pointer-events:none}
 .touch-move{left:max(12px,env(safe-area-inset-left))}
 .touch-aim{right:max(12px,env(safe-area-inset-right))}

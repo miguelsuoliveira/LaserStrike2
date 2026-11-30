@@ -64,8 +64,9 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
       const length=Math.hypot(x,y);
       vector.x=length<.12 ? 0 : x/Math.max(1,length);
       vector.y=length<.12 ? 0 : y/Math.max(1,length);
-      element.style.setProperty('--stick-x',vector.x*22+'px');
-      element.style.setProperty('--stick-y',vector.y*22+'px');
+      const travel=Math.max(22,rect.width*22/120);
+      element.style.setProperty('--stick-x',vector.x*travel+'px');
+      element.style.setProperty('--stick-y',vector.y*travel+'px');
       onChange?.(vector);
       wake();
     };

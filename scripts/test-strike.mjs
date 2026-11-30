@@ -771,4 +771,34 @@ for (const planted of [false,true]) {
   m.step(.02,firing);
   assert.equal(target.hp,28);
 }
+{
+  const m=make(1);
+  m.setPowerUp(m.player,'health');
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  const [player,target]=m.actors;
+  Object.assign(player,{x:100,y:350});
+  Object.assign(target,{x:500,y:350});
+  m.fire(player,0);
+  assert.ok(target.hp<100);
+  assert.equal(m.traces[0].points.at(-1).x,100+gear[0].range*1.5);
+}
+{
+  const m=make(1);
+  const [player,defender]=m.actors;
+  m.setPowerUp(player,'speed');
+  m.setPowerUp(defender,'speed');
+  active(m);
+  const site=m.target;
+  Object.assign(player,site);
+  m.interact(player,3);
+  assert.ok(Math.abs(m.objectiveAction().remaining-(5/1.5-3))<1e-8);
+  m.interact(player,1/3);
+  assert.equal(m.objective.site,site);
+  Object.assign(defender,site);
+  m.interact(defender,3);
+  assert.equal(m.phase,'active');
+  m.interact(defender,1/3);
+  assert.equal(m.reason,'Relay disabled');
+}
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

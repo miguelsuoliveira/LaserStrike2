@@ -12,17 +12,19 @@ export const gear = [
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
 
 export function shotPaths(actor,angle,item,arena) {
+  const range=weaponRange(actor,item);
   return item.pelletAngles.map(offset=>{
-    const path=laserPath(actor.x,actor.y,angle+offset,item.range,arena);
+    const path=laserPath(actor.x,actor.y,angle+offset,range,arena);
     return item.beam ? path.slice(0,2) : path;
   });
 }
 
 export const powerUps=['damage','speed','health'];
-export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? 1.5 : 1);
+const speedMultiplier=actor=>actor.powerUp==='speed' ? 1.5 : 1;
+export const boostedSpeed=actor=>runSpeed*speedMultiplier(actor);
+export const weaponRange=(actor,item=gear[actor.item])=>item.range*(actor.powerUp==='health' ? 1.5 : 1);
 export const magazineCapacity=(actor,item=gear[actor.item])=>
   !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*1.5) : item.capacity;
-const reloadMultiplier=actor=>actor.powerUp==='speed' ? 1.5 : 1;
 export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' ? 1.5 : 1);
 export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? 1.5 : 1);
 const maxHealth=actor=>actor.powerUp==='health' ? 150 : 100;
@@ -87,7 +89,7 @@ function firingPosition(bot,target,arena) {
     }
     coverPositions.set(arena,spots);
   }
-  const range=gear[bot.item].range;
+  const range=weaponRange(bot);
   const reloading=Boolean(bot.reload);
   let best=null, bestScore=Infinity;
   for (const {point,shelter} of coverPositions.get(arena)) {
@@ -328,7 +330,7 @@ export class Match {
 
   reload(a) {
     if (!gear[a.item].beam && !a.reload && a.ammo < magazineCapacity(a)) {
-      a.reload = 1.1/reloadMultiplier(a);
+      a.reload = 1.1/speedMultiplier(a);
       if (a===this.player) this.onSound?.('reload');
       if (this.humans.has(a)) this.onNetworkSound?.('reload',a);
     }
@@ -381,7 +383,7 @@ export class Match {
   updateBeamCharge(a,dt) {
     const item=gear[a.item];
     if (!item.beam || a.beamFired) return;
-    a.ammo=Math.min(item.capacity,a.ammo+dt*reloadMultiplier(a));
+    a.ammo=Math.min(item.capacity,a.ammo+dt*speedMultiplier(a));
     a.beamTime=a.beamSound=0;
   }
 
@@ -460,7 +462,7 @@ export class Match {
   objectiveAction() {
     const { actor, site, progress } = this.objective;
     if (!actor?.hp) return null;
-    return { actor, label:site ? 'Defusing' : 'Planting', remaining:objectiveTime*(1-progress) };
+    return { actor, label:site ? 'Defusing' : 'Planting', remaining:objectiveTime*(1-progress)/speedMultiplier(actor) };
   }
 
   interact(a, dt) {
@@ -472,7 +474,7 @@ export class Match {
     o.engaged = true;
     o.actor = a;
     a.speed=0;
-    o.progress += dt / objectiveTime;
+    o.progress += dt * speedMultiplier(a) / objectiveTime;
     if (o.progress < 1-1e-9) return;
     o.progress = 0;
     o.actor = null;
@@ -484,7 +486,7 @@ export class Match {
       o.carrier = null;
       for (const actor of this.actors) {
         actor.plantDuel=actor.enemy?.hp && visible(actor,actor.enemy,this.arena) &&
-          distance(actor,actor.enemy)<Math.max(gear[actor.item].range,gear[actor.enemy.item].range) ? actor.enemy : null;
+          distance(actor,actor.enemy)<Math.max(weaponRange(actor),weaponRange(actor.enemy)) ? actor.enemy : null;
         actor.plan=0;
       }
     } else this.finish(a.team,'Relay disabled');
@@ -534,10 +536,10 @@ export class Match {
     const defending = a.team!==this.attack;
     const watch=this.loneWatch[1-a.team];
     const chase=watch?.age>=5 && watch.player.hp ? watch.player : null;
-    const canReach = (from,to) => distance(from,to)<gear[from.item].range;
+    const canReach = (from,to) => distance(from,to)<weaponRange(from);
     const duel=a.plantDuel;
     const duelVisible=duel?.hp && visible(a,duel,this.arena);
-    const duelBank=duel?.hp && !duelVisible && !gear[a.item].beam ? bankShot(a,duel,gear[a.item].range,this.arena) : null;
+    const duelBank=duel?.hp && !duelVisible && !gear[a.item].beam ? bankShot(a,duel,weaponRange(a),this.arena) : null;
     if (duel && (!duel.hp || (duelBank===null &&
         (!duelVisible || (!canReach(a,duel) && !canReach(duel,a)))))) {
       a.plantDuel=null;
@@ -610,7 +612,7 @@ export class Match {
         const rivals=this.actors.filter(b=>b.hp && b.team!==a.team && canReach(a,b))
           .sort((left,right)=>distance(a,left)-distance(a,right));
         for (const rival of rivals) {
-          bank=bankShot(a,rival,gear[a.item].range,this.arena);
+          bank=bankShot(a,rival,weaponRange(a),this.arena);
           if (bank===null) continue;
           threat=rival;
           break;
@@ -659,7 +661,7 @@ export class Match {
     const enemy=a.enemy?.hp ? a.enemy : null;
     const threat=enemy && visible(a,enemy,this.arena) ? enemy : null;
     const bank=a.banking && enemy && !threat ?
-      (enemy===duel ? duelBank : bankShot(a,enemy,gear[a.item].range,this.arena)) : null;
+      (enemy===duel ? duelBank : bankShot(a,enemy,weaponRange(a),this.arena)) : null;
     const inRange=bank!==null || (threat && canReach(a,threat));
     const look=threat || point;
     const ammo=a.ammo;
@@ -688,7 +690,7 @@ export class Match {
       for (const side of [a.strafeSide,-a.strafeSide]) {
         const candidate={x:a.x+(threat.y-a.y)*side*20/gap,y:a.y-(threat.x-a.x)*side*20/gap};
         if (!clear(candidate.x,candidate.y,radius,this.arena) ||
-            !visible(candidate,threat,this.arena) || distance(candidate,threat)>=gear[a.item].range) continue;
+            !visible(candidate,threat,this.arena) || distance(candidate,threat)>=weaponRange(a)) continue;
         point=candidate;
         a.strafeSide=side;
         break;

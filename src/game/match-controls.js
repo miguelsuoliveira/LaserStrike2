@@ -6,8 +6,8 @@ export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=
 
 const powerUpLabels={
   damage:{name:'Destroyer',description:'1.5x dmg+firerate'},
-  speed:{name:'Speedster',description:'1.5x speed+reload'},
-  health:{name:'Tanker',description:'1.5x HP+mag size'},
+  speed:{name:'Speedster',description:'1.5x speed+reload+defuse/plant'},
+  health:{name:'Tanker',description:'1.5x HP+mag size+range'},
 };
 
 export function powerUpStatus(actor) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear, boostedSpeed, magazineCapacity, shotInterval, weaponDamage } from '../src/game/match.js';
-import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible, actorRadius } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
@@ -800,5 +800,20 @@ for (const planted of [false,true]) {
   assert.equal(m.phase,'active');
   m.interact(defender,1/3);
   assert.equal(m.reason,'Relay disabled');
+}
+for (const [powerUp,scale,offset,hit] of [
+  ['health',1.25,15,true],['damage',1,15,false],['damage',1,12,true],['speed',.8,12,false],
+]) {
+  const m=make(1);
+  m.arena={...m.arena,walls:[]};
+  const [shooter,target]=m.actors;
+  Object.assign(shooter,{x:100,y:300});
+  Object.assign(target,{x:170,y:300+offset,powerUp});
+  m.fire(shooter,0);
+  assert.equal(target.hp<100,hit);
+  assert.ok(Math.abs(actorRadius(target)-13*scale)<1e-8);
+  target.x=25;
+  move(target,-12,0,m.arena);
+  assert.equal(target.x,powerUp==='health' ? 25 : 13);
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

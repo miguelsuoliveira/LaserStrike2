@@ -89,7 +89,7 @@ export function createLanMotion() {
         const length=Math.hypot(command.dx,command.dy);
         const ahead=Math.min(.085,Math.max(0,(now-receivedAt)/1000)+.022);
         if (length) {
-          desired={x:a.x,y:a.y};
+          desired={x:a.x,y:a.y,powerUp:a.powerUp};
           move(desired,command.dx/length*boostedSpeed(a)*ahead,command.dy/length*boostedSpeed(a)*ahead,target.arena);
         }
         pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);

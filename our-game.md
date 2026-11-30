@@ -73,3 +73,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Each gun has its own laser-tag shot color and shape.
 - [x] Power-up descriptions are visible, and Destroyer boosts fire rate by 50%.
 - [x] Tanker gains weapon range, and Speedster plants and defuses faster.
+- [x] Tanker and Speedster use larger and smaller character silhouettes and matching collision sizes.

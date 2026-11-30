@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, width, height, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, bankShot, radius, actorRadius, runSpeed, width, height, visible, route } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -67,7 +67,7 @@ function clearPath(from,to,arena) {
   const steps=Math.ceil(distance(from,to)/8);
   for (let i=1;i<=steps;i++) {
     const fraction=i/steps;
-    if (!clear(from.x+(to.x-from.x)*fraction,from.y+(to.y-from.y)*fraction,undefined,arena)) return false;
+    if (!clear(from.x+(to.x-from.x)*fraction,from.y+(to.y-from.y)*fraction,actorRadius(from),arena)) return false;
   }
   return true;
 }
@@ -93,7 +93,9 @@ function firingPosition(bot,target,arena) {
   const reloading=Boolean(bot.reload);
   let best=null, bestScore=Infinity;
   for (const {point,shelter} of coverPositions.get(arena)) {
-    const travel=distance(bot,reloading?shelter:point);
+    const position=reloading ? shelter : point;
+    if (!clear(position.x,position.y,actorRadius(bot),arena)) continue;
+    const travel=distance(bot,position);
     const shot=distance(point,target);
     if (travel>240 || shot>range-12 || !visible(point,target,arena) || visible(shelter,target,arena)) continue;
     const score=travel+Math.abs(shot-range*.58)*.35;
@@ -105,14 +107,16 @@ function firingPosition(bot,target,arena) {
 }
 
 function sidestepCrowd(bot,point,actors,arena,keepOut) {
-  let blocker=null, closest=radius*2+11;
+  const ownRadius=actorRadius(bot);
+  let blocker=null, closest=Infinity;
   for (const other of actors) {
     if (other===bot || !other.hp) continue;
     const gap=distance(bot,other);
-    if (gap>=closest) continue;
+    const combined=ownRadius+actorRadius(other);
+    if (gap>=Math.min(closest,combined+11)) continue;
     const ahead=point && (other.x-bot.x)*(point.x-bot.x)+(other.y-bot.y)*(point.y-bot.y) >
       gap*distance(bot,point)*.72;
-    if (gap>=radius*2 && !ahead) continue;
+    if (gap>=combined && !ahead) continue;
     closest=gap;
     blocker=other;
   }
@@ -121,7 +125,7 @@ function sidestepCrowd(bot,point,actors,arena,keepOut) {
   if (!closest) awayX=actors.indexOf(bot)<actors.indexOf(blocker) ? -1 : 1;
   for (const [outward,lateral] of [[.65,1],[.65,-1],[1,0],[0,1],[0,-1]]) {
     const candidate={x:bot.x+(awayX*outward-awayY*lateral)*25,y:bot.y+(awayY*outward+awayX*lateral)*25};
-    if (clear(candidate.x,candidate.y,radius,arena) && (!keepOut || keepOut(bot,candidate))) return candidate;
+    if (clear(candidate.x,candidate.y,ownRadius,arena) && (!keepOut || keepOut(bot,candidate))) return candidate;
   }
   return null;
 }
@@ -399,8 +403,9 @@ export class Match {
         const pose=rewind?.[index] || b;
         const x=pose.x-from.x, y=pose.y-from.y;
         const along=x*dx+y*dy, cross=x*dy-y*dx;
-        if (along<0 || Math.abs(cross)>radius) continue;
-        if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
+        const hitRadius=actorRadius(b);
+        if (along<0 || Math.abs(cross)>hitRadius) continue;
+        if (along-Math.sqrt(hitRadius*hitRadius-cross*cross)>=length) continue;
         hitActors.add(b);
         this.hit(a,b,damage);
       }
@@ -645,7 +650,7 @@ export class Match {
           for (let i=0;i<guardPosts;i++) {
             const angle=(a.sitePatrol+i*a.patrolStep)*2*Math.PI/guardPosts;
             const post={x:bomb.x+range*Math.cos(angle),y:bomb.y+range*Math.sin(angle)};
-            if (distance(a,post)<24 || !clear(post.x,post.y,radius,this.arena)) continue;
+            if (distance(a,post)<24 || !clear(post.x,post.y,actorRadius(a),this.arena)) continue;
             a.path=pathTo(post);
             if (!a.path.length) continue;
             a.sitePatrol=(a.sitePatrol+i*a.patrolStep+guardPosts)%guardPosts;
@@ -689,7 +694,7 @@ export class Match {
       const gap=Math.max(1,distance(a,threat));
       for (const side of [a.strafeSide,-a.strafeSide]) {
         const candidate={x:a.x+(threat.y-a.y)*side*20/gap,y:a.y-(threat.x-a.x)*side*20/gap};
-        if (!clear(candidate.x,candidate.y,radius,this.arena) ||
+        if (!clear(candidate.x,candidate.y,actorRadius(a),this.arena) ||
             !visible(candidate,threat,this.arena) || distance(candidate,threat)>=weaponRange(a)) continue;
         point=candidate;
         a.strafeSide=side;
@@ -705,7 +710,7 @@ export class Match {
     let separating=false;
     for (const ally of this.actors) {
       if (leaving || sidestep || ally===a || !ally.hp || ally.team!==a.team) continue;
-      const gap=distance(a,ally), spacing=radius*2+5;
+      const gap=distance(a,ally), spacing=actorRadius(a)+actorRadius(ally)+5;
       if (gap>=spacing) continue;
       const weight=(1-gap/spacing)*2.5;
       dx+=weight*(gap ? (a.x-ally.x)/gap : Math.sign(a.slot-ally.slot));

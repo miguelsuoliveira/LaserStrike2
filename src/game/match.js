@@ -20,14 +20,15 @@ export function shotPaths(actor,angle,item,arena) {
 }
 
 export const powerUps=['damage','speed','health'];
-const speedMultiplier=actor=>actor.powerUp==='speed' ? 1.5 : 1;
-export const boostedSpeed=actor=>runSpeed*speedMultiplier(actor);
-export const weaponRange=(actor,item=gear[actor.item])=>item.range*(actor.powerUp==='health' ? 1.5 : 1);
+const primaryBoost=1.5, secondaryBoost=1.25;
+const speedActionMultiplier=actor=>actor.powerUp==='speed' ? secondaryBoost : 1;
+export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1);
+export const weaponRange=(actor,item=gear[actor.item])=>item.range*(actor.powerUp==='health' ? secondaryBoost : 1);
 export const magazineCapacity=(actor,item=gear[actor.item])=>
-  !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*1.5) : item.capacity;
-export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' ? 1.5 : 1);
-export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? 1.5 : 1);
-const maxHealth=actor=>actor.powerUp==='health' ? 150 : 100;
+  !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*secondaryBoost) : item.capacity;
+export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' ? secondaryBoost : 1);
+export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? primaryBoost : 1);
+const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
 export const hitFlashDuration=.22;
 export const roundDuration=120;
@@ -334,7 +335,7 @@ export class Match {
 
   reload(a) {
     if (!gear[a.item].beam && !a.reload && a.ammo < magazineCapacity(a)) {
-      a.reload = 1.1/speedMultiplier(a);
+      a.reload = 1.1/speedActionMultiplier(a);
       if (a===this.player) this.onSound?.('reload');
       if (this.humans.has(a)) this.onNetworkSound?.('reload',a);
     }
@@ -387,7 +388,7 @@ export class Match {
   updateBeamCharge(a,dt) {
     const item=gear[a.item];
     if (!item.beam || a.beamFired) return;
-    a.ammo=Math.min(item.capacity,a.ammo+dt*speedMultiplier(a));
+    a.ammo=Math.min(item.capacity,a.ammo+dt*speedActionMultiplier(a));
     a.beamTime=a.beamSound=a.beamSweep=0;
   }
 
@@ -467,7 +468,7 @@ export class Match {
   objectiveAction() {
     const { actor, site, progress } = this.objective;
     if (!actor?.hp) return null;
-    return { actor, label:site ? 'Defusing' : 'Planting', remaining:objectiveTime*(1-progress)/speedMultiplier(actor) };
+    return { actor, label:site ? 'Defusing' : 'Planting', remaining:objectiveTime*(1-progress)/speedActionMultiplier(actor) };
   }
 
   interact(a, dt) {
@@ -479,7 +480,7 @@ export class Match {
     o.engaged = true;
     o.actor = a;
     a.speed=0;
-    o.progress += dt * speedMultiplier(a) / objectiveTime;
+    o.progress += dt * speedActionMultiplier(a) / objectiveTime;
     if (o.progress < 1-1e-9) return;
     o.progress = 0;
     o.actor = null;

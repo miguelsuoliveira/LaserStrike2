@@ -723,14 +723,14 @@ for (const planted of [false,true]) {
   const m=make(1);
   const player=m.player;
   m.setPowerUp(player,'health');
-  assert.equal(player.ammo,14);
-  assert.equal(magazineCapacity(player,gear.find(item=>item.name==='Shotgun')),8);
+  assert.equal(player.ammo,12);
+  assert.equal(magazineCapacity(player,gear.find(item=>item.name==='Shotgun')),7);
   assert.equal(magazineCapacity(player,gear.find(item=>item.name==='Laser')),5);
   active(m);
   player.ammo=1;
   m.reload(player);
   advance(m,1.1);
-  assert.equal(player.ammo,14);
+  assert.equal(player.ammo,12);
 }
 {
   const m=make(1);
@@ -739,13 +739,13 @@ for (const planted of [false,true]) {
   active(m);
   player.ammo=1;
   m.reload(player);
-  assert.ok(Math.abs(player.reload-1.1/1.5)<1e-8);
-  advance(m,.74);
+  assert.ok(Math.abs(player.reload-1.1/1.25)<1e-8);
+  advance(m,.89);
   assert.equal(player.ammo,9);
   player.item=gear.findIndex(item=>item.name==='Laser');
   player.ammo=1;
   advance(m,1);
-  assert.equal(player.ammo,2.5);
+  assert.equal(player.ammo,2.25);
 }
 {
   const m=make(2);
@@ -762,13 +762,13 @@ for (const planted of [false,true]) {
   assert.equal(player.cooldown,shotInterval(player,gear[0]));
   m.step(.23,firing);
   assert.equal(target.hp,67);
-  m.step(.011,firing);
+  m.step(.06,firing);
   assert.equal(target.hp,34);
   player.item=gear.findIndex(item=>item.name==='Laser');
   player.ammo=5;
   m.step(.05,firing);
   assert.equal(target.hp,34);
-  m.step(.02,firing);
+  m.step(.031,firing);
   assert.equal(target.hp,28);
 }
 {
@@ -778,10 +778,10 @@ for (const planted of [false,true]) {
   m.arena={...m.arena,walls:[]};
   const [player,target]=m.actors;
   Object.assign(player,{x:100,y:350});
-  Object.assign(target,{x:500,y:350});
+  Object.assign(target,{x:475,y:350});
   m.fire(player,0);
   assert.ok(target.hp<100);
-  assert.equal(m.traces[0].points.at(-1).x,100+gear[0].range*1.5);
+  assert.equal(m.traces[0].points.at(-1).x,100+gear[0].range*1.25);
 }
 {
   const m=make(1);
@@ -792,13 +792,13 @@ for (const planted of [false,true]) {
   const site=m.target;
   Object.assign(player,site);
   m.interact(player,3);
-  assert.ok(Math.abs(m.objectiveAction().remaining-(5/1.5-3))<1e-8);
-  m.interact(player,1/3);
+  assert.ok(Math.abs(m.objectiveAction().remaining-(5/1.25-3))<1e-8);
+  m.interact(player,1);
   assert.equal(m.objective.site,site);
   Object.assign(defender,site);
   m.interact(defender,3);
   assert.equal(m.phase,'active');
-  m.interact(defender,1/3);
+  m.interact(defender,1);
   assert.equal(m.reason,'Relay disabled');
 }
 for (const [powerUp,scale,offset,hit] of [

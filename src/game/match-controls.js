@@ -5,9 +5,9 @@ import { arenas,sides } from './arena.js';
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
 
 const powerUpLabels={
-  damage:{name:'Destroyer',description:'1.5x dmg+firerate'},
-  speed:{name:'Speedster',description:'1.5x speed+reload+defuse/plant'},
-  health:{name:'Tanker',description:'1.5x HP+mag size+range'},
+  damage:{name:'Destroyer',description:'1.5x dmg · 1.25x firerate'},
+  speed:{name:'Speedster',description:'1.5x speed · 1.25x reload+defuse/plant'},
+  health:{name:'Tanker',description:'1.5x HP · 1.25x mag size+range'},
 };
 
 export function powerUpStatus(actor) {

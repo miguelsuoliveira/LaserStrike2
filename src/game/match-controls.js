@@ -31,6 +31,26 @@ export function powerUpPicker(actor) {
       <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div></section>`;
 }
 
+const reducedUiMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const panelHeading=overlay=>overlay.querySelector('.panel h1,.notice h2')?.textContent;
+
+export function replaceOverlay(overlay,html) {
+  const title=panelHeading(overlay);
+  const oldMap=overlay.querySelector('.map-picker img')?.alt;
+  overlay.innerHTML=html;
+  if (reducedUiMotion.matches) return;
+  const panel=overlay.firstElementChild;
+  if (panel && title!==panelHeading(overlay)) {
+    panel.animate([
+      {opacity:0,translate:'0 8px',scale:.985},
+      {opacity:1,translate:'0 0',scale:1},
+    ],{duration:190,easing:'cubic-bezier(.2,.7,.25,1)'});
+    return;
+  }
+  const map=overlay.querySelector('.map-picker img');
+  if (map && oldMap && oldMap!==map.alt) map.animate([{opacity:.55},{opacity:1}],{duration:170,easing:'ease-out'});
+}
+
 const previews=new Map();
 function mapPreviewUrl(arena) {
   if (!previews.has(arena.id)) {

@@ -78,3 +78,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Smaller online updates, steadier motion through jitter, and cached arena barricades.
 - [x] Power-ups keep a 1.5× primary boost and use 1.25× secondary boosts.
 - [x] All power-ups share the standard character size and hitbox.
+- [x] Menus, previews, scoreboard, and touch panels use short UI animations with reduced-motion support.

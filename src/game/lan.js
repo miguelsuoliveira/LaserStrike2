@@ -8,7 +8,7 @@ import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -220,7 +220,7 @@ function display() {
     `<p class="tagline">${view.score.join(' : ')}</p><div class="actions">${state.host?button('Play again','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
   else if (view.phase==='result' || view.phase==='halftime') html=`<section class="notice">${view.phase==='halftime'?'<div class="kicker">HALFTIME · ROLES SWITCH</div>':''}<h2>${sides[view.winner]} win the round</h2><p>${view.score.join(' : ')} · ${escape(view.reason)}</p></section>`;
   else html='';
-  if (html!==markup) {overlay.innerHTML=html;markup=html;}
+  if (html!==markup) {replaceOverlay(overlay,html);markup=html;}
   hud.hidden=!view || ending;
   if (view && !ending) {
     const clock=Math.ceil(view.objective.site && view.phase==='active' ? view.objective.clock : view.time);

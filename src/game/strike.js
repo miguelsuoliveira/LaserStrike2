@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './ma
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 
@@ -89,7 +89,7 @@ ${touch.settingsMarkup()}
       html=shell(a===b?'Match drawn':`${sides[Number(b>a)]} win`,`<p class="tagline">${score()} · MVP ${mvp.name} <span class="muted">(${sides[mvp.team]})</span></p>${roster.length?winnersStage(match.winner,roster):''}<details class="results-stats"><summary>Match statistics</summary>${scoreboardTable(match)}</details><div class="actions">${btn('Play again','restart',true)}${btn('Main menu','menu')}</div>`,'FINAL SCORE · PORT MERIDIAN','results-panel');
     }
   }
-  if (html!==lastOverlay) { overlay.innerHTML=html; lastOverlay=html; }
+  if (html!==lastOverlay) { replaceOverlay(overlay,html); lastOverlay=html; }
 }
 
 function drawHud() {

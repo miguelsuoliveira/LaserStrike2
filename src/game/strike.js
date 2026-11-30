@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds, weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,beamChargeText,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,roundStepper,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 
@@ -55,7 +55,7 @@ function menu() {
 function shop() {
   const p=match.player;
   return shell('Equipment',`<p class="tagline">${p.credits.toLocaleString()} credits · One purchase per round</p>
-    <div class="shop">${gear.map((item,i)=>{
+    <div class="shop">${equipmentByPrice.map(({item,index:i})=>{
       const owned=i===p.item, blocked=owned||p.bought||p.credits<item.cost||p.ready;
       return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per ${item.beam?'0.1s':item.pelletAngles.length>1?'pellet':'hit'} · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
     }).join('')}</div><div class="actions">${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true)}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');

@@ -2,6 +2,8 @@ import { roundOptions,powerUps,gear } from './match.js';
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
 
+export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
+
 export function beamChargeText(actor) {
   return 'Charge '+actor.ammo.toFixed(1)+' / '+gear[actor.item].capacity+'s';
 }

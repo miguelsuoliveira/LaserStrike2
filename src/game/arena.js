@@ -1,6 +1,6 @@
 export const width = 1200, height = 720, radius = 13;
 export const runSpeed = 175;
-export const actorScale=actor=>actor.powerUp==='health' ? 1.25 : actor.powerUp==='speed' ? 1/1.25 : 1;
+export const actorScale=actor=>actor.powerUp==='health' ? 1.1 : actor.powerUp==='speed' ? .9 : 1;
 export const actorRadius=actor=>radius*actorScale(actor);
 export const sides = ['Liberals', 'Counter Liberals'];
 export const colors = ['#ffa465', '#6db6ff'];

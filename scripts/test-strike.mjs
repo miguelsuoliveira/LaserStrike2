@@ -802,7 +802,7 @@ for (const planted of [false,true]) {
   assert.equal(m.reason,'Relay disabled');
 }
 for (const [powerUp,scale,offset,hit] of [
-  ['health',1.25,15,true],['damage',1,15,false],['damage',1,12,true],['speed',.8,12,false],
+  ['health',1.1,14,true],['damage',1,14,false],['damage',1,12,true],['speed',.9,12,false],
 ]) {
   const m=make(1);
   m.arena={...m.arena,walls:[]};

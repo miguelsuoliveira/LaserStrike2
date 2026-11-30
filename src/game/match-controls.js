@@ -4,9 +4,15 @@ import { arenas,sides } from './arena.js';
 
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
 
+const powerUpLabels={
+  damage:{name:'Destroyer',description:'1.5× damage'},
+  speed:{name:'Speedster',description:'1.5× movement, reload, and recharge speed'},
+  health:{name:'Tanker',description:'1.5× health and magazine capacity'},
+};
+
 export function powerUpStatus(actor) {
   if (!powerUps.includes(actor.powerUp)) return '';
-  return `<b class="power-up-stat power-up-${actor.powerUp}">1.5× ${actor.powerUp}</b>`;
+  return `<b class="power-up-stat power-up-${actor.powerUp}">${powerUpLabels[actor.powerUp].name}</b>`;
 }
 
 export function beamChargeText(actor) {
@@ -16,7 +22,7 @@ export function beamChargeText(actor) {
 export function powerUpPicker(actor) {
   return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>
     <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" class="power-up-${powerUp}" data-action="power-${powerUp}"
-      aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>1.5× ${powerUp}</button>`).join('')}</div></section>`;
+      title="${powerUpLabels[powerUp].description}" aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>${powerUpLabels[powerUp].name}</button>`).join('')}</div></section>`;
 }
 
 const previews=new Map();

@@ -18,8 +18,9 @@ const cues = {
 };
 
 export function createStrikeAudio() {
-  let context, music, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity;
-  let musicOn=true, effectsOn=true, planted=false;
+  let context, output, music, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity;
+  let musicOn=true, effectsOn=true, planted=false, focused=true;
+  const audible=()=>focused && !document.hidden;
 
   function tone(destination, start, pitch, length, type, level, endPitch=pitch) {
     const oscillator=context.createOscillator(), gain=context.createGain();
@@ -42,25 +43,45 @@ export function createStrikeAudio() {
     effects.gain.setTargetAtTime(effectsOn ? (planted ? .34 : .65) : 0,context.currentTime,.025);
   }
 
+  function unlock() {
+    const Audio=window.AudioContext || window.webkitAudioContext;
+    if (!Audio || !audible()) return;
+    if (!context) {
+      context=new Audio();
+      output=context.createGain();
+      output.connect(context.destination);
+      music=context.createGain();
+      effects=context.createGain();
+      relayBus=context.createGain();
+      relayBus.gain.value=0;
+      relayBus.connect(output);
+      music.gain.value=0;
+      effects.gain.value=0;
+      music.connect(output);
+      effects.connect(output);
+      configure();
+    }
+    output.gain.setValueAtTime(1,context.currentTime);
+    if (context.state!=='running') context.resume().catch(()=>{});
+  }
+
+  function syncFocus() {
+    if (audible()) unlock();
+    else if (context) {
+      output.gain.setValueAtTime(0,context.currentTime);
+      context.suspend().catch(()=>{});
+    }
+  }
+
+  document.addEventListener('visibilitychange',syncFocus);
+  addEventListener('blur',()=>{focused=false;syncFocus();});
+  addEventListener('focus',()=>{focused=true;syncFocus();});
+  addEventListener('pointerup',unlock,{capture:true});
+  addEventListener('keydown',unlock,{capture:true});
+  unlock();
+
   return {
-    unlock() {
-      const Audio=window.AudioContext || window.webkitAudioContext;
-      if (!Audio) return;
-      if (!context) {
-        context=new Audio();
-        music=context.createGain();
-        effects=context.createGain();
-        relayBus=context.createGain();
-        relayBus.gain.value=0;
-        relayBus.connect(context.destination);
-        music.gain.value=0;
-        effects.gain.value=0;
-        music.connect(context.destination);
-        effects.connect(context.destination);
-        configure();
-      }
-      if (context.state==='suspended') context.resume().catch(()=>{});
-    },
+    unlock,
     setMusic(value) {musicOn=value;configure();},
     setEffects(value) {effectsOn=value;configure();},
     update(relayTime=null,paused=false) {
@@ -70,7 +91,7 @@ export function createStrikeAudio() {
         nextPing=0;
         configure();
       }
-      if (context?.state!=='running') return;
+      if (!audible() || context?.state!=='running') return;
       const now=context.currentTime;
       if (planted && effectsOn && !paused && now>=nextPing) {
         tone(relayBus,now+.006,960,.11,'sine',.24,820);
@@ -89,7 +110,7 @@ export function createStrikeAudio() {
       }
     },
     play(name,{volume=1,bot=false}={}) {
-      if (context?.state!=='running' || !effectsOn || volume<=0 || !cues[name]) return;
+      if (!audible() || context?.state!=='running' || !effectsOn || volume<=0 || !cues[name]) return;
       let start=context.currentTime+.006;
       if (bot) {
         if (start-lastBotShot<.09) return;

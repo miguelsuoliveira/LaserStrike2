@@ -179,7 +179,21 @@ window.addEventListener('keydown',event=>{
   if (event.code==='KeyE' && !paused && match.phase==='active') pickupPressed=true;
 });
 window.addEventListener('keyup',event=>keys.delete(event.code));
-window.addEventListener('blur',()=>{keys.clear();fire=false;pickupPressed=false;});
+function clearInput() {
+  keys.clear();
+  fire=false;
+  pickupPressed=false;
+}
+window.addEventListener('blur',clearInput);
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden) return;
+  clearInput();
+  if (screen==='match' && match.phase!=='results') {
+    paused=true;
+    touch.show(false);
+    display();
+  }
+});
 canvas.addEventListener('pointermove',event=>{
   if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });

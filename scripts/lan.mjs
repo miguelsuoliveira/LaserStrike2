@@ -202,6 +202,7 @@ function api(path, data) {
     }
   } else if (path==='pause') {
     if (!room.match || room.match.phase==='results') fail('There is no active match to pause.',409);
+    if (data.paused===true && room.pausedBy) return snapshot(room,client);
     room.pausedBy=room.pausedBy ? null : client.seats[0].name;
     room.clock=performance.now();
     for (const peer of room.clients.values()) {peer.commands=[];clearShots(peer);}

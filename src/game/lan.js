@@ -24,7 +24,7 @@ let lastSound=0, shotSequence=0, nextShotAt=0, localBeam;
 const pendingShots=new Map();
 const motion=createLanMotion();
 let needsPaint=true, lastFrame=performance.now(), pollTimer;
-let lastNotice=0, ending=false;
+let lastNotice=0, ending=false, tabPauseRequested=false;
 const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
 const lanSetup=query.get('mode')==='lan';
@@ -44,7 +44,7 @@ const controls = '<p class="tagline">WASD move, mouse aim and shoot, R reload, E
 
 async function api(action, data={}) {
   const response=await fetch('/lan-api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({...session,...data}),signal:AbortSignal.timeout(4000)});
+    body:JSON.stringify({...session,...data}),keepalive:action==='pause' && data.paused===true,signal:AbortSignal.timeout(4000)});
   if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The LAN host is unavailable.');
   const result=await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
@@ -134,6 +134,7 @@ function accept(next) {
   });
   motion.receive(view);
   needsPaint=true;
+  pauseHiddenMatch();
 }
 
 function lobby() {
@@ -168,6 +169,12 @@ function shop() {
       <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP${item.beam?' per 0.1s':item.pelletAngles.length>1?' per pellet':''}</button>`).join('')}</div>`;
   }).join('')}<div class="actions">${state.isReady?'':choosingPower?'<button disabled>Start</button>':button('Start','ready','primary')}</div>`,
   view.round===1 ? powerUpPicker(view.player) : '');
+}
+
+function pauseHiddenMatch() {
+  if (!document.hidden || tabPauseRequested || !session || !view || view.phase==='results' || ending) return;
+  tabPauseRequested=true;
+  if (!state?.pausedBy) act('pause',{paused:true});
 }
 
 function canShowScoreboard() {
@@ -248,7 +255,7 @@ async function poll() {
   const startedAt=performance.now();
   requestInFlight=true;
   try {
-    const commands=view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
+    const commands=!document.hidden && view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
     pickupPressed=false;
     if (!internetMode || gear[view?.player.item]?.beam) {firePressed=false;touch.consumeFire();}
     const next=await api('sync',{commands});
@@ -411,6 +418,17 @@ addEventListener('keyup',event=>{
   else schedulePoll(0);
 });
 addEventListener('blur',()=>{keys.clear();held=false;firePressed=false;displayScoreboard();schedulePoll(0);});
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) {
+    stopInput();
+    touch.show(false);
+    pauseHiddenMatch();
+  } else {
+    tabPauseRequested=false;
+    schedulePoll(0);
+  }
+  displayScoreboard();
+});
 canvas.addEventListener('pointermove',event=>{
   if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });

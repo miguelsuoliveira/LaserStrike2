@@ -79,3 +79,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Power-ups keep a 1.5× primary boost and use 1.25× secondary boosts.
 - [x] All power-ups share the standard character size and hitbox.
 - [x] Menus, previews, scoreboard, and touch panels use short UI animations with reduced-motion support.
+- [x] Each gun has its own held and dropped weapon sprite, with a more dramatic synth soundtrack.

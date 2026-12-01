@@ -1,3 +1,4 @@
+import { paintWeapon } from './weapon-art.js';
 import { hitFlashDuration } from './match.js';
 import { characterLook,uniformColor } from './character-look.js';
 
@@ -89,9 +90,6 @@ function makeSprite(team, stride, brightness, pattern) {
   if (!pattern) shape('#252a2e',[[-11,-5],[-8,-5],[-8,-2],[-11,-2]]);
   if (!pattern) shape('#252a2e',[[-11,1],[-8,1],[-8,4],[-11,4]]);
   shape('#c4d1d8',[[9,4],[14,3],[15,6],[11,8]],true);
-  shape('#9ca9ad',[[12,2],[22,2],[22,4],[12,5]],true);
-  shape('#77868d',[[6,2],[16,2],[16,7],[9,7],[6,6]],true);
-  shape('#d2dbe0',[[9,2],[15,2],[15,3],[9,3]]);
   if (team===0) {
     shape(uniform.helmet,[[-5,-3],[-2,-7],[4,-7],[8,-4],[9,1],[7,5],[3,7],[-3,5]],true);
   } else {
@@ -121,7 +119,10 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0)
     sprites.set(key,makeSprite(actor.team,[0,3,-3][pose],brightness,pattern));
   }
   const sprite=sprites.get(key);
-  if (actor.hp) context.drawImage(sprite,-size/2,-size/2,size,size);
+  if (actor.hp) {
+    context.drawImage(sprite,-size/2,-size/2,size,size);
+    paintWeapon(context,actor.item,15,5,.65);
+  }
   if (hitFlash>0 || spawnFlash>0) {
     const flashSprites=hitFlash>0 ? hitSprites : spawnSprites;
     if (!flashSprites.has(sprite)) {

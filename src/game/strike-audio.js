@@ -1,7 +1,14 @@
-const notes = [57,null,60,64,null,67,64,null,55,null,59,62,null,64,62,null,
-  53,null,57,60,null,65,60,57,55,null,59,62,null,67,62,null];
-const roots = [33,31,29,31];
-const beat = .23;
+const movements=[
+  [33,[57,null,64,null,60,null,67,null,69,null,67,64,60,null,64,null]],
+  [29,[57,null,60,null,65,null,69,null,72,69,null,65,64,null,60,null]],
+  [36,[60,null,67,null,64,null,72,null,76,null,74,72,67,null,64,null]],
+  [31,[62,null,67,null,71,null,74,null,79,76,null,74,71,null,67,null]],
+  [33,[69,64,72,null,76,null,72,69,67,null,69,72,76,null,79,null]],
+  [29,[77,72,69,null,72,null,69,65,64,null,65,69,72,null,76,null]],
+  [36,[79,76,72,null,76,null,79,null,81,79,76,null,74,null,72,null]],
+  [31,[79,74,71,null,74,null,76,null,74,71,67,null,64,62,59,null]],
+];
+const beat=.106;
 const frequency = note => 440 * 2 ** ((note-69)/12);
 const cues = {
   shot: [[470,.09,'triangle',.28,155]],
@@ -34,6 +41,30 @@ export function createStrikeAudio() {
     gain.connect(destination);
     oscillator.start(start);
     oscillator.stop(start+length);
+  }
+
+  function playMusicStep(now,index) {
+    const bar=Math.floor(index/16), step=index%16;
+    const [root,melody]=movements[bar];
+    const note=melody[step];
+    if (note!==null) {
+      const accent=step%4===0 ? .21 : .12;
+      tone(music,now,frequency(note),step%4===0 ? .28 : .13,'triangle',accent);
+      if (step%4===0) tone(music,now,frequency(note-12),.20,'triangle',.09);
+    }
+    if (step===0 || step===8) {
+      const third=bar%4===0 ? 3 : 4;
+      for (const interval of [0,third,7]) tone(music,now,frequency(root+24+interval),.78,'sine',.10);
+    }
+    if (step%4===0 || step===10 || step===14) {
+      tone(music,now,frequency(root+(step===14 ? 12 : 0)),.19,'triangle',.31);
+      tone(music,now,109,.15,'sine',step%8===0 ? .33 : .20,39);
+    }
+    if (step===4 || step===12) {
+      tone(music,now,175,.10,'triangle',.13,82);
+      tone(music,now,810,.065,'sawtooth',.035,240);
+    }
+    if (step%2===1) tone(music,now,3390,.029,'square',step%4===3 ? .027 : .017,1210);
   }
 
   function configure() {
@@ -100,12 +131,8 @@ export function createStrikeAudio() {
       if (!musicOn) return;
       if (!nextBeat || nextBeat<now) nextBeat=now+.025;
       while (nextBeat<now+.12) {
-        const note=notes[noteIndex];
-        if (note!==null) tone(music,nextBeat,frequency(note),.28,'triangle',.27);
-        if (noteIndex%4===0) tone(music,nextBeat,frequency(roots[Math.floor(noteIndex/8)]),.52,'sine',.36);
-        if (noteIndex%2===0) tone(music,nextBeat,92,.12,'sine',.23,39);
-        if (noteIndex%2===1) tone(music,nextBeat,1470,.045,'triangle',.028,790);
-        noteIndex=(noteIndex+1)%notes.length;
+        playMusicStep(nextBeat,noteIndex);
+        noteIndex=(noteIndex+1)%(movements.length*16);
         nextBeat+=beat;
       }
     },

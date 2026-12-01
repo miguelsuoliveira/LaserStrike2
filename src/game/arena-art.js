@@ -1,3 +1,4 @@
+import { paintWeapon } from './weapon-art.js';
 import { paintTacticalCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
@@ -91,22 +92,17 @@ function relayGlow() {
 const labelWidths=new WeakMap();
 const circle = (c,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);};
 function paintDroppedWeapon(c,drop,selected) {
-  const length=[18,22,31,25,29,27,30][drop.item];
-  const edge=selected?'#ffe097':'#9aaeb4';
   c.save();
   c.translate(drop.x,drop.y);
+  if (selected) {
+    c.strokeStyle='#ffe097';
+    c.lineWidth=1.25;
+    c.beginPath();
+    c.ellipse(0,0,25,11,0,0,Math.PI*2);
+    c.stroke();
+  }
   c.rotate(-.23+drop.item*.11);
-  c.fillStyle='#0e1519';
-  c.fillRect(-length/2-2,-5,length+4,12);
-  c.fillRect(-5,4,8,8);
-  c.fillStyle='#3b505b';
-  c.fillRect(-length/2,-3,length-5,7);
-  c.fillRect(-4,3,6,7);
-  c.fillStyle=edge;
-  c.fillRect(-length/2+2,-2,Math.floor(length*.55),2);
-  c.fillRect(length/2-8,-1,8,3);
-  c.fillStyle='#61d8fa';
-  c.fillRect(-2,1,5,2);
+  paintWeapon(c,drop.item,1,1,1.1);
   c.restore();
 }
 

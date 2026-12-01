@@ -11,7 +11,12 @@ export const gear = [
 ].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false]) =>
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
 
-const gearByCost=gear.map((_,i)=>i).sort((a,b)=>gear[a].cost-gear[b].cost);
+const weaponPreferences=[
+  item=>item.damage,
+  item=>item.beam ? 0 : 1/item.interval,
+  item=>-item.range,
+  item=>item.range,
+];
 
 export function shotPaths(actor,angle,item,arena) {
   const range=weaponRange(actor,item);
@@ -165,6 +170,7 @@ export class Match {
     this.actors = Array.from({length:2*size}, (_,i) => ({
       team:Number(i>=size), slot:i%size, name:names[(i+(i>=size?3:0))%10],
       credits:0, item:0, kills:0, deaths:0, assists:0, damage:0, hp:100, powerUp:null,
+      weaponPreference:weaponPreferences[i%weaponPreferences.length],
     }));
     this.player = this.actors[side*size];
     this.player.name = 'You';
@@ -205,9 +211,12 @@ export class Match {
     }
     for (const actor of this.actors) {
       if (this.humans.has(actor)) continue;
-      const upgrade=gearByCost.findLast(item=>gear[item].cost>gear[actor.item].cost &&
-        gear[item].cost<=actor.credits);
-      if (upgrade!==undefined) this.buy(actor,upgrade);
+      const prefer=actor.weaponPreference;
+      let choice=actor.item;
+      for (const [index,item] of gear.entries()) {
+        if (item.cost && item.cost<=actor.credits && prefer(item)>prefer(gear[choice])) choice=index;
+      }
+      if (choice!==actor.item) this.buy(actor,choice);
     }
     this.feedback=this.player.feedback;
     const attackers = this.actors.filter(a=>a.team===this.attack);

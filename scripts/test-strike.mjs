@@ -851,10 +851,17 @@ for (const [powerUp,offset,hit] of [
   for (const bot of bots) bot.credits=1499;
   assert.equal(m.buy(bots[0],shotgun),false);
   assert.equal(bots[0].credits,1499);
+  for (const bot of bots) {
+    bot.credits=1500;
+    assert.ok(m.buy(bot,shotgun));
+    assert.equal(bot.credits,0);
+  }
+  for (const bot of bots) Object.assign(bot,{item:0,credits:4000});
   m.begin();
-  assert.ok(bots.every(bot=>gear[bot.item].name==='Ripple' && bot.credits===499));
-  for (const bot of bots) bot.credits=1500;
+  assert.deepEqual(new Set(bots.map(bot=>gear[bot.item].name)),new Set(['Prism','Ripple','Shotgun','Laser']));
+  assert.ok(bots.every(bot=>bot.credits===4000-gear[bot.item].cost));
+  for (const bot of bots) Object.assign(bot,{item:0,credits:999});
   m.begin();
-  assert.ok(bots.every(bot=>bot.item===shotgun && bot.credits===0));
+  assert.ok(bots.every(bot=>bot.item===0 && bot.credits===999));
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

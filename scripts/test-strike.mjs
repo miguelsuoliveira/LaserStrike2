@@ -843,22 +843,18 @@ for (const [powerUp,offset,hit] of [
     angle=next;
   }
 }
-for (const size of [3,6]) {
-  const m=new Match(size,0,'Standard',()=>.2,[size]);
+{
+  const m=make(3);
   const bots=m.actors.filter(actor=>!m.humans.has(actor));
-  const cap=bots.length/2;
-  const counts=()=>gear.map((_,item)=>bots.filter(bot=>bot.hp && !m.humans.has(bot) && bot.item===item).length);
-  assert.ok(counts().every(count=>count<=cap));
-  const full=counts().findIndex(count=>count===cap);
-  const bot=bots.find(actor=>actor.item!==full);
-  bot.credits=5000;
-  assert.equal(m.buy(bot,full),false);
-  m.phase='active';
-  const drop={x:bot.x,y:bot.y,item:full,ammo:2};
-  m.weaponDrops.push(drop);
-  assert.equal(m.pickUpWeapon(bot,drop),false);
-  m.humans.add(bot);
-  m.rebalanceBotWeapons();
-  assert.ok(counts().every(count=>count<=Math.floor((bots.length-1)/2)));
+  assert.ok(bots.every(bot=>bot.item===0 && bot.credits===0));
+  const shotgun=gear.findIndex(item=>item.name==='Shotgun');
+  for (const bot of bots) bot.credits=1499;
+  assert.equal(m.buy(bots[0],shotgun),false);
+  assert.equal(bots[0].credits,1499);
+  m.begin();
+  assert.ok(bots.every(bot=>gear[bot.item].name==='Ripple' && bot.credits===499));
+  for (const bot of bots) bot.credits=1500;
+  m.begin();
+  assert.ok(bots.every(bot=>bot.item===shotgun && bot.credits===0));
 }
 console.log('Laser Strike 2 rules passed for both teams and all ten match sizes.');

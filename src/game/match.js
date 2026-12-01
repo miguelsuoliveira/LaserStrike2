@@ -203,11 +203,10 @@ export class Match {
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
       });
     }
-    this.rebalanceBotWeapons();
     for (const actor of this.actors) {
       if (this.humans.has(actor)) continue;
       const upgrade=gearByCost.findLast(item=>gear[item].cost>gear[actor.item].cost &&
-        gear[item].cost<=actor.credits && this.botCanCarry(actor,item));
+        gear[item].cost<=actor.credits);
       if (upgrade!==undefined) this.buy(actor,upgrade);
     }
     this.feedback=this.player.feedback;
@@ -251,38 +250,9 @@ export class Match {
     }
   }
 
-  botCanCarry(actor,item) {
-    if (this.humans.has(actor) || actor.item===item) return true;
-    let bots=0, carrying=0;
-    for (const member of this.actors) {
-      if (this.humans.has(member)) continue;
-      bots++;
-      if (member.hp && member.item===item) carrying++;
-    }
-    return carrying<Math.max(1,Math.floor(bots/2));
-  }
-
-  rebalanceBotWeapons() {
-    const bots=this.actors.filter(actor=>!this.humans.has(actor));
-    const cap=Math.max(1,Math.floor(bots.length/2));
-    const counts=new Array(gear.length).fill(0);
-    for (const bot of bots) if (bot.hp) counts[bot.item]++;
-    for (const bot of bots) {
-      if (!bot.hp || counts[bot.item]<=cap) continue;
-      const item=gearByCost.find(index=>counts[index]<cap);
-      if (item===undefined) continue;
-      counts[bot.item]--;
-      counts[item]++;
-      bot.item=item;
-      bot.ammo=magazineCapacity(bot);
-      bot.cooldown=bot.reload=bot.beamTime=bot.beamSound=bot.beamSweep=0;
-      bot.beamRest=false;
-    }
-  }
-
   buy(actor, item) {
     if (!gear[item] || this.phase !== 'buy' || !actor.hp || actor.bought || actor.ready ||
-      actor.item === item || actor.credits < gear[item].cost || !this.botCanCarry(actor,item)) return false;
+      actor.item === item || actor.credits < gear[item].cost) return false;
     actor.credits -= gear[item].cost;
     actor.item = item;
     actor.ammo = magazineCapacity(actor);
@@ -452,7 +422,7 @@ export class Match {
   nearbyWeapon(actor, range=pickupRange, upgradesOnly=false) {
     let closest=null, nearest=range;
     for (const drop of this.weaponDrops) {
-      if (upgradesOnly && (gear[drop.item].cost<=gear[actor.item].cost || !this.botCanCarry(actor,drop.item))) continue;
+      if (upgradesOnly && gear[drop.item].cost<=gear[actor.item].cost) continue;
       const gap=distance(actor,drop);
       if (gap>=nearest || !visible(actor,drop,this.arena)) continue;
       closest=drop;
@@ -467,7 +437,7 @@ export class Match {
 
   pickUpWeapon(actor, drop=this.nearbyWeapon(actor)) {
     if (!drop || this.phase!=='active' || !actor.hp ||
-        !this.weaponInReach(actor,drop) || !this.botCanCarry(actor,drop.item)) return false;
+        !this.weaponInReach(actor,drop)) return false;
     const index=this.weaponDrops.indexOf(drop);
     if (index<0) return false;
     this.weaponDrops[index]=this.droppedWeapon(actor);

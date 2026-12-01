@@ -63,7 +63,6 @@ function removeClient(room, client, now=Date.now(), accidental=false) {
   if (room.match) {
     const actor=room.match.actors[slot];
     room.match.humans.delete(actor);
-    room.match.rebalanceBotWeapons();
     room.match.checkReady();
     actor.name='Bot '+(actor.slot+1);
   }
@@ -172,7 +171,6 @@ function api(path, data) {
       const seat=client.seats[0], actor=room.match.actors[seat.slot];
       Object.assign(actor,saved.stats,{name:seat.name,look:seat.look});
       room.match.humans.add(actor);
-      room.match.rebalanceBotWeapons();
       room.detached.delete(client.token);
       room.clients.set(client.token,client);
     }

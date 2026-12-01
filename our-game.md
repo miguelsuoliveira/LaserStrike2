@@ -83,3 +83,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Lower-key music fades over three seconds at planting, pings ramp up, and held guns have shaded depth.
 - [x] Five map soundtracks, darker weapons with glowing accents, and a per-weapon bot cap.
 - [x] The original soundtrack plays in menus and room lobbies, with map tracks during matches.
+- [x] Bots may share weapons and only buy upgrades within their own budget.

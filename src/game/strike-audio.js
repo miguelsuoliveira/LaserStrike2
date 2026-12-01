@@ -1,5 +1,9 @@
 import { relayDuration } from './match.js';
 
+const lobbyNotes=[57,null,60,64,null,67,64,null,55,null,59,62,null,64,62,null,
+  53,null,57,60,null,65,60,57,55,null,59,62,null,67,62,null];
+const lobbyRoots=[33,31,29,31];
+const lobbyTrack={beat:.23};
 const soundtracks={
   harbor:{beat:.102,lead:'triangle',drive:1, rhythm:[0,4,8,10,12,14],bars:[
     [33,3,[57,64,60,67,69,67,64,60]],
@@ -51,7 +55,7 @@ const cues = {
 export function createStrikeAudio() {
   let context, output, music, musicFade, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity;
   let musicOn=true, effectsOn=true, planted=false, focused=true;
-  let musicSilentAt=Infinity, track=soundtracks.harbor;
+  let musicSilentAt=Infinity, track=lobbyTrack;
   const audible=()=>focused && !document.hidden;
 
   function tone(destination, start, pitch, length, type, level, endPitch=pitch) {
@@ -69,6 +73,14 @@ export function createStrikeAudio() {
   }
 
   function playMusicStep(now,index) {
+    if (track===lobbyTrack) {
+      const note=lobbyNotes[index];
+      if (note!==null) tone(music,now,frequency(note),.28,'triangle',.27);
+      if (index%4===0) tone(music,now,frequency(lobbyRoots[Math.floor(index/8)]),.52,'sine',.36);
+      if (index%2===0) tone(music,now,92,.12,'sine',.23,39);
+      else tone(music,now,1470,.045,'triangle',.028,790);
+      return;
+    }
     const bar=Math.floor(index/16), step=index%16;
     const [root,third,melody]=track.bars[bar];
     const note=step%2===0 ? melody[step/2] : null;
@@ -97,7 +109,7 @@ export function createStrikeAudio() {
 
   function configure() {
     if (!context) return;
-    music.gain.setTargetAtTime(musicOn ? .36 : 0,context.currentTime,.04);
+    music.gain.setTargetAtTime(musicOn ? (track===lobbyTrack ? .2 : .36) : 0,context.currentTime,.04);
     relayBus.gain.setTargetAtTime(effectsOn ? .85 : 0,context.currentTime,.025);
     effects.gain.setTargetAtTime(effectsOn ? (planted ? .34 : .65) : 0,context.currentTime,.025);
   }
@@ -161,12 +173,13 @@ export function createStrikeAudio() {
     unlock,
     setMusic(value) {musicOn=value;configure();},
     setEffects(value) {effectsOn=value;configure();},
-    update(relayTime=null,paused=false,mapId='harbor') {
-      const nextTrack=soundtracks[mapId] || soundtracks.harbor;
+    update(relayTime=null,paused=false,mapId=null) {
+      const nextTrack=mapId ? soundtracks[mapId] || soundtracks.harbor : lobbyTrack;
       if (nextTrack!==track) {
         track=nextTrack;
         noteIndex=0;
         nextBeat=undefined;
+        configure();
       }
       const armed=relayTime!==null && relayTime>0;
       if (planted!==armed) {
@@ -186,7 +199,7 @@ export function createStrikeAudio() {
       if (!nextBeat || nextBeat<now) nextBeat=now+.025;
       while (nextBeat<now+.12) {
         playMusicStep(nextBeat,noteIndex);
-        noteIndex=(noteIndex+1)%(track.bars.length*16);
+        noteIndex=(noteIndex+1)%(track===lobbyTrack ? lobbyNotes.length : track.bars.length*16);
         nextBeat+=track.beat;
       }
     },

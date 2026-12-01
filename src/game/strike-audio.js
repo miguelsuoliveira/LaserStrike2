@@ -1,16 +1,38 @@
 import { relayDuration } from './match.js';
 
-const movements=[
-  [33,3,[57,null,null,60,null,null,64,null,null,null,62,null,60,null,null,null]],
-  [29,4,[57,null,null,null,60,null,65,null,null,null,64,null,60,null,null,null]],
-  [38,3,[57,null,null,60,null,null,62,null,null,null,65,null,64,null,null,null]],
-  [31,null,[55,null,null,null,57,null,62,null,null,null,60,null,57,null,null,null]],
-  [33,3,[64,null,null,67,null,null,69,null,null,null,67,null,64,null,60,null]],
-  [29,4,[65,null,null,null,69,null,67,null,null,null,65,null,60,null,null,null]],
-  [38,3,[65,null,null,64,null,null,62,null,null,null,60,null,57,null,null,null]],
-  [31,null,[62,null,null,null,60,null,57,null,null,null,55,null,57,null,null,null]],
-];
-const beat=.127;
+const soundtracks={
+  harbor:{beat:.102,lead:'triangle',drive:1, rhythm:[0,4,8,10,12,14],bars:[
+    [33,3,[57,64,60,67,69,67,64,60]],
+    [29,4,[53,60,57,65,69,null,65,60]],
+    [36,4,[60,64,67,72,76,72,67,64]],
+    [31,4,[55,62,59,67,71,67,62,null]],
+  ]},
+  glass:{beat:.129,lead:'sine',drive:.46,rhythm:[0,7,12],bars:[
+    [42,3,[66,null,69,null,73,null,69,null]],
+    [38,4,[62,null,66,69,null,66,null,null]],
+    [33,4,[61,null,64,null,69,null,64,null]],
+    [40,4,[64,null,71,null,68,66,null,null]],
+  ]},
+  canal:{beat:.135,lead:'triangle',drive:.64,rhythm:[0,6,9,13],bars:[
+    [38,3,[62,null,65,69,null,67,65,null]],
+    [41,4,[60,65,null,69,72,null,69,null]],
+    [36,null,[60,null,67,65,null,62,60,null]],
+    [33,3,[57,60,null,64,67,null,64,60]],
+  ]},
+  observatory:{beat:.162,lead:'sine',drive:.25,rhythm:[0,8],bars:[
+    [35,3,[71,null,null,74,null,null,78,null]],
+    [31,null,[67,null,74,null,null,79,null,null]],
+    [38,4,[69,null,null,74,null,76,null,null]],
+    [33,null,[69,null,76,null,null,74,null,null]],
+  ]},
+  depot:{beat:.12,lead:'triangle',drive:.72,rhythm:[0,4,7,8,12,15],bars:[
+    [28,3,[52,55,null,59,55,null,52,null]],
+    [31,4,[55,null,59,62,null,59,55,null]],
+    [33,3,[57,60,null,64,60,null,57,55]],
+    [28,null,[52,null,59,55,52,null,47,null]],
+  ]},
+};
+
 const frequency = note => 440 * 2 ** ((note-69)/12);
 const cues = {
   shot: [[470,.09,'triangle',.28,155]],
@@ -29,7 +51,7 @@ const cues = {
 export function createStrikeAudio() {
   let context, output, music, musicFade, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity;
   let musicOn=true, effectsOn=true, planted=false, focused=true;
-  let musicSilentAt=Infinity;
+  let musicSilentAt=Infinity, track=soundtracks.harbor;
   const audible=()=>focused && !document.hidden;
 
   function tone(destination, start, pitch, length, type, level, endPitch=pitch) {
@@ -48,27 +70,29 @@ export function createStrikeAudio() {
 
   function playMusicStep(now,index) {
     const bar=Math.floor(index/16), step=index%16;
-    const [root,third,melody]=movements[bar];
-    const note=melody[step];
+    const [root,third,melody]=track.bars[bar];
+    const note=step%2===0 ? melody[step/2] : null;
     if (note!==null) {
-      const accent=step%4===0 ? .18 : .10;
-      tone(music,now,frequency(note),step%4===0 ? .32 : .18,'triangle',accent);
-      if (step%4===0) tone(music,now,frequency(note-12),.20,'triangle',.09);
+      const strong=step%4===0;
+      tone(music,now,frequency(note),strong ? .31 : .18,track.lead,strong ? .20 : .105);
+      if (strong && track.drive>.6) tone(music,now,frequency(note-12),.20,'triangle',.08);
     }
     if (step===0 || step===8) {
       for (const interval of third===null ? [0,7] : [0,third,7]) {
-        tone(music,now,frequency(root+24+interval),.84,'sine',.095);
+        tone(music,now,frequency(root+24+interval),.85,'sine',.09);
       }
     }
-    if (step%4===0 || step===14) {
-      tone(music,now,frequency(root+(step===14 ? 12 : 0)),.19,'triangle',.31);
-      tone(music,now,109,.15,'sine',step%8===0 ? .27 : .15,39);
+    if (track.rhythm.includes(step)) {
+      tone(music,now,frequency(root+(step===14 ? 12 : 0)),.18,'triangle',.10+track.drive*.18);
+      tone(music,now,step%4===0 ? 109 : 86,.14,'sine',.07+track.drive*.19,39);
     }
-    if (step===4 || step===12) {
-      tone(music,now,175,.10,'triangle',.13,82);
-      tone(music,now,810,.065,'sawtooth',.035,240);
+    if ((step===4 || step===12) && track.drive>.45) {
+      tone(music,now,174,.10,'triangle',.12*track.drive,82);
+      tone(music,now,810,.065,'sawtooth',.04*track.drive,240);
     }
-    if (step%4===2) tone(music,now,2140,.037,'square',.017,980);
+    if (step%4===(track.drive>.8 ? 1 : 2) && track.drive>.4) {
+      tone(music,now,2140,.037,'square',.025*track.drive,980);
+    }
   }
 
   function configure() {
@@ -137,7 +161,13 @@ export function createStrikeAudio() {
     unlock,
     setMusic(value) {musicOn=value;configure();},
     setEffects(value) {effectsOn=value;configure();},
-    update(relayTime=null,paused=false) {
+    update(relayTime=null,paused=false,mapId='harbor') {
+      const nextTrack=soundtracks[mapId] || soundtracks.harbor;
+      if (nextTrack!==track) {
+        track=nextTrack;
+        noteIndex=0;
+        nextBeat=undefined;
+      }
       const armed=relayTime!==null && relayTime>0;
       if (planted!==armed) {
         planted=armed;
@@ -156,8 +186,8 @@ export function createStrikeAudio() {
       if (!nextBeat || nextBeat<now) nextBeat=now+.025;
       while (nextBeat<now+.12) {
         playMusicStep(nextBeat,noteIndex);
-        noteIndex=(noteIndex+1)%(movements.length*16);
-        nextBeat+=beat;
+        noteIndex=(noteIndex+1)%(track.bars.length*16);
+        nextBeat+=track.beat;
       }
     },
     play(name,{volume=1,bot=false}={}) {

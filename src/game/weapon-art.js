@@ -29,7 +29,7 @@ function makeWeaponSprite(design,held) {
       const [x,y]=design.body[i];
       const [nextX,nextY]=design.body[(i+1)%design.body.length];
       weaponOutline(c,[[x,y],[nextX,nextY],[nextX+1.4,nextY+3.8],[x+1.4,y+3.8]]);
-      c.fillStyle=nextX<x ? '#26333e' : '#354651';
+      c.fillStyle=nextX<x ? '#10171e' : '#19242b';
       c.fill();
       c.strokeStyle='#17222a';
       c.lineWidth=.8;
@@ -43,21 +43,24 @@ function makeWeaponSprite(design,held) {
   c.stroke();
   if (held) {
     const steel=c.createLinearGradient(0,-7,0,7);
-    steel.addColorStop(0,'#a8c0ce');
-    steel.addColorStop(.33,'#758c9b');
-    steel.addColorStop(.42,'#4e6372');
-    steel.addColorStop(1,'#303e4d');
+    steel.addColorStop(0,'#506271');
+    steel.addColorStop(.33,'#2b3741');
+    steel.addColorStop(.42,'#1b242e');
+    steel.addColorStop(1,'#10171f');
     c.fillStyle=steel;
-  } else c.fillStyle='#52646e';
+  } else c.fillStyle='#202a32';
   c.fill();
   c.lineWidth=.55;
-  c.strokeStyle=held ? '#c1d5df' : '#a5bbc4';
+  c.strokeStyle=held ? '#6d8392' : '#5a6c76';
   c.stroke();
   for (const [left,top,w,h] of design.modules) {
     c.fillStyle='#1f2c37';
     c.fillRect(left-.6,top-.5,w+1.2,h+1);
+    c.shadowColor=design.trim;
+    c.shadowBlur=held ? 8 : 10;
     c.fillStyle=design.trim;
     c.fillRect(left,top,w,h);
+    c.shadowBlur=0;
     c.fillStyle='#ffffff88';
     c.fillRect(left,top,w,Math.min(.7,h));
     if (held) {

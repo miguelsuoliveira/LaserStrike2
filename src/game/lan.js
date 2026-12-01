@@ -488,7 +488,7 @@ function predictShot(now, pose, seenTime) {
 function frame(now) {
   const dt=Math.min(.05,(now-lastFrame)/1000);
   lastFrame=now;
-  audio.update(view?.phase==='active' && view.objective.site ? view.objective.clock : null,Boolean(state?.pausedBy));
+  audio.update(view?.phase==='active' && view.objective.site ? view.objective.clock : null,Boolean(state?.pausedBy),view?.arena.id || state?.mapId);
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active));
   mini.hidden=!touch.mobileVisible();

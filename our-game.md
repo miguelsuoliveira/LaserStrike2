@@ -81,3 +81,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] Menus, previews, scoreboard, and touch panels use short UI animations with reduced-motion support.
 - [x] Each gun has its own held and dropped weapon sprite, with a more dramatic synth soundtrack.
 - [x] Lower-key music fades over three seconds at planting, pings ramp up, and held guns have shaded depth.
+- [x] Five map soundtracks, darker weapons with glowing accents, and a per-weapon bot cap.

@@ -206,7 +206,7 @@ let last=performance.now();
 function frame(now) {
   const dt=Math.min(.05,(now-last)/1000);
   last=now;
-  audio.update(screen==='match' && match.phase==='active' && match.objective.site ? match.objective.clock : null,paused);
+  audio.update(screen==='match' && match.phase==='active' && match.objective.site ? match.objective.clock : null,paused,match?.arena.id || mapId);
   touch.show(screen==='match' && !paused && match?.phase==='active');
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);

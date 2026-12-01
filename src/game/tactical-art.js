@@ -121,7 +121,7 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0)
   const sprite=sprites.get(key);
   if (actor.hp) {
     context.drawImage(sprite,-size/2,-size/2,size,size);
-    paintWeapon(context,actor.item,15,5,.65);
+    paintWeapon(context,actor.item,15,4,.68,true);
   }
   if (hitFlash>0 || spawnFlash>0) {
     const flashSprites=hitFlash>0 ? hitSprites : spawnSprites;

@@ -32,6 +32,7 @@ const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
 export const hitFlashDuration=.22;
 export const roundDuration=120;
+export const relayDuration=30;
 
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
@@ -484,7 +485,7 @@ export class Match {
     o.actor = null;
     if (activating) {
       o.site = location;
-      o.clock = 30;
+      o.clock = relayDuration;
       this.onSound?.('plant');
       this.onNetworkSound?.('plant');
       o.carrier = null;

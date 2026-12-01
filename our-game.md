@@ -80,3 +80,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] All power-ups share the standard character size and hitbox.
 - [x] Menus, previews, scoreboard, and touch panels use short UI animations with reduced-motion support.
 - [x] Each gun has its own held and dropped weapon sprite, with a more dramatic synth soundtrack.
+- [x] Lower-key music fades over three seconds at planting, pings ramp up, and held guns have shaded depth.

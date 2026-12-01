@@ -8,37 +8,69 @@ const designs=[
   {body:[[-14,-3],[-7,-4],[-3,-7],[8,-7],[11,-4],[17,-4],[20,-2],[20,3],[15,5],[10,4],[6,7],[-3,7],[-6,4],[-14,3]],trim:'#ff8ae4',modules:[[-2,-4,9,8],[10,-2,9,3],[-10,-2,4,2]]},
 ];
 
-const sprites=new Map();
-export function paintWeapon(c,item,x=0,y=0,scale=1) {
-  const design=designs[item] || designs[0];
-  if (!sprites.has(design)) {
-    const sprite=document.createElement('canvas');
-    sprite.width=88;
-    sprite.height=40;
-    const art=sprite.getContext('2d');
-    art.setTransform(2,0,0,2,44,20);
-    art.beginPath();
-    art.moveTo(...design.body[0]);
-    for (const point of design.body.slice(1)) art.lineTo(...point);
-    art.closePath();
-    art.lineJoin='round';
-    art.lineWidth=1.6;
-    art.strokeStyle='#11191e';
-    art.stroke();
-    art.fillStyle='#52646e';
-    art.fill();
-    art.lineWidth=.55;
-    art.strokeStyle='#a5bbc4';
-    art.stroke();
-    for (const [left,top,w,h] of design.modules) {
-      art.fillStyle='#1f2c37';
-      art.fillRect(left-.6,top-.5,w+1.2,h+1);
-      art.fillStyle=design.trim;
-      art.fillRect(left,top,w,h);
-      art.fillStyle='#ffffff88';
-      art.fillRect(left,top,w,Math.min(.7,h));
+const groundSprites=new Map(), heldSprites=new Map();
+
+function weaponOutline(c,points) {
+  c.beginPath();
+  c.moveTo(...points[0]);
+  for (const point of points.slice(1)) c.lineTo(...point);
+  c.closePath();
+}
+
+function makeWeaponSprite(design,held) {
+  const sprite=document.createElement('canvas');
+  sprite.width=88;
+  sprite.height=48;
+  const c=sprite.getContext('2d');
+  c.setTransform(2,0,0,2,44,21);
+  c.lineJoin='round';
+  if (held) {
+    for (let i=0;i<design.body.length;i++) {
+      const [x,y]=design.body[i];
+      const [nextX,nextY]=design.body[(i+1)%design.body.length];
+      weaponOutline(c,[[x,y],[nextX,nextY],[nextX+1.4,nextY+3.8],[x+1.4,y+3.8]]);
+      c.fillStyle=nextX<x ? '#26333e' : '#354651';
+      c.fill();
+      c.strokeStyle='#17222a';
+      c.lineWidth=.8;
+      c.stroke();
     }
-    sprites.set(design,sprite);
   }
-  c.drawImage(sprites.get(design),x-22*scale,y-10*scale,44*scale,20*scale);
+
+  weaponOutline(c,design.body);
+  c.lineWidth=held ? 1.15 : 1.6;
+  c.strokeStyle='#11191e';
+  c.stroke();
+  if (held) {
+    const steel=c.createLinearGradient(0,-7,0,7);
+    steel.addColorStop(0,'#a8c0ce');
+    steel.addColorStop(.33,'#758c9b');
+    steel.addColorStop(.42,'#4e6372');
+    steel.addColorStop(1,'#303e4d');
+    c.fillStyle=steel;
+  } else c.fillStyle='#52646e';
+  c.fill();
+  c.lineWidth=.55;
+  c.strokeStyle=held ? '#c1d5df' : '#a5bbc4';
+  c.stroke();
+  for (const [left,top,w,h] of design.modules) {
+    c.fillStyle='#1f2c37';
+    c.fillRect(left-.6,top-.5,w+1.2,h+1);
+    c.fillStyle=design.trim;
+    c.fillRect(left,top,w,h);
+    c.fillStyle='#ffffff88';
+    c.fillRect(left,top,w,Math.min(.7,h));
+    if (held) {
+      c.fillStyle='#00000062';
+      c.fillRect(left,top+h-.65,w,.65);
+    }
+  }
+  return sprite;
+}
+
+export function paintWeapon(c,item,x=0,y=0,scale=1,held=false) {
+  const design=designs[item] || designs[0];
+  const sprites=held ? heldSprites : groundSprites;
+  if (!sprites.has(design)) sprites.set(design,makeWeaponSprite(design,held));
+  c.drawImage(sprites.get(design),x-22*scale,y-10.5*scale,44*scale,24*scale);
 }

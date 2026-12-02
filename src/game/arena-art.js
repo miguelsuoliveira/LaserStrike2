@@ -283,7 +283,9 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.fillText(site.name,site.x,site.y+10);
   }
   if (!match) return;
+  const firing=new Map();
   for (const trace of match.traces) {
+    if (trace.life>0 && trace.shooter!==undefined) firing.set(trace.shooter,trace);
     c.save();
     paintTagShot(c,trace,enhanced,high);
     c.restore();
@@ -292,7 +294,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   const spawnFlashDuration=5;
   const spawnFlash=!mini && match.phase==='active' && sinceStart>=0 && sinceStart<spawnFlashDuration ?
     (reducedMotion.matches ? .45 : .85*Math.cos(sinceStart*Math.PI/.7)**2)*Math.min(1,(spawnFlashDuration-sinceStart)/.4) : 0;
-  for (const a of match.actors) {
+  for (const [index,a] of match.actors.entries()) {
     const flash=!mini && match.phase!=='results' ? a.hitFlash : 0;
     if (!a.hp && !flash) continue;
     c.save(); c.translate(a.x,a.y);
@@ -300,7 +302,8 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.fillStyle=colors[a.team]; circle(c,0,0,a===match.player?19:12); c.fill();
       c.restore(); continue;
     }
-    paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0);
+    const shot=firing.get(index);
+    paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null);
     c.restore();
     if (!a.hp) continue;
     if (a===match.player || a===o.carrier) {

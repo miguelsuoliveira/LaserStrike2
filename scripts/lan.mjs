@@ -106,9 +106,9 @@ function snapshot(room, client, compact=false) {
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
   base.match={serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
-    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look})=>
+    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look,beamFired})=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
-        angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look})),
+        angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look,beamFired})),
     traces:m.traces, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
   if (compact && internetMode && m.phase==='active') {

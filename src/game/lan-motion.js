@@ -64,6 +64,7 @@ export function createLanMotion() {
     const active=target.phase==='active';
     const actors=target.actors;
     const playerIndex=actors.indexOf(target.player);
+    const snapshotAge=Math.max(0,now-receivedAt)/1000;
     const buffered=active && history.length>0;
     const expected=now-clockOffset-Math.max(95,Math.min(230,spacing*1.7+jitter*2.4));
     if (buffered) {
@@ -81,6 +82,7 @@ export function createLanMotion() {
     const fraction=newer ? Math.max(0,Math.min(1,(renderTime-older.time)/(newer.time-older.time))) : 0;
     for (let index=0;index<actors.length;index++) {
       const a=actors[index], pose=rendered[index];
+      pose.reload=Math.max(0,(a.reload || 0)-snapshotAge);
       if (!a.hp) continue;
       let desired=a;
       if (buffered && index===playerIndex) {
@@ -129,6 +131,7 @@ export function createLanMotion() {
     return Object.assign(Object.create(Object.getPrototypeOf(target)),target,{
       shotTime:buffered ? Math.max(older.time,Math.min(renderTime,newer?.time ?? older.time)) : undefined,
       actors:rendered,
+      traces:(target.traces || []).filter(trace=>trace.life>snapshotAge).map(trace=>({...trace,life:trace.life-snapshotAge})),
       player:rendered[playerIndex],
       objective:{...target.objective,actor:actor(target.objective.actor),carrier:actor(target.objective.carrier)},
     });

@@ -1,5 +1,5 @@
 const actorFields=['x','y','hp','maxHp','powerUp','angle','name','team','slot','ammo','item','credits',
-  'reload','hitFlash','bought','kills','deaths','assists','damage','look'];
+  'reload','hitFlash','bought','kills','deaths','assists','damage','look','beamFired'];
 
 export function packActors(actors) {
   return actors.map(actor=>actorFields.map(field=>actor[field]));

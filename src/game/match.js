@@ -33,6 +33,7 @@ export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoos
 export const weaponRange=(actor,item=gear[actor.item])=>item.range*(actor.powerUp==='health' ? secondaryBoost : 1);
 export const magazineCapacity=(actor,item=gear[actor.item])=>
   !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*secondaryBoost) : item.capacity;
+export const reloadDuration=actor=>1.1/speedActionMultiplier(actor);
 export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' ? secondaryBoost : 1);
 export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? primaryBoost : 1);
 const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
@@ -347,7 +348,7 @@ export class Match {
 
   reload(a) {
     if (!gear[a.item].beam && !a.reload && a.ammo < magazineCapacity(a)) {
-      a.reload = 1.1/speedActionMultiplier(a);
+      a.reload = reloadDuration(a);
       if (a===this.player) this.onSound?.('reload');
       if (this.humans.has(a)) this.onNetworkSound?.('reload',a);
     }

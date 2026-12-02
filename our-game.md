@@ -85,3 +85,4 @@ Supply desk → courtyards and relay sites → round rewards → next supply des
 - [x] The original soundtrack plays in menus and room lobbies, with map tracks during matches.
 - [x] Bots may share weapons and only buy upgrades within their own budget.
 - [x] Bots shop independently based on damage, fire rate, close-range, or long-range preferences.
+- [x] Weapons have reload handling, Laser charge feedback, and arm-and-gun recoil animations.

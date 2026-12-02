@@ -504,7 +504,7 @@ function frame(now) {
       predictShot(now,scene.player,scene.shotTime);
       if (localBeam && now<localBeam.until) {
         const life=(localBeam.until-now)/1000;
-        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,weapon:localBeam.weapon,life,beam:localBeam.beam,pellet:localBeam.pellet}))];
+        scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,weapon:localBeam.weapon,shooter:state.seats[0],life,beam:localBeam.beam,pellet:localBeam.pellet}))];
       }
     }
     camera=touch.camera(canvas,scene?.player,scene?.objective,scene?.phase);

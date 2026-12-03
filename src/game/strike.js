@@ -92,7 +92,7 @@ ${touch.settingsMarkup()}
       const heading = elimination ? (match.winner===match.player.team ? 'Your team won' : 'Opposing team won') : `${sides[match.winner]} win the round`;
       html=`<section class="notice"><div class="kicker">${match.phase==='halftime'?'HALFTIME · ROLES SWITCH':'ROUND COMPLETE'}</div><h2>${heading}</h2><p>${elimination?'':match.reason+' · '}${score()}</p></section>`;
     }
-    else if (match.phase==='results' && !match.announcement.time) {
+    else if (match.phase==='results' && !match.announcement.time && !match.feedback.killMarker) {
       const [a,b]=match.score;
       const roster=match.winningRoster();
       const mvp=roster[0] || match.standings()[0];

@@ -205,7 +205,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%openingOffsets.length;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
+        bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0,killMarker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
         travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
@@ -329,6 +329,7 @@ export class Match {
       feedback.damage=(feedback.time>0 ? feedback.damage : 0)+dealt;
       feedback.time=1.4;
       feedback.marker=.18;
+      if (!target.hp) feedback.killMarker=.35;
     }
     target.hits.set(from, (target.hits.get(from) || 0) + dealt);
     if (target.hp) {
@@ -897,6 +898,11 @@ export class Match {
     }
     this.announcement.time = Math.max(0,this.announcement.time-dt);
     this.announcement.flash = Math.max(0,this.announcement.flash-dt);
+    for (const {feedback} of this.humans) {
+      feedback.time=Math.max(0,feedback.time-dt);
+      feedback.marker=Math.max(0,feedback.marker-dt);
+      feedback.killMarker=Math.max(0,feedback.killMarker-dt);
+    }
     if (this.phase==='results' || (this.phase==='buy' && !this.readyCountdown)) return;
     this.time = Math.max(0,this.time-dt);
     if (this.phase!=='active') {
@@ -911,10 +917,6 @@ export class Match {
       return;
     }
     const o = this.objective;
-    for (const {feedback} of this.humans) {
-      feedback.time=Math.max(0,feedback.time-dt);
-      feedback.marker=Math.max(0,feedback.marker-dt);
-    }
     this.watchLonePlayers(dt);
     this.updateSightings(dt);
     this.updateSiteGuard();

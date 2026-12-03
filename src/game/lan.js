@@ -246,7 +246,7 @@ function display() {
     html=panel(title,body);
   }
   else if (view.phase==='buy') html=shop();
-  else if (view.phase==='results') html=panel(view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win',
+  else if (view.phase==='results' && !view.feedback.killMarker) html=panel(view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win',
     `<p class="tagline">${view.score.join(' : ')}</p><div class="actions">${state.host?button('Play again','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
   else if (view.phase==='result' || view.phase==='halftime') html=`<section class="notice">${view.phase==='halftime'?'<div class="kicker">HALFTIME · ROLES SWITCH</div>':''}<h2>${sides[view.winner]} win the round</h2><p>${view.score.join(' : ')} · ${escape(view.reason)}</p></section>`;
   else html='';
@@ -571,7 +571,7 @@ function frame(now) {
     camera=touch.camera(canvas,scene?.player,scene?.objective,scene?.phase);
     if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
     touch.aimAt(pointer,camera,scene?.player);
-    paint(context,scene,active?pointer:null,false,'low',camera);
+    paint(context,scene,active || scene?.feedback.killMarker>0 ? pointer : null,false,'low',camera);
     if (!mini.hidden) paint(miniContext,scene,null,true);
     needsPaint=false;
   }

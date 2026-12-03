@@ -299,6 +299,9 @@ try {
     demo.interact(demo.actors[1],1);
     paint(ctx,demo,null);
     demo.hit(demo.player,demo.actors[1],100);
+    paint(ctx,demo,{x:325,y:350});
+    const killCorners=[[-13,-13],[-13,13],[13,-13],[13,13]]
+      .map(([x,y])=>Array.from(ctx.getImageData(325+x,350+y,1,1).data));
     paint(ctx,demo,null);
     const nearLabel=labels.includes('Spark · 0 CR');
     demo.player.x+=72;
@@ -312,7 +315,7 @@ try {
     pierce.fire(pierce.player,0);
     paint(ctx,pierce,null);
     const trail=Array.from(ctx.getImageData(300,350,1,1).data);
-    return {labels,redX,nearLabel,farLabel,presets,trail};
+    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail};
   });
   assert.ok(feedback.labels.includes('−44 HP'));
   assert.ok(feedback.labels.includes('Planting · 3.0s'));
@@ -323,6 +326,7 @@ try {
   assert.equal(new Set(feedback.presets).size,3);
   assert.ok(feedback.labels.includes('Vale'));
   assert.deepEqual(feedback.redX,[255,70,79,255]);
+  assert.deepEqual(feedback.killCorners,Array.from({length:4},()=>[255,48,61,255]));
   assert.ok(feedback.trail[0]>220 && feedback.trail[2]>85);
   assert.deepEqual(errors,[]);
   console.log('Browser flow passed at '+url+' using '+(channel || 'Chromium')+'.');

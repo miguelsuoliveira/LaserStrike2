@@ -467,7 +467,8 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.font='bold 14px system-ui';
     c.fillText(`${action.label} · ${action.remaining.toFixed(1)}s`,x,y);
   }
-  if (!mini && pointer && match.player.hp && match.phase==='active') {
+  const feedback=match.feedback;
+  if (!mini && pointer && (feedback.killMarker>0 || (match.player.hp && match.phase==='active'))) {
     c.strokeStyle='#fff'; c.lineWidth=1.5;
     circle(c,pointer.x,pointer.y,8); c.stroke();
     c.beginPath(); c.moveTo(pointer.x-12,pointer.y); c.lineTo(pointer.x+12,pointer.y);
@@ -483,8 +484,16 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.strokeText('Reloading',x,y);
       c.fillText('Reloading',x,y);
     }
-    const feedback=match.feedback;
-    if (feedback.marker>0) {
+    if (feedback.killMarker>0) {
+      c.strokeStyle='#ff303d';
+      c.lineWidth=3.5;
+      c.beginPath();
+      for (const x of [-1,1]) for (const y of [-1,1]) {
+        c.moveTo(pointer.x+x*10,pointer.y+y*10);
+        c.lineTo(pointer.x+x*17,pointer.y+y*17);
+      }
+      c.stroke();
+    } else if (feedback.marker>0) {
       c.strokeStyle='#ff464f';
       c.lineWidth=3;
       c.beginPath();

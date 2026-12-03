@@ -35,6 +35,8 @@ const next=m=>advance(m,m.time);
   assert.equal(reflected.hp,116);
   assert.equal(arc.hp,134);
   assert.equal(blocked.hp,150);
+  assert.equal(player.feedback.damage,34+34+16);
+  assert.equal(player.feedback.killMarker,0);
   assert.deepEqual(m.traces[0].zaps,[[{x:250,y:350},{x:215,y:390}]]);
   assert.ok(m.traces[0].points.length>2);
   const path=m.traces[0].points;
@@ -47,14 +49,21 @@ const next=m=>advance(m,m.time);
   assert.equal(direct.hp,82);
   assert.equal(arc.hp,118);
   assert.equal(blocked.hp,150);
+  assert.equal(player.feedback.damage,2*(34+34+16));
   assert.ok(m.traces.at(-1).burstFollowup);
   assert.ok(player.reload>0);
 
   m.arena={...m.arena,walls:[]};
   Object.assign(player,{x:50,y:350,ammo:1,reload:0,cooldown:0});
-  Object.assign(direct,{x:1150,y:350});
+  reflected.y=450;
+  Object.assign(direct,{x:1150,y:350,hp:34});
   m.fire(player,0);
-  assert.equal(direct.hp,48);
+  assert.equal(direct.hp,0);
+  assert.equal(player.feedback.damage,2*(34+34+16)+34);
+  assert.ok(player.feedback.killMarker>0);
+  m.finish(player.team,'Opposing team eliminated');
+  advance(m,.35);
+  assert.equal(player.feedback.killMarker,0);
 }
 
 {

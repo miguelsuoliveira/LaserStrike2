@@ -8,7 +8,7 @@ export const gear = [
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
   ['Shotgun',1500,16,5,.72,228,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
   ['Laser',2500,6,5,.1,420,'Ricocheting beam with a self-recharging five-second charge',[0],true],
-  ['Chain',5000,50,5,.5,1500,'Two-pulse burst · wall bounces zap nearby enemies for 25 HP',[0],false,25],
+  ['Chain',7500,50,5,.5,width,'Two-pulse burst · wall bounces zap nearby enemies for 25 HP',[0],false,25],
 ].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false,zapDamage=0]) =>
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam,zapDamage}));
 
@@ -28,7 +28,8 @@ export const powerUps=['damage','speed','health'];
 const primaryBoost=1.5, secondaryBoost=1.25;
 const speedActionMultiplier=actor=>actor.powerUp==='speed' ? secondaryBoost : 1;
 export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1);
-export const weaponRange=(actor,item=gear[actor.item])=>item.range*(actor.powerUp==='health' ? secondaryBoost : 1);
+export const weaponRange=(actor,item=gear[actor.item])=>
+  item.range*(actor.powerUp==='health' && item.name!=='Chain' ? secondaryBoost : 1);
 export const magazineCapacity=(actor,item=gear[actor.item])=>
   !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*secondaryBoost) : item.capacity;
 export const reloadDuration=actor=>1.1/speedActionMultiplier(actor);

@@ -38,8 +38,11 @@ async function finishGuide(page,objective,mobile=false) {
   await page.locator(mobile ? '.guide-phone .guide-highlight' : '.guide-keys').waitFor();
   await button(page,'Back').click();
   await next.click();
-  if (mobile) await button(page,'Skip').click();
-  else {
+  if (mobile) {
+    for (let i=0;i<4;i++) await next.click();
+    await page.locator('.guide-phone-dash.guide-highlight').waitFor();
+    await button(page,'Skip').click();
+  } else {
     for (let i=0;i<7;i++) await next.click();
     await button(page,'End').click();
   }
@@ -181,6 +184,26 @@ async function lanRoom() {
   assert.equal(before.match.actors.filter(actor=>!['Ada','Rowan <LAN>','Nova'].includes(actor.name)).length,3);
   const guestSlot=before.seats[0];
   assert.deepEqual(before.match.actors[guestSlot].look,{pattern:8,brightness:85});
+  const mobileDash=button(remaining,'Dash');
+  await mobileDash.waitFor();
+  const dashBox=await mobileDash.boundingBox();
+  const reloadBox=await button(remaining,'Reload').boundingBox();
+  assert.ok(dashBox.y>=reloadBox.y+reloadBox.height);
+  const dashPoint={x:dashBox.x+dashBox.width/2,y:dashBox.y+dashBox.height/2,id:2};
+  await mobileDash.tap();
+  const stationary=await snapshot(remaining);
+  assert.equal(stationary.match.actors[stationary.seats[0]].dashCooldown,0);
+  const moveBox=await remaining.locator('.touch-move').boundingBox();
+  const movePoint={x:moveBox.x+moveBox.width*.8,y:moveBox.y+moveBox.height/2,id:1};
+  const mobileInput=await remaining.context().newCDPSession(remaining);
+  try {
+    await mobileInput.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[movePoint]});
+    await mobileInput.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[movePoint,dashPoint]});
+    await remaining.getByText(/^Dash · \d\.\ds$/).waitFor();
+  } finally {
+    await mobileInput.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await mobileInput.detach();
+  }
   await guest.getByRole('button',{name:'Music off',exact:true}).focus();
   await guest.keyboard.down('Tab');
   await guest.getByRole('heading',{name:'Scoreboard',exact:true}).waitFor();

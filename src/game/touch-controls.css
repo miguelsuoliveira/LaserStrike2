@@ -15,6 +15,10 @@
  .touch-popover{position:absolute;right:calc(100% + 6px);top:0;display:grid;min-width:126px;grid-template-columns:1fr 1fr;gap:4px;padding:5px;background:#162226ed;border:1px solid #546463;border-radius:5px}
 .touch-fullscreen,.touch-popover .match-audio{grid-column:1/-1}
 .touch-actions button{font-size:.72rem;padding:8px;min-height:34px}
+@media(max-height:360px) and (orientation:landscape){
+  .touch-match .touch-actions{top:clamp(44px,calc(100dvh - var(--stick-size) - 155px),92px)}
+  .touch-match .touch-actions button{min-height:29px;padding-block:4px}
+}
  .touch-match #hud .bottom{bottom:auto;top:149px;font-size:.68rem}
 #arena.mobile-zoomed{width:100vw;height:100dvh;max-height:none}
  .touch-match #map{top:82px;left:8px;right:auto;bottom:auto;width:100px;max-width:24vw;opacity:.64;pointer-events:none}

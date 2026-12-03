@@ -17,6 +17,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     <div class="touch-actions">
       <button type="button" class="touch-menu" aria-expanded="false">Menu</button>
       <button type="button" data-key="KeyE">Use</button><button type="button" data-key="KeyR">Reload</button>
+      <button type="button" data-key="Space">Dash</button>
       <div class="touch-popover" hidden>
         <button type="button" data-key="Tab">Score</button><button type="button" data-key="Escape">Pause</button>
         <button type="button" class="touch-fullscreen" hidden>Fullscreen</button>

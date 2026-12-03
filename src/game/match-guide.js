@@ -46,7 +46,7 @@ const keyboard=[
 function phoneDiagram(highlight,tap) {
   const control=(name,label)=>`<span class="guide-phone-${name}${highlight===name?' guide-highlight':''}">${label}</span>`;
   return `<div class="guide-phone" aria-hidden="true">
-    ${control('menu','Menu')}${control('use','Use')}${control('reload','Reload')}
+    ${control('menu','Menu')}${control('use','Use')}${control('reload','Reload')}${control('dash','Dash')}
     ${control('move','Move')}${control(tap?'tap':'aim',tap?'Tap':'Aim + fire')}
   </div>`;
 }
@@ -57,6 +57,7 @@ export function matchGuide(team,attack,step,{mobile,tap}) {
     ['Aim and shoot',tap?'Tap the arena in the direction you want to fire.':'Drag the right joystick to aim and fire.',tap?'tap':'aim'],
     ['Interact','Tap Use to pick up a nearby weapon. Hold Plant or Defuse at the bomb site.','use'],
     ['Reload','Tap Reload to reload. The Laser recharges on its own.','reload'],
+    ['Dash',`Hold the movement joystick in a direction and tap Dash. The cooldown is ${dashCooldown} seconds.`,'dash'],
     ['Match menu','Tap Menu for the scoreboard, pause, fullscreen, and audio controls.','menu'],
   ];
   const role=objective(team,attack,mobile);

@@ -13,11 +13,18 @@ async function finishGuide(objective,rival) {
   await page.getByRole('heading',{name:objective,exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'Equipment'}).count(),0);
   const next=page.getByRole('button',{name:'Next',exact:true});
+  const back=page.getByRole('button',{name:'Back',exact:true});
+  assert.ok(await back.isDisabled());
   await next.click();
   await page.getByRole('heading',{name:rival,exact:true}).waitFor();
+  await back.click();
+  await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  await next.click();
   await next.click();
   assert.deepEqual(await page.locator('.guide-keys kbd').allTextContents(),['W','A','S','D']);
   for (let i=0;i<7;i++) await next.click();
+  await back.click();
+  await next.click();
   await page.getByRole('button',{name:'End',exact:true}).click();
   await expect('Equipment');
 }

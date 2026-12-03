@@ -40,8 +40,9 @@ export function matchGuide(team,attack,step,{mobile,tap}) {
   const skip='<button type="button" class="guide-skip" data-action="guide-skip">Skip</button>';
   return {title,skip,body:`<div class="match-guide">
     <p>${description}</p>${diagram}
-    <div class="actions"><span class="guide-progress">${step+1} / ${instructions.length}</span>
-      <button class="primary" data-action="${step+1===instructions.length?'guide-end':'guide-next'}">${step+1===instructions.length?'End':'Next'}</button>
+    <div class="actions"><button type="button" data-action="guide-back" ${step===0?'disabled':''}>Back</button>
+      <span class="guide-progress">${step+1} / ${instructions.length}</span>
+      <button type="button" class="primary" data-action="${step+1===instructions.length?'guide-end':'guide-next'}">${step+1===instructions.length?'End':'Next'}</button>
     </div>
   </div>`};
 }

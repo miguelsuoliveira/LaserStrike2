@@ -143,6 +143,7 @@ overlay.addEventListener('click',event=>{
   if (action==='resume') paused=false;
   if (action==='restart') start(match.player.team);
   if (action==='guide-next') guideStep++;
+  if (action==='guide-back') guideStep=Math.max(0,guideStep-1);
   if (action==='guide-end' || action==='guide-skip') guideStep=null;
   if (action==='ready') {
     if (!match.markReady(match.player)) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
@@ -155,7 +156,9 @@ overlay.addEventListener('click',event=>{
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
   if (action==='sell') match.sell(match.player);
   display();
-  if (action==='guide-next') overlay.querySelector('.match-guide button')?.focus();
+  if (action==='guide-next' || action==='guide-back') {
+    overlay.querySelector(action==='guide-back' && guideStep>0 ? '[data-action=guide-back]' : '.match-guide .primary')?.focus();
+  }
 });
 watchCharacterLook(saved=>{look=saved;display();});
 overlay.addEventListener('input',event=>{

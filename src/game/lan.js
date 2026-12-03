@@ -403,14 +403,15 @@ overlay.addEventListener('click',event=>{
   if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
-  if (action==='guide-next' || action==='guide-end' || action==='guide-skip') {
+  if (action==='guide-next' || action==='guide-back' || action==='guide-end' || action==='guide-skip') {
     if (action==='guide-next') guideStep++;
+    else if (action==='guide-back') guideStep=Math.max(0,guideStep-1);
     else {
       guideStep=null;
       try {sessionStorage.setItem(guideKey,guideMatch);} catch {}
     }
     display();
-    overlay.querySelector('.match-guide button')?.focus();
+    overlay.querySelector(action==='guide-back' && guideStep>0 ? '[data-action=guide-back]' : '.match-guide .primary')?.focus();
     return;
   }
   if (action.startsWith('power-') && !choosingPower) {

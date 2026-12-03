@@ -35,6 +35,8 @@ async function finishGuide(page,objective,mobile=false) {
   await next.click();
   await next.click();
   await page.locator(mobile ? '.guide-phone .guide-highlight' : '.guide-keys').waitFor();
+  await button(page,'Back').click();
+  await next.click();
   if (mobile) await button(page,'Skip').click();
   else {
     for (let i=0;i<7;i++) await next.click();

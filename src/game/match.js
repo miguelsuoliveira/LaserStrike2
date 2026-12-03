@@ -299,7 +299,7 @@ export class Match {
     target.hp -= dealt;
     target.hitFlash=hitFlashDuration;
     if (this.humans.has(target)) {
-      target.hitSlow=1;
+      target.hitSlow=.5;
       target.speed=Math.min(target.speed,movementSpeed(target));
     }
     const cue=target.hp ? 'hit' : 'eliminate';

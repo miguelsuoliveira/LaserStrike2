@@ -126,11 +126,11 @@ function accept(next) {
     if (sound.id<=lastSound) continue;
     lastSound=sound.id;
     if (internetMode && sound.name==='shot' && sound.actor===id) continue;
-    const remoteShot=(sound.name==='shot' || sound.name==='beam') && sound.actor!==id;
+    const remoteShot=(sound.name==='shot' || sound.name==='beam' || sound.name==='reload') && sound.actor!==id;
     const remoteImpact=(sound.name==='hit' || sound.name==='eliminate') && sound.actor!==id && sound.source!==id;
     const gap=remoteShot || remoteImpact ? Math.hypot(sound.x-actors[id].x,sound.y-actors[id].y) : 0;
     const volume=remoteShot ? Math.max(0,.55-gap/1100) : remoteImpact ? Math.max(0,.65-gap/850) : 1;
-    audio.play(sound.name,{bot:remoteShot,volume});
+    audio.play(sound.name,{bot:remoteShot && sound.name!=='reload',volume,weapon:sound.weapon});
   }
   view=Object.assign(Object.create(Match.prototype),snapshot,{
     arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ? snapshot.traces.filter(trace=>trace.shooter!==id) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
@@ -387,7 +387,10 @@ overlay.addEventListener('click',event=>{
     display();
     act('power-up',{powerUp:action.slice(6)}).finally(()=>{choosingPower=false;display();});
   }
-  if (action==='ready') touch.enterFullscreen();
+  if (action==='ready') {
+    if (view?.round===1 && !view.player.powerUp) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
+    touch.enterFullscreen();
+  }
   if (action==='start' || action==='leave' || action==='pause' || action==='ready') act(action);
   if (action==='map-prev' || action==='map-next') act('settings',{size:state.size,level:state.level,rounds:state.rounds,mapId:nextMap(state.mapId,action==='map-next'?1:-1)});
   if (action==='round-minus' || action==='round-plus') act('settings',{size:state.size,level:state.level,rounds:state.rounds+(action==='round-plus'?1:-1)});
@@ -475,7 +478,7 @@ function predictShot(now, pose, seenTime) {
   pendingShots.set(sequence,actor.item);
   const angle=Math.atan2(pointer.y-pose.y,pointer.x-pose.x);
   localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,weapon:actor.item,until:now+120,pellet:item.pelletAngles.length>1};
-  audio.play('shot');
+  audio.play('shot',{weapon:actor.item});
   const current=session;
   api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime,compact:true}).then(next=>{
     if (session===current && next.code) accept(next);
@@ -509,6 +512,7 @@ function frame(now) {
         scene.traces=[...scene.traces,...localBeam.paths.map(points=>({points,team:localBeam.team,weapon:localBeam.weapon,shooter:state.seats[0],life,beam:localBeam.beam,pellet:localBeam.pellet}))];
       }
     }
+    audio.footsteps(active ? scene?.player : null);
     camera=touch.camera(canvas,scene?.player,scene?.objective,scene?.phase);
     if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
     touch.aimAt(pointer,camera,scene?.player);

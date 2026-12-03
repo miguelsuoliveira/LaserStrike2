@@ -143,6 +143,8 @@ async function lanRoom() {
   await button(guest,'Music off').waitFor();
   await button(guest,'Sound effects on').click();
   await button(guest,'Sound effects off').click();
+  await host.locator('[data-action=power-damage]').click();
+  await host.locator('[data-action=power-damage][aria-pressed=true]').waitFor();
   await button(host,'Start').click();
   await guest.getByText(/1 \/ 3 ready/).waitFor();
   assert.equal((await snapshot(host)).match.phase,'buy');
@@ -151,6 +153,8 @@ async function lanRoom() {
   await guest.waitForFunction(()=>document.querySelector('[data-action=power-speed]')?.getAttribute('aria-pressed')==='true');
   await button(guest,'Start').click();
   await remaining.getByText(/2 \/ 3 ready/).waitFor();
+  await remaining.locator('[data-action=power-damage]').click();
+  await remaining.locator('[data-action=power-damage][aria-pressed=true]').waitFor();
   await button(remaining,'Start').click();
   await guest.getByRole('heading',{name:'Equipment'}).waitFor({state:'hidden',timeout:8000});
   await guest.getByText(/^Round 1 \/ 10/).waitFor();

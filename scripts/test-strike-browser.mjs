@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 const channel = process.env.STRIKE_BROWSER_CHANNEL;
 const browser = await chromium.launch(channel ? { channel } : {});
 const page = await browser.newPage({ viewport:{ width:1280,height:800 } });
+page.setDefaultTimeout(10000);
 const errors = [];
 page.on('pageerror', error => errors.push(error));
 const url = process.env.STRIKE_TEST_URL || 'http://localhost:5173/';
@@ -47,7 +48,6 @@ try {
   assert.equal(await page.locator('#arena').getAttribute('width'),'1800');
   await graphics.selectOption('low');
   assert.equal(await page.locator('#arena').getAttribute('width'),'1200');
-  await graphics.selectOption('high');
   await page.waitForFunction(()=>window.testAudioStarts>0);
   const music=page.getByRole('checkbox',{name:'Music',exact:true});
   const effects=page.getByRole('checkbox',{name:'Sound effects'});
@@ -66,7 +66,7 @@ try {
   await expect('Equipment');
   await expect('CL · 10 LIVE');
   const damageLabels = await page.locator('.shop small').allTextContents();
-  assert.deepEqual(damageLabels.map(label=>label.split(' · ')[0]),['22 HP per hit','16 HP per hit','34 HP per hit','23 HP per hit','30 HP per hit']);
+  assert.deepEqual(damageLabels.map(label=>label.split(' · ')[0]),['22 HP per hit','16 HP per hit','16 HP per pellet','34 HP per hit','4 HP per 0.1s','23 HP per hit','30 HP per hit']);
   assert.ok(await page.locator('[data-action="item-0"]').isDisabled());
   assert.ok(await page.locator('[data-action="item-1"]').isDisabled());
   await expect('OWNED');
@@ -81,9 +81,13 @@ try {
   await page.keyboard.press('Escape');
   await expect('Paused');
   const before=await page.locator('#hud .topbar').textContent();
-  await page.clock.runFor(12000);
+  await page.clock.fastForward(12000);
   assert.equal(await page.locator('#hud .topbar').textContent(),before);
   await page.getByRole('button',{name:'Resume'}).click();
+  await expect('Choose a power-up');
+  await page.getByRole('button',{name:'Start',exact:true}).click();
+  await expect('Equipment');
+  await page.locator('[data-action=power-damage]').click();
   const beforeBell=await page.evaluate(()=>window.testAudioStarts);
   await page.getByRole('button',{name:'Start',exact:true}).click();
   await page.clock.runFor(1100);
@@ -155,6 +159,7 @@ try {
   await expect('Match drawn');
   assert.equal(await page.locator('.winners-stage').count(),0);
   await page.getByRole('button',{name:'Play again'}).click();
+  await page.locator('[data-action=power-damage]').click();
   await page.getByRole('button',{name:'Start',exact:true}).click();
   await page.clock.runFor(1100);
   await expect('ACTIVE');
@@ -163,7 +168,7 @@ try {
     m.actors.filter(a=>a!==m.player).forEach(a=>{a.plan=100; a.path=[]; a.enemy=null;});
     Object.assign(m.player,{x:200,y:350});
     Object.assign(m.actors[10],{x:229,y:350,item:2,ammo:3});
-    m.hit(m.player,m.actors[10],100);
+    m.hit(m.player,m.actors[10],m.actors[10].hp);
   });
   await page.getByText(/E · Pick up Prism/).waitFor();
   await page.keyboard.down('e');
@@ -176,6 +181,7 @@ try {
       import('/src/game/match.js'), import('/src/game/arena-art.js'), import('/src/game/arena.js'),
     ]);
     const demo=new Match(1,0,'Standard',()=>0);
+    demo.setPowerUp(demo.player,'speed');
     demo.markReady(demo.player);
     demo.step(1,{});
     Object.assign(demo.player,{x:200,y:350});
@@ -202,7 +208,7 @@ try {
     Object.assign(demo.player,site);
     demo.interact(demo.player,1);
     paint(ctx,demo,null);
-    demo.interact(demo.player,1);
+    demo.interact(demo.player,3);
     Object.assign(demo.actors[1],site);
     demo.interact(demo.actors[1],1);
     paint(ctx,demo,null);
@@ -223,8 +229,8 @@ try {
     return {labels,redX,nearLabel,farLabel,presets,trail};
   });
   assert.ok(feedback.labels.includes('−44 HP'));
-  assert.ok(feedback.labels.includes('Planting · 1.0s'));
-  assert.ok(feedback.labels.includes('Defusing · 2.0s'));
+  assert.ok(feedback.labels.includes('Planting · 3.0s'));
+  assert.ok(feedback.labels.includes('Defusing · 4.0s'));
   assert.ok(feedback.labels.includes('FIRST BLOOD'));
   assert.equal(feedback.nearLabel,true);
   assert.equal(feedback.farLabel,false);

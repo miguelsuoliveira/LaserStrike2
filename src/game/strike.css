@@ -67,6 +67,9 @@ kbd{background:#10191b;border:1px solid #566563;padding:3px 6px;border-radius:4p
 .power-up-options button[aria-pressed=true]{border-color:var(--power-color);background:#26363d}
 .power-up-damage{--power-color:#ff8b89}
 .power-up-speed{--power-color:#83efa9}
+.power-up-alert{margin-top:5px;color:#ff7378;font-size:.85rem;font-weight:800}
+@media(prefers-reduced-motion:no-preference){.power-up-alert{animation:power-up-pulse .65s ease-in-out 4 alternate}}
+@keyframes power-up-pulse{to{opacity:.42}}
 .power-up-health{--power-color:#82c4ff}
 .power-up-stat{color:var(--power-color);text-transform:capitalize;white-space:nowrap}
 .shop{display:grid;gap:6px}

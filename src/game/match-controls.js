@@ -28,7 +28,7 @@ export function powerUpPicker(actor) {
   return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>
     <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" class="power-up-${powerUp}" data-action="power-${powerUp}"
       aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>
-      <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div></section>`;
+      <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div>${actor.powerUp?'':'<p class="power-up-alert" role="status">Choose a power-up</p>'}</section>`;
 }
 
 const reducedUiMotion=matchMedia('(prefers-reduced-motion: reduce)');

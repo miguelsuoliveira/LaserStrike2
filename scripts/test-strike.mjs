@@ -7,6 +7,7 @@ const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],roun
 const advance=(m,seconds)=>m.step(seconds,idle);
 const active=m=>{
   const chosen=m.player.powerUp;
+  if (!chosen) m.setPowerUp(m.player,'damage');
   m.markReady(m.player);
   // Most combat fixtures measure the player's base stats.
   if (!chosen) {m.player.powerUp=null;m.player.hp=m.player.maxHp=100;}
@@ -305,6 +306,8 @@ for(let n=1;n<=10;n++) {
 {
   const m=new Match(2,0,'Standard',()=>.2,[2]);
   const guest=m.actors[2];
+  m.setPowerUp(m.player,'damage');
+  m.setPowerUp(guest,'damage');
   m.markReady(m.player);
   advance(m,9);
   assert.equal(m.phase,'buy');
@@ -672,9 +675,12 @@ for (const planted of [false,true]) {
 }
 {
   const m=make(3);
+  assert.equal(m.markReady(m.player),false);
   assert.equal(m.player.powerUp,null);
-  m.markReady(m.player);
-  assert.equal(m.player.powerUp,'damage');
+  assert.equal(m.player.ready,false);
+  m.setPowerUp(m.player,'damage');
+  assert.equal(m.markReady(m.player),true);
+  assert.ok(m.actors.every(actor=>actor.powerUp));
   for (const team of [0,1]) {
     const scouts=m.actors.filter(actor=>actor.team===team && actor.scoutIndex>=0);
     assert.equal(scouts.length,1);

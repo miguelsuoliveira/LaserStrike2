@@ -135,8 +135,8 @@ overlay.addEventListener('click',event=>{
   if (action==='resume') paused=false;
   if (action==='restart') start(match.player.team);
   if (action==='ready') {
+    if (!match.markReady(match.player)) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
     touch.enterFullscreen();
-    match.markReady(match.player);
   }
   if (action==='round-minus') rounds--;
   if (action==='round-plus') rounds++;
@@ -218,6 +218,7 @@ function frame(now) {
     if (!motion) match.traces.length=0;
   }
   if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
+  audio.footsteps(screen==='match' && !paused && match?.phase==='active' ? match.player : null);
   camera=touch.camera(canvas,match?.player,match?.objective,match?.phase);
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);

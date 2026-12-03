@@ -83,7 +83,7 @@ function start(room) {
     client.shotRound=0;
   }
   room.match.onNetworkSound=(name,actor,source)=>{
-    room.sounds.push({id:++room.soundId,name,actor:actor ? room.match.actors.indexOf(actor) : -1,x:actor?.x,y:actor?.y,source:source ? room.match.actors.indexOf(source) : undefined,at:Date.now()});
+    room.sounds.push({id:++room.soundId,name,actor:actor ? room.match.actors.indexOf(actor) : -1,x:actor?.x,y:actor?.y,weapon:actor?.item,source:source ? room.match.actors.indexOf(source) : undefined,at:Date.now()});
     if (room.sounds.length>48) room.sounds.shift();
   };
   room.clock=performance.now();
@@ -101,7 +101,7 @@ function snapshot(room, client, compact=false) {
   const actorIndex = actor => actor ? m.actors.indexOf(actor) : -1;
   const o=m.objective;
   const slot=client.seats[0].slot;
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.name==='beam' || sound.name==='hit' || sound.name==='eliminate' || sound.actor<0 || sound.actor===slot));
+  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.name==='beam' || sound.name==='reload' || sound.name==='hit' || sound.name==='eliminate' || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
@@ -264,7 +264,7 @@ function api(path, data) {
     if (room.pausedBy || !actor || !room.match.setPowerUp(actor,data.powerUp)) fail('Power-ups are chosen before the first round starts.');
   } else if (path==='ready') {
     if (room.pausedBy || room.match?.phase!=='buy') fail('The buy phase is closed.',409);
-    room.match.markReady(room.match.actors[client.seats[0].slot]);
+    if (!room.match.markReady(room.match.actors[client.seats[0].slot])) fail('Choose a power-up.');
   } else if (path==='buy') {
     const seat=Number.isInteger(data.seat) && client.seats[data.seat];
     if (room.pausedBy || !room.match || !seat || !Number.isInteger(data.item)) fail('Invalid purchase.');

@@ -248,14 +248,15 @@ export class Match {
 
   markReady(actor) {
     if (this.phase!=='buy' || !this.humans.has(actor)) return;
-    this.chooseRandomPowerUp(actor);
+    if (this.round===1 && !actor.powerUp) return false;
     actor.ready=true;
     this.checkReady();
+    return true;
   }
 
   checkReady() {
     if (this.phase==='buy' && !this.readyCountdown && [...this.humans].every(actor=>actor.ready)) {
-      for (const actor of this.actors) this.chooseRandomPowerUp(actor);
+      for (const actor of this.actors) if (!this.humans.has(actor)) this.chooseRandomPowerUp(actor);
       this.readyCountdown=true;
       this.time=0;
     }
@@ -354,9 +355,14 @@ export class Match {
   reload(a) {
     if (!gear[a.item].beam && !a.reload && a.ammo < magazineCapacity(a)) {
       a.reload = reloadDuration(a);
-      if (a===this.player) this.onSound?.('reload');
-      if (this.humans.has(a)) this.onNetworkSound?.('reload',a);
+      this.reloadSound(a);
     }
+  }
+
+  reloadSound(actor) {
+    const volume=actor===this.player ? 1 : Math.max(0,.52-distance(actor,this.player)/850);
+    this.onSound?.('reload',{weapon:actor.item,volume});
+    this.onNetworkSound?.('reload',actor);
   }
 
   fire(a, angle, rewind) {
@@ -365,7 +371,7 @@ export class Match {
     const item = gear[a.item];
     a.ammo--;
     const bot = a!==this.player;
-    this.onSound?.('shot',{bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
+    this.onSound?.('shot',{weapon:a.item,bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
     this.onNetworkSound?.('shot',a);
     a.cooldown = shotInterval(a,item);
     const shooter=this.actors.indexOf(a);
@@ -406,6 +412,7 @@ export class Match {
   updateBeamCharge(a,dt) {
     const item=gear[a.item];
     if (!item.beam || a.beamFired) return;
+    if (a.ammo<item.capacity && a.beamSound>0) this.reloadSound(a);
     a.ammo=Math.min(item.capacity,a.ammo+dt*speedActionMultiplier(a));
     a.beamTime=a.beamSound=a.beamSweep=0;
   }

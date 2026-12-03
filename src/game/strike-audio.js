@@ -38,6 +38,29 @@ const soundtracks={
 };
 
 const frequency = note => 440 * 2 ** ((note-69)/12);
+const shotCues=[
+  [[470,.09,'triangle',.28,155]],
+  [[820,.063,'square',.12,310]],
+  [[380,.14,'sine',.26,900],[940,.07,'triangle',.09,600]],
+  [[540,.13,'sawtooth',.09,220]],
+  [[180,.14,'triangle',.29,58],[720,.08,'sine',.10,300]],
+  [[510,.04,'triangle',.24,250,.01],[120,.16,'triangle',.27,45]],
+];
+const reloadCues=[
+  [[220,.07,'square',.12,120],[480,.07,'triangle',.2,710]],
+  [[660,.08,'triangle',.15,500],[790,.05,'square',.09,560]],
+  [[300,.09,'sine',.18,560],[810,.12,'sine',.12,1150]],
+  [[490,.07,'sawtooth',.07,195],[300,.11,'triangle',.16,610]],
+  [[135,.13,'triangle',.22,68],[350,.09,'square',.12,175]],
+  [[1080,.05,'triangle',.15,550],[740,.055,'triangle',.18,340],[330,.09,'triangle',.16,115]],
+  [[240,.32,'sine',.19,720],[510,.19,'triangle',.07,930]],
+];
+const stepCues={
+  speed:[[170,.065,'sine',.09,93]],
+  damage:[[143,.075,'triangle',.15,67]],
+  health:[[100,.13,'triangle',.24,49]],
+};
+
 const cues = {
   shot: [[470,.09,'triangle',.28,155]],
   beam: [[270,.25,'sine',.17,245]],
@@ -54,6 +77,7 @@ const cues = {
 export function createStrikeAudio() {
   let context, output, music, musicFade, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity, lastHit=-Infinity;
   let musicOn=true, effectsOn=true, planted=false, focused=true;
+  let lastStep, stride=0;
   let musicSilentAt=Infinity, track=lobbyTrack;
   const audible=()=>focused && !document.hidden;
 
@@ -202,8 +226,24 @@ export function createStrikeAudio() {
         nextBeat+=track.beat;
       }
     },
-    play(name,{volume=1,bot=false}={}) {
-      if (!audible() || context?.state!=='running' || !effectsOn || volume<=0 || !cues[name]) return;
+    footsteps(actor) {
+      if (!actor?.hp) {lastStep=undefined;stride=0;return;}
+      if (lastStep) {
+        const travel=Math.hypot(actor.x-lastStep.x,actor.y-lastStep.y);
+        if (travel<40) stride+=travel;
+        else stride=0;
+      }
+      lastStep={x:actor.x,y:actor.y};
+      if (stride>=32) {
+        stride%=32;
+        this.play('step',{powerUp:actor.powerUp});
+      }
+    },
+    play(name,{volume=1,bot=false,weapon,powerUp}={}) {
+      const sequence=name==='shot' ? shotCues[weapon] || cues.shot :
+        name==='reload' ? reloadCues[weapon] || cues.reload :
+        name==='step' ? stepCues[powerUp] || stepCues.damage : cues[name];
+      if (!audible() || context?.state!=='running' || !effectsOn || volume<=0 || !sequence) return;
       let start=context.currentTime+.006;
       if (name==='hit') {
         if (start-lastHit<.038) return;
@@ -213,7 +253,7 @@ export function createStrikeAudio() {
         if (start-lastBotShot<.09) return;
         lastBotShot=start;
       }
-      for (const [pitch,length,type,level,end,spacing=length*.85] of cues[name]) {
+      for (const [pitch,length,type,level,end,spacing=length*.85] of sequence) {
         tone(effects,start,pitch,length,type,level*volume,end);
         start+=spacing;
       }

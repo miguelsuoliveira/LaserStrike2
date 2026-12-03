@@ -82,6 +82,26 @@ const next=m=>advance(m,m.time);
   assert.equal(bot.y,112);
 }
 
+{
+  const m=make(1);
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  const bot=m.actors[1];
+  Object.assign(m.player,{x:850,y:200});
+  Object.assign(bot,{x:300,y:200,path:[{x:100,y:200}],plan:1,travelDashWait:0});
+  m.bot(bot,0);
+  assert.equal(bot.x,212);
+  assert.ok(bot.travelDashWait>3);
+  m.bot(bot,0);
+  assert.equal(m.dashes.length,1);
+  Object.assign(m.player,{x:400,y:200});
+  Object.assign(bot,{hp:20,dashCooldown:0,enemy:m.player});
+  m.bot(bot,0);
+  assert.equal(bot.x,124);
+  assert.ok(bot.retreatTime>0);
+  assert.equal(m.dashes.length,2);
+}
+
 for(let n=1;n<=10;n++) for(const side of [0,1]) {
   const m=make(n,side);
   assert.deepEqual(m.alive(),[n,n]);

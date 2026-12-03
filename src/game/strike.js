@@ -79,8 +79,8 @@ ${touch.settingsMarkup()}
   if (screen==='match') {
     if (paused) html=shell('Paused',`<div class="actions grid">${btn('Resume','resume',true)}${btn('Restart match','restart')}${btn('Settings','settings')}${btn('Main menu','menu')}</div>`);
     else if (guideStep!==null) {
-      const {title,body}=matchGuide(match.player.team,match.attack,guideStep,guideLayout);
-      html=shell(title,body,`${sides[match.player.team]} · MATCH OBJECTIVES`);
+      const {title,body,skip}=matchGuide(match.player.team,match.attack,guideStep,guideLayout);
+      html=shell(title,body,`${sides[match.player.team]} · MATCH OBJECTIVES`,'',skip);
     }
     else if (match.phase==='buy') html=shop();
     else if (match.phase==='halftime' || match.phase==='result') {
@@ -143,7 +143,7 @@ overlay.addEventListener('click',event=>{
   if (action==='resume') paused=false;
   if (action==='restart') start(match.player.team);
   if (action==='guide-next') guideStep++;
-  if (action==='guide-end') guideStep=null;
+  if (action==='guide-end' || action==='guide-skip') guideStep=null;
   if (action==='ready') {
     if (!match.markReady(match.player)) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
     touch.enterFullscreen();
@@ -155,7 +155,7 @@ overlay.addEventListener('click',event=>{
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
   if (action==='sell') match.sell(match.player);
   display();
-  if (action==='guide-next') overlay.querySelector('[data-action^="guide-"]')?.focus();
+  if (action==='guide-next') overlay.querySelector('.match-guide button')?.focus();
 });
 watchCharacterLook(saved=>{look=saved;display();});
 overlay.addEventListener('input',event=>{

@@ -230,8 +230,8 @@ function display() {
   else if (!view) html=lobby();
   else if (state.pausedBy) html=panel('Match paused',`<p class="tagline">Paused by ${escape(state.pausedBy)}</p>${touch.settingsMarkup()}<div class="actions">${button('Resume match','pause','primary')}${button('Leave match','leave')}</div>`);
   else if (guideStep!==null) {
-    const {title,body}=matchGuide(view.player.team,view.attack,guideStep,guideLayout);
-    html=panel(title,body);
+    const {title,body,skip}=matchGuide(view.player.team,view.attack,guideStep,guideLayout);
+    html=panel(title,body,skip);
   }
   else if (view.phase==='buy') html=shop();
   else if (view.phase==='results') html=panel(view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win',
@@ -403,14 +403,14 @@ overlay.addEventListener('click',event=>{
   if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
-  if (action==='guide-next' || action==='guide-end') {
+  if (action==='guide-next' || action==='guide-end' || action==='guide-skip') {
     if (action==='guide-next') guideStep++;
     else {
       guideStep=null;
       try {sessionStorage.setItem(guideKey,guideMatch);} catch {}
     }
     display();
-    overlay.querySelector('[data-action^="guide-"]')?.focus();
+    overlay.querySelector('.match-guide button')?.focus();
     return;
   }
   if (action.startsWith('power-') && !choosingPower) {

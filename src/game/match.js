@@ -208,6 +208,7 @@ export class Match {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
+        travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
@@ -615,9 +616,39 @@ export class Match {
     for (const actor of this.actors) if (!this.humans.has(actor)) actor.plan=0;
   }
 
+  retreatDash(bot,threat,keepOut) {
+    if (bot.retreatCheck>0) return false;
+    const gap=distance(bot,threat);
+    const lowHealth=bot.hp<=bot.maxHp*.45;
+    if (gap>=weaponRange(threat)+16 || (!lowHealth && !(bot.hitFlash>0 && bot.reload>0))) return false;
+    bot.retreatCheck=.24;
+    const away=Math.atan2(bot.y-threat.y,bot.x-threat.x);
+    let fallback=null, bestGap=gap+dashDistance*.4;
+    for (const offset of [Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,0]) {
+      const angle=away+offset*bot.strafeSide;
+      const dx=Math.cos(angle), dy=Math.sin(angle);
+      const end={x:bot.x+dx*dashDistance,y:bot.y+dy*dashDistance};
+      if ((keepOut && !keepOut(bot,end)) || !clearPath(bot,end,this.arena)) continue;
+      if (!visible(end,threat,this.arena)) {
+        fallback={dx,dy};
+        break;
+      }
+      const nextGap=distance(end,threat);
+      if (lowHealth && nextGap>bestGap) {bestGap=nextGap;fallback={dx,dy};}
+    }
+    if (!fallback || !this.dash(bot,fallback.dx,fallback.dy)) return false;
+    bot.path=[];
+    bot.plan=0;
+    bot.retreatTime=.65;
+    return true;
+  }
+
   bot(a, dt) {
     const [delay,spread,turnRate] = difficulty[this.level];
     const o = this.objective;
+    a.travelDashWait=Math.max(0,a.travelDashWait-dt);
+    a.retreatTime=Math.max(0,a.retreatTime-dt);
+    a.retreatCheck=Math.max(0,a.retreatCheck-dt);
     const carrying = o.carrier===a;
     const defending = a.team!==this.attack;
     const watch=this.loneWatch[1-a.team];
@@ -754,17 +785,7 @@ export class Match {
     const bank=a.banking && enemy && !threat ?
       (enemy===duel ? duelBank : bankShot(a,enemy,weaponRange(a),this.arena)) : null;
     const inRange=bank!==null || (threat && canReach(a,threat));
-    if (!leaving && threat && a.hitFlash>0 && a.dashCooldown===0 &&
-        (a.reload>0 || a.hp<=a.maxHp*.45)) {
-      const angle=Math.atan2(threat.y-a.y,threat.x-a.x);
-      for (const side of [a.strafeSide,-a.strafeSide]) {
-        const dx=Math.cos(angle+side*Math.PI/2), dy=Math.sin(angle+side*Math.PI/2);
-        const cover={x:a.x+dx*dashDistance,y:a.y+dy*dashDistance};
-        if ((keepOut && !keepOut(a,cover)) || visible(cover,threat,this.arena) ||
-            !clearPath(a,cover,this.arena)) continue;
-        if (this.dash(a,dx,dy)) {a.plan=0;return;}
-      }
-    }
+    if (!leaving && threat && !a.dashCooldown && this.retreatDash(a,threat,keepOut)) return;
     const look=threat || point;
     const ammo=a.ammo;
     const beamGun=gear[a.item].beam;
@@ -786,6 +807,7 @@ export class Match {
     }
     const upgrade=!o.site && this.nearbyWeapon(a,pickupRange,true);
     if (upgrade && this.pickUpWeapon(a,upgrade)) a.plan=0;
+    if (a.retreatTime>0 && !leaving) {a.speed=0;return;}
     if (!leaving && !point && threat && inRange && (beamGun || ammo===a.ammo)) {
       a.strafeTime-=dt;
       if (a.strafeTime<=0) {
@@ -804,6 +826,16 @@ export class Match {
     }
 
     const travel=point ? distance(a,point) : 0;
+    if (!leaving && !threat && !a.banking && a.contactTime<=2.5 && !a.travelDashWait &&
+        !a.dashCooldown && travel>dashDistance+22) {
+      const dx=(point.x-a.x)/travel, dy=(point.y-a.y)/travel;
+      const end={x:a.x+dx*dashDistance,y:a.y+dy*dashDistance};
+      a.travelDashWait=.4;
+      if ((!keepOut || keepOut(a,end)) && clearPath(a,end,this.arena) && this.dash(a,dx,dy)) {
+        a.travelDashWait=3.5+a.slot%3*.45;
+        return;
+      }
+    }
     const maxSpeed=boostedSpeed(a);
     a.speed+=((travel ? maxSpeed : 0)-a.speed)*Math.min(1,dt*16);
     if (!travel && !leaving) return;

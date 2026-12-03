@@ -37,7 +37,8 @@ export function matchGuide(team,attack,step,{mobile,tap}) {
   const [title,description,control]=instructions[step];
   const diagram=control ? mobile ? phoneDiagram(control,tap) :
     `<div class="guide-keys" aria-hidden="true">${control.map(key=>`<kbd>${key}</kbd>`).join('')}</div>` : '';
-  return {title,body:`<div class="match-guide">
+  const skip='<button type="button" class="guide-skip" data-action="guide-skip">Skip</button>';
+  return {title,skip,body:`<div class="match-guide">
     <p>${description}</p>${diagram}
     <div class="actions"><span class="guide-progress">${step+1} / ${instructions.length}</span>
       <button class="primary" data-action="${step+1===instructions.length?'guide-end':'guide-next'}">${step+1===instructions.length?'End':'Next'}</button>

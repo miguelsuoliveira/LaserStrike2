@@ -35,8 +35,11 @@ async function finishGuide(page,objective,mobile=false) {
   await next.click();
   await next.click();
   await page.locator(mobile ? '.guide-phone .guide-highlight' : '.guide-keys').waitFor();
-  for (let i=0;i<(mobile ? 5 : 7);i++) await next.click();
-  await button(page,'End').click();
+  if (mobile) await button(page,'Skip').click();
+  else {
+    for (let i=0;i<7;i++) await next.click();
+    await button(page,'End').click();
+  }
 }
 const snapshot=async page=>{
   const response=await page.waitForResponse(res=>res.url().endsWith('/lan-api/sync') && res.ok());

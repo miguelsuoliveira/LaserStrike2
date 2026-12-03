@@ -132,7 +132,9 @@ try {
   await expect('Spark · 9 / 9');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Restart match'}).click();
-  await finishGuide('Defuse the bomb','Eliminate the Liberals');
+  await page.getByRole('heading',{name:'Defuse the bomb',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Skip',exact:true}).click();
+  await expect('Equipment');
   await expect('ROUND 1 / 10');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Main menu'}).click();

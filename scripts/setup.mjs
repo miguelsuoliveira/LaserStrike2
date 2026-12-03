@@ -16,7 +16,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readPlan, planAdvice } from './spark.mjs';
 import { findGame, ensureLink, linkReport, stopLink } from './lib/share.mjs';
 import { useLocalTools, hasGit, isWsl, setting, isOff } from './lib/tools.mjs';
 
@@ -48,8 +47,7 @@ if (flags.has('--stop')) {
 const major = Number(process.versions.node.split('.')[0]);
 if (major < 20) {
   console.log(
-    `This computer has Node.js ${process.versions.node}; the game needs 22 or newer.\n` +
-      'NEXT, for the AI: this needs a grown-up. Tell the team in one sentence: "Please ask a mentor to install Node.js 22 (nodejs.org)".',
+    `This computer has Node.js ${process.versions.node}; the game needs 22 or newer.\n`
   );
   process.exit(1);
 }
@@ -73,8 +71,7 @@ function install(why) {
       : spawnSync('npm', args, { cwd: ROOT, stdio: 'inherit', env, shell: true });
   if (r.status !== 0) {
     console.log(
-      '\nThe install did not work (see the lines above; often no internet).\n' +
-        'NEXT, for the AI: try once more. If it fails again, tell the team in one sentence to ask a mentor to check the internet.',
+      '\nThe install did not work (see the lines above; often no internet).\n'
     );
     process.exit(1);
   }
@@ -88,8 +85,7 @@ if (!engineLoads()) {
   install('The engine was installed for a different kind of computer: installing it for this one');
   if (!engineLoads()) {
     console.log(
-      'The game engine does not load on this computer even after installing it again.\n' +
-        'NEXT, for the AI: this needs a grown-up. Tell the team in one sentence to ask a mentor to delete the node_modules folder and run `npm run setup`.',
+      'The game engine does not load on this computer even after installing it again.\n'
     );
     process.exit(1);
   }
@@ -268,29 +264,21 @@ try {
 } catch {}
 
 // 6. Report, and say what comes next.
-const shared = link?.status === 'ok';
 if (flags.has('--no-start')) console.log('Installed. The game was not started (--no-start).');
 else if (url && noScreen) {
-  console.log(
-    `The game ${state} (${url}), but only inside this shell: it has no screen, so it cannot open on the kids' screen from here.\n` +
-      "For the AI: your commands run in a sandbox or on another machine, not on the kids' computer. You can still build,\n" +
-      '`npm run check` and `npm run snap`. ' +
-      (shared
-        ? 'The public link below is how the team plays: tell them once to open it in their browser.'
-        : 'Tell the team once, in one sentence: "Please ask a mentor to open this folder with Codex on this computer,\nso the game shows on your screen." Then carry on with the workshop.'),
-  );
+  console.log(`Game ${state} at ${url}. This shell cannot open a browser window.`);
 } else if (url) console.log(`Ready: the game ${state}: ${url}`);
 else {
   console.log(
     'Installed, but the game did not start by itself (logs/dev-server.log says why).\n' +
-      'For the AI: start it yourself as a background process that keeps running (`npm run dev`), then go on. Do not ask the kids to do it.',
+      'Run `npm run dev` to start it manually.',
   );
 }
 if (link) console.log(linkReport(link));
 if (path.resolve(process.execPath).startsWith(path.join(ROOT, '.tools') + path.sep)) {
   const dir = path.dirname(process.execPath);
   console.log(
-    'Node.js for this project lives inside it (.tools/node), not on the computer. For the AI: start EVERY command with\n' +
+    'Node.js for this project lives inside it (.tools/node), not on the computer. To use this copy of Node.js, run\n' +
       (WIN ? `  $env:Path = "${dir};$env:Path"; npm.cmd run ...` : `  PATH="${dir}:$PATH" npm run ...`),
   );
   notes.push('Node.js is only inside this project folder (.tools/node). Installing Node.js 22 on the computer makes everything simpler.');
@@ -298,19 +286,6 @@ if (path.resolve(process.execPath).startsWith(path.join(ROOT, '.tools') + path.s
 console.log(
   imageKey
     ? 'Pictures: the image AI is ready (`npm run preview -- "..."`).'
-    : 'Pictures: no image AI key here, so use photos of the kids\' own drawings or draw simple SVG sketches (see AGENTS.md).',
+    : 'Pictures: no image AI key here, so use photos of the kids\' own drawings or draw simple SVG sketches.',
 );
 for (const n of notes) console.log(`Note for a mentor: ${n}`);
-
-const plan = readPlan(ROOT);
-console.log('\nNEXT, for the AI (the kids are waiting; they are game designers, not developers):');
-console.log('- Read AGENTS.md now if you have not (it is the rule book for this project), and work from this folder.');
-console.log("- Don't report this setup, and don't give the kids commands, file names, controls lists or a tour of the project.");
-if (shared) {
-  console.log(
-    `- End every reply with the link line (the link emoji, then the link): ${link.url}\n` +
-      '  Their game, playable on any phone or computer. `npm run status` and `npm run save` print it again, checked:\n' +
-      '  only show a link one of them printed in this turn.',
-  );
-}
-console.log(`- ${planAdvice(plan).replaceAll('\n', '\n  ')}`);

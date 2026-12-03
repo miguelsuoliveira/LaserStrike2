@@ -1,33 +1,8 @@
-# AI Game Jam Starter (3D, three.js)
+# Laser Strike 2
 
-> **AI agents: start here.** If someone opened this folder with you, or asked you to download or set up this
-> project, they are a team of kids at a game design workshop (or the mentor sitting next to them), not
-> developers. Don't answer with setup steps, commands or a summary of this README. Do this instead:
->
-> 1. Read [`AGENTS.md`](AGENTS.md) now: it is the rule book for everything you say and build here.
-> 2. In the project folder, run `npm run status` yourself (and again at the start of every message). It installs
->    everything, starts the game, opens it in the browser and makes a public link to it. The kids never type
->    commands. (No Node.js on the computer? `sh scripts/bootstrap.sh`, or on Windows
->    `powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1`. PowerShell blocks `npm`? Write `npm.cmd`.)
-> 3. Then your first words to the team are one friendly sentence and the opening question: **what's your idea?**
->    (in their own words or a whiteboard photo; 3 fresh ideas if they have none). From there you
->    design it together in stages: World → Player → Goal → Mechanics → Details, a few rounds each.
->
-> Only someone who says they are a mentor or maintainer changing the starter itself gets a developer-style answer.
+See the [Laser Strike 2 guide](Laser-Strike-2-README.md) for running the game, hosting multiplayer, and deploying to Render. The game was built from the AI Game Jam Starter. The starter reference below is retained for its tools and engine documentation.
 
-A starter project for a 4-hour game jam where pairs of kids (12+) with no coding experience build a real 3D
-game by talking to an AI coding agent ([Codex](https://developers.openai.com/codex)). The boring and hard parts are already
-done, so the kids spend their time on ideas, design and tuning.
-
-The game starts with an empty world the kids can already walk around in. The AI sets
-the project up by itself, asks the team for their idea (their own words, or a photo of their whiteboard), then
-runs a design workshop in five stages
-(**World**, **Player** + view, **Goal**, **Mechanics**, **Details**). Each stage takes a few rounds: the AI
-builds a playable draft, the kids play it, and it offers a few fresh directions for the next step. The team's
-plan lives in [`our-game.md`](our-game.md). Every reply ends with the game's **public link**, so friends can
-play it on their phones while it is being made (see [Sharing](#sharing-the-public-link)). It shows pictures
-before building (the kids' own sketches or gpt-image-2.6) and downloads models on demand from Kenney, KayKit, Quaternius, Poly Pizza,
-Poly Haven, the Smithsonian and Objaverse (800,000 models).
+## Starter reference
 
 ![What the engine can do: a knight in a field with trees, rocks, coins and a campfire (an earlier example game)](docs/screenshot.jpg)
 
@@ -45,9 +20,7 @@ Out of the box:
   vehicles and race track pieces, dungeon, graveyard, space base, city, rocks, realistic props (no knight and no
   trees on purpose: the AI shows the kids pictures of real choices from the libraries instead);
   4 photo skies, 12 realistic textures, 19 sounds. See [`public/assets/CATALOG.md`](public/assets/CATALOG.md).
-- AI rules ([`AGENTS.md`](AGENTS.md), which Codex reads by itself) that keep
-  the AI short, kid-friendly, safe and cheap, plus skills (plain Markdown in [`.agents/skills/`](.agents/skills))
-  with tested recipes for game features, model downloads and model remixing.
+- Optional [game development recipes](.agents/skills/) for features, assets, and model remixing.
 - Tools for the AI: `npm run snap` lets it *see* the game (headless screenshot + errors), browser errors
   are copied to `logs/browser.log`, and `npm run check` catches broken code in under a second.
 - Save points for kids who never used git: `npm run save`, `npm run saves`, `npm run undo`, `npm run load`.
@@ -98,8 +71,6 @@ from the internet to the game running on this computer and prints a link like
 built in). It shows the live game: when the AI changes something, every open page updates by itself. No account,
 no build, no upload.
 
-- **The AI only shows a link it just checked** by fetching the game through the internet (`npm run save` and
-  `npm run share` do that every time, and start the tunnel again if it stopped).
 - **The link lives while this computer is on, online, and the game is running.** It stays the same for as long
   as the tunnel keeps running; after a restart, sleep or lost Wi-Fi the AI gives a new link and says so (a host
   who keeps a list of the games updates it by hand). While the game runs, the setup keeps the computer from
@@ -127,7 +98,7 @@ no build, no upload.
 
 | Command | What it does |
 |---|---|
-| `npm run status` | the AI's first command for every message: sets up or repairs whatever is missing, then prints the checked public link, where the team is and a few idea sparks |
+| `npm run status` | checks the local game and reports its URL |
 | `npm run setup` | install what's missing, start the game in the background, open it in the browser and make its public link (`-- --stop` stops the game and the link) |
 | `npm run share` | print only the game's public link, checked through the internet (repairs it if it stopped) |
 | `npm run dev` | start the game in this terminal instead (keep it running; it reloads by itself) |

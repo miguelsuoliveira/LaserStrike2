@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { readPlan, planAdvice, sparkLine } from './spark.mjs';
 import { findGame, ensureLink, linkReport, linkOff } from './lib/share.mjs';
 import { useLocalTools } from './lib/tools.mjs';
 
@@ -25,7 +24,3 @@ if (!game) {
   console.log(`The game is running: ${game.url}`);
   if (!linkOff(ROOT)) console.log(linkReport(await ensureLink(ROOT, game, (msg) => console.log(msg))));
 }
-
-const plan = readPlan(ROOT);
-if (game) console.log(planAdvice(plan)); // (the setup above already said it)
-console.log(sparkLine(plan.stage));

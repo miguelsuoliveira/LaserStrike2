@@ -1,6 +1,6 @@
 import { paintHeldAction } from './weapon-motion.js';
 import { hitFlashDuration } from './match.js';
-import { characterLook,uniformColor } from './character-look.js';
+import { actorLook,characterLook,uniformColor } from './character-look.js';
 
 const size = 56;
 const uniforms = [
@@ -15,6 +15,12 @@ function makeSprite(team, stride, brightness, pattern) {
   c.setTransform(2,0,0,2,size,size);
   const uniform=uniforms[team];
   const accent=uniformColor(team,brightness);
+  const light=uniformColor(team,Math.min(100,brightness+35));
+  const glowing=[4,6,10,14].includes(pattern);
+  const armor=c.createLinearGradient(-13,-12,7,10);
+  armor.addColorStop(0,'#55616c');
+  armor.addColorStop(.38,uniform.armor);
+  armor.addColorStop(1,'#151c25');
 
   function shape(color,points,outline=false) {
     c.beginPath();
@@ -42,8 +48,17 @@ function makeSprite(team, stride, brightness, pattern) {
     shape(uniform.cloth,[[-9,side*5],[-5,side*6],[-3,side*12],[1,side*14],
       [6,side*10],[3,side*7],[1,side*4]],true);
     shape(accent,[[-3,side*12],[1,side*14],[5,side*11],[4,side*8],[0,side*9]]);
+    shape('#202a35',[[1,side*13],[5,side*11],[5,side*8],[2,side*9]],true);
+    shape(light,[[0,side*12],[4,side*10],[3,side*9],[-1,side*11]]);
+    shape('#5a6571',[[boot-4,side*7],[boot+1,side*7],[boot+1,side*5],[boot-4,side*5]]);
   }
-  shape(uniform.armor,[[-12,-7],[-8,-10],[3,-8],[6,-4],[5,7],[-6,10],[-12,7]],true);
+  shape(armor,[[-13,-7],[-8,-10],[3,-8],[6,-4],[5,7],[-6,10],[-13,7]],true);
+  shape('#151c25',[[-12,-7],[-8,-8],[-3,-6],[-3,6],[-8,8],[-12,7]],true);
+  c.save();
+  if (glowing) {
+    c.shadowColor=light;
+    c.shadowBlur=8;
+  }
   if (pattern===1) {c.fillStyle=accent;c.fillRect(-7,-6,2,12);}
   if (pattern===2) shape(accent,[[-9,-5],[-5,0],[-9,5],[-7,5],[-3,0],[-7,-5]]);
   if (pattern===3) {c.fillStyle=accent;for (const y of [-5,0,5]) c.fillRect(-7,y,2,2);}
@@ -87,6 +102,9 @@ function makeSprite(team, stride, brightness, pattern) {
     c.fillStyle=i%3===1 ? uniformColor(team,Math.max(0,brightness-30)) : accent;
     c.fillRect(...marks[i]);
   }
+  c.restore();
+  shape('#6d7983',[[-12,-7],[-8,-9],[-6,-8],[-10,-7]]);
+  shape('#111822',[[-13,-5],[-11,-5],[-11,5],[-13,5]],true);
   if (!pattern) shape('#252a2e',[[-11,-5],[-8,-5],[-8,-2],[-11,-2]]);
   if (!pattern) shape('#252a2e',[[-11,1],[-8,1],[-8,4],[-11,4]]);
   if (team===0) {
@@ -94,8 +112,16 @@ function makeSprite(team, stride, brightness, pattern) {
   } else {
     shape(uniform.helmet,[[-5,-4],[-2,-7],[5,-7],[9,-4],[9,4],[5,7],[-2,7],[-5,4]],true);
   }
-  shape(uniform.trim,[[-2,-5],[4,-6],[7,-4],[5,-3],[-1,-3]]);
-  shape('#18212a',[[6,-4],[8,-3],[9,0],[8,3],[6,4],[7,0]]);
+  shape('#384652',[[-4,-3],[-1,-6],[5,-6],[7,-4],[2,-3],[-2,1],[-4,3]]);
+  shape(uniform.trim,[[-2,-5],[4,-6],[7,-4],[4,-4],[-1,-3]]);
+  shape('#111923',[[5,-5],[8,-4],[10,-1],[10,2],[8,5],[5,4],[7,0]],true);
+  c.save();
+  if (glowing) {
+    c.shadowColor=light;
+    c.shadowBlur=7;
+  }
+  shape(light,[[8,-3],[9,-1],[9,1],[8,3],[7,3],[8,0],[7,-3]]);
+  c.restore();
   shape(accent,[[-4,-2],[-2,-2],[-2,2],[-4,2]]);
   return sprite;
 }
@@ -111,7 +137,7 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0,
   motion.set(actor,{x:actor.x,y:actor.y,step});
   const pose=moved>.4 && moved<45 ? 1+Math.floor(step/9)%2 : 0;
   context.rotate(actor.angle);
-  const {brightness,pattern}=characterLook(actor.look);
+  const {brightness,pattern}=characterLook(actorLook(actor));
   const key=`${actor.team}:${brightness}:${pattern}:${pose}`;
   if (!sprites.has(key)) {
     if (sprites.size>=180) sprites.delete(sprites.keys().next().value);

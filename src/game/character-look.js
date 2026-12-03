@@ -12,6 +12,11 @@ export function characterLook(value) {
   };
 }
 
+const botPatterns=[7,10,2,13,1,11,6,9,14,4];
+export function actorLook(actor) {
+  return actor.look ?? {brightness:50,pattern:botPatterns[actor.slot%botPatterns.length]};
+}
+
 const lookKey='laser-strike-character';
 const lookCode=look=>look.brightness+'-'+look.pattern;
 

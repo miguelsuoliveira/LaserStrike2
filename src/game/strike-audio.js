@@ -236,7 +236,7 @@ export function createStrikeAudio() {
       lastStep={x:actor.x,y:actor.y};
       if (stride>=32) {
         stride%=32;
-        this.play('step',{powerUp:actor.powerUp});
+        this.play('step',{powerUp:actor.powerUp,volume:.18});
       }
     },
     play(name,{volume=1,bot=false,weapon,powerUp}={}) {

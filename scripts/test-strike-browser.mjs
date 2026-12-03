@@ -9,6 +9,18 @@ const errors = [];
 page.on('pageerror', error => errors.push(error));
 const url = process.env.STRIKE_TEST_URL || 'http://localhost:5173/';
 const expect = (text) => page.getByText(text,{exact:true}).waitFor();
+async function finishGuide(objective,rival) {
+  await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Equipment'}).count(),0);
+  const next=page.getByRole('button',{name:'Next',exact:true});
+  await next.click();
+  await page.getByRole('heading',{name:rival,exact:true}).waitFor();
+  await next.click();
+  assert.deepEqual(await page.locator('.guide-keys kbd').allTextContents(),['W','A','S','D']);
+  for (let i=0;i<7;i++) await next.click();
+  await page.getByRole('button',{name:'End',exact:true}).click();
+  await expect('Equipment');
+}
 try {
   await page.addInitScript(()=>{
     window.testAudioStarts=0;
@@ -63,7 +75,7 @@ try {
   const crewColors=await page.locator('.crew').evaluateAll(crews=>crews.map(crew=>getComputedStyle(crew).color));
   assert.deepEqual(crewColors,['rgb(255, 164, 101)','rgb(109, 182, 255)']);
   await page.getByRole('button',{name:/Counter Liberals/}).click();
-  await expect('Equipment');
+  await finishGuide('Defuse the bomb','Eliminate the Liberals');
   await expect('CL · 10 LIVE');
   const damageLabels = await page.locator('.shop small').allTextContents();
   assert.deepEqual(damageLabels.map(label=>label.split(' · ')[0]),['22 HP per hit','16 HP per hit','16 HP per pellet','34 HP per hit','4 HP per 0.1s','23 HP per hit','30 HP per hit']);
@@ -120,13 +132,13 @@ try {
   await expect('Spark · 9 / 9');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Restart match'}).click();
-  await expect('Equipment');
+  await finishGuide('Defuse the bomb','Eliminate the Liberals');
   await expect('ROUND 1 / 10');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Main menu'}).click();
   await page.getByRole('button',{name:'Play',exact:true}).click();
   await page.getByRole('button',{name:/^Liberals/}).click();
-  await expect('Equipment');
+  await finishGuide('Plant the bomb','Eliminate the Counter Liberals');
   await page.evaluate(()=>{
     const m=window.testCurrentMatch();
     m.phase='active';
@@ -167,6 +179,7 @@ try {
   await expect('Match drawn');
   assert.equal(await page.locator('.winners-stage').count(),0);
   await page.getByRole('button',{name:'Play again'}).click();
+  await finishGuide('Plant the bomb','Eliminate the Counter Liberals');
   await page.locator('[data-action=power-damage]').click();
   await page.getByRole('button',{name:'Start',exact:true}).click();
   await page.clock.runFor(1100);

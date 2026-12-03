@@ -69,6 +69,7 @@ function removeClient(room, client, now=Date.now(), accidental=false) {
 }
 
 function start(room) {
+  room.matchId=randomBytes(8).toString('hex');
   room.pausedBy=null;
   room.detached.clear();
   room.history=[];
@@ -105,7 +106,7 @@ function snapshot(room, client, compact=false) {
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
-  base.match={serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
+  base.match={id:room.matchId,serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
     actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow})=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
         angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow})),

@@ -51,6 +51,23 @@ button:disabled{color:#84908f;background:#202829;cursor:default}
 .sell-weapon:not(:disabled){color:#fff;background:#b62336;border-color:#ff6574}
 .sell-weapon:hover:not(:disabled),.sell-weapon:focus-visible:not(:disabled){background:#d32e43}
 .sell-weapon:disabled{color:#85818a;background:#17171b;border-color:#333038}
+.match-guide>p{max-width:48ch;color:#dce7e7;line-height:1.55}
+.match-guide .actions{align-items:center;justify-content:space-between}
+.guide-progress{color:#a7bbbb;font-size:.85rem;font-variant-numeric:tabular-nums}
+.guide-keys{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0}
+.guide-keys kbd{padding:7px 12px;border:1px solid #6c8c91;border-bottom-width:4px;border-radius:6px;background:#1a3039;color:#e3fbff;font-weight:700}
+.guide-phone{
+  position:relative;width:min(100%,290px);aspect-ratio:2.05;margin:16px auto;border:5px solid #839aa6;
+  border-radius:17px;box-shadow:0 6px 0 #111b22;overflow:hidden;
+  background:linear-gradient(90deg,transparent 48%,#44697950 49% 51%,transparent 52%),#203944;
+}
+.guide-phone span{position:absolute;display:grid;place-items:center;padding:2px 6px;border:1px solid #65808a;border-radius:5px;background:#142833;color:#c7d7de;font-size:.65rem}
+.guide-phone .guide-highlight{border-color:#a1ffff;background:#2c6470;color:white;box-shadow:0 0 12px #63e3e87d}
+.guide-phone-menu,.guide-phone-use,.guide-phone-reload{right:7px;min-width:42px}
+.guide-phone-menu{top:7px}.guide-phone-use{top:28px}.guide-phone-reload{top:49px}
+.guide-phone .guide-phone-move,.guide-phone .guide-phone-aim{bottom:8px;width:42px;height:42px;text-align:center;border-radius:50%}
+.guide-phone-move{left:10px}.guide-phone-aim{right:7px}
+.guide-phone .guide-phone-tap{inset:43% auto auto 43%;border-radius:50%;aspect-ratio:1}
 button i{display:block;margin:0 auto 6px;width:20px;height:20px;background:currentColor}
 button.a i{border-radius:50%}
 .crew{display:grid;justify-items:center;gap:4px;padding:18px 5px}

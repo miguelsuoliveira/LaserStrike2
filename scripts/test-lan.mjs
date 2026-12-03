@@ -7,8 +7,8 @@ const browser=await chromium.launch();
 const url=process.env.STRIKE_LAN_URL || 'http://localhost:5188/lan.html';
 const publicGame=process.env.STRIKE_PUBLIC_URL;
 const errors=[];
-async function pageAt(address=url) {
-  const page=await browser.newPage();
+async function pageAt(address=url,options={}) {
+  const page=await browser.newPage(options);
   await page.addInitScript(()=>{
     window.lanSoundStarts=0;
     const start=OscillatorNode.prototype.start;
@@ -28,6 +28,16 @@ async function pageAt(address=url) {
 }
 const label=(page,value)=>page.getByLabel(value);
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
+async function finishGuide(page,objective,mobile=false) {
+  await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Equipment'}).count(),0);
+  const next=button(page,'Next');
+  await next.click();
+  await next.click();
+  await page.locator(mobile ? '.guide-phone .guide-highlight' : '.guide-keys').waitFor();
+  for (let i=0;i<(mobile ? 5 : 7);i++) await next.click();
+  await button(page,'End').click();
+}
 const snapshot=async page=>{
   const response=await page.waitForResponse(res=>res.url().endsWith('/lan-api/sync') && res.ok());
   const state=await response.json();
@@ -130,13 +140,14 @@ async function lanRoom() {
   await button(guest,'Join Counter Liberals').click();
   await host.getByText('Rowan <LAN> · Counter Liberals',{exact:true}).waitFor();
   assert.equal(await button(guest,'Start match').count(),0);
-  const remaining=await pageAt();
+  const remaining=await pageAt(url,{hasTouch:true,isMobile:true,viewport:{width:820,height:410}});
   await label(remaining,'Your name').fill('Nova');
   await label(remaining,'Room code').fill(code);
   await button(remaining,'Join room').click();
   await button(host,'Accept').click();
   await host.getByText('Nova · Liberals',{exact:true}).waitFor();
   await button(host,'Start match').click();
+  await Promise.all([finishGuide(host,'Plant the bomb'),finishGuide(guest,'Defuse the bomb'),finishGuide(remaining,'Plant the bomb',true)]);
   await host.getByText('Ada · 0 CR',{exact:true}).waitFor();
   assert.ok(await host.getByRole('button',{name:'Sell',exact:true}).isDisabled());
   await guest.getByText('Rowan <LAN> · 0 CR',{exact:true}).waitFor();

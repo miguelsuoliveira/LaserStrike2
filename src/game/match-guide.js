@@ -1,0 +1,46 @@
+import { sides } from './arena.js';
+
+const keyboard=[
+  ['Move','Use W, A, S, and D to move.',['W','A','S','D']],
+  ['Aim and shoot','Aim with the mouse and left-click to fire.',['Mouse','Left click']],
+  ['Interact','Press E to pick up a nearby weapon. Hold E to plant or defuse.',['E']],
+  ['Reload','Press R to reload. The Laser recharges on its own.',['R']],
+  ['Dash','Press Space to dash. It takes two seconds to recharge.',['Space']],
+  ['Scoreboard','Hold Tab to see the scoreboard.',['Tab']],
+  ['Pause','Press Esc to pause or resume the match.',['Esc']],
+];
+
+function phoneDiagram(highlight,tap) {
+  const control=(name,label)=>`<span class="guide-phone-${name}${highlight===name?' guide-highlight':''}">${label}</span>`;
+  return `<div class="guide-phone" aria-hidden="true">
+    ${control('menu','Menu')}${control('use','Use')}${control('reload','Reload')}
+    ${control('move','Move')}${control(tap?'tap':'aim',tap?'Tap':'Aim + fire')}
+  </div>`;
+}
+
+export function matchGuide(team,attack,step,{mobile,tap}) {
+  const phoneControls=[
+    ['Move','Drag the left joystick to move.','move'],
+    ['Aim and shoot',tap?'Tap the arena in the direction you want to fire.':'Drag the right joystick to aim and fire.',tap?'tap':'aim'],
+    ['Interact','Tap Use to pick up a nearby weapon. Hold Plant or Defuse at the bomb site.','use'],
+    ['Reload','Tap Reload to reload. The Laser recharges on its own.','reload'],
+    ['Match menu','Tap Menu for the scoreboard, pause, fullscreen, and audio controls.','menu'],
+  ];
+  const planting=team===attack;
+  const instructions=[
+    planting ? ['Plant the bomb','Carry the bomb to site A or B and plant it. Guard it until it goes off.']
+      : ['Defuse the bomb','Stop the other team from planting. If they plant, reach the site and defuse the bomb before it goes off.'],
+    [`Eliminate the ${sides[1-team]}`,`Take out every member of the ${sides[1-team]}. If the bomb is already planted, play the bomb objective too. Your team switches roles midway through the match.`],
+    ...(mobile ? phoneControls : keyboard),
+    ['Ready for equipment','Choose a power-up in the buy menu, then press Start.'],
+  ];
+  const [title,description,control]=instructions[step];
+  const diagram=control ? mobile ? phoneDiagram(control,tap) :
+    `<div class="guide-keys" aria-hidden="true">${control.map(key=>`<kbd>${key}</kbd>`).join('')}</div>` : '';
+  return {title,body:`<div class="match-guide">
+    <p>${description}</p>${diagram}
+    <div class="actions"><span class="guide-progress">${step+1} / ${instructions.length}</span>
+      <button class="primary" data-action="${step+1===instructions.length?'guide-end':'guide-next'}">${step+1===instructions.length?'End':'Next'}</button>
+    </div>
+  </div>`};
+}

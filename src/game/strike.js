@@ -9,6 +9,7 @@ import { paint } from './arena-art.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
+import { matchGuide } from './match-guide.js';
 
 document.documentElement.style.setProperty('--liberals',colors[0]);
 document.documentElement.style.setProperty('--counter-liberals',colors[1]);
@@ -33,6 +34,7 @@ let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
 let pickupPressed=false, dashPressed=false;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
+let guideStep=null, guideLayout;
 const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='', headingAside='') =>
   `<section class="panel${extraClass?' '+extraClass:''}"><div class="kicker">${kicker}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${body}</section>`;
 const btn=(label,action,primary=false)=>`<button data-action="${action}" ${primary?'class="primary"':''}>${label}</button>`;
@@ -76,6 +78,10 @@ ${touch.settingsMarkup()}
     <label class="settings-row">Sound effects<input type="checkbox" id="effects" ${audioToggles.enabled('effects')?'checked':''}></label>${btn('Back','settings-back',true)}`);
   if (screen==='match') {
     if (paused) html=shell('Paused',`<div class="actions grid">${btn('Resume','resume',true)}${btn('Restart match','restart')}${btn('Settings','settings')}${btn('Main menu','menu')}</div>`);
+    else if (guideStep!==null) {
+      const {title,body}=matchGuide(match.player.team,match.attack,guideStep,guideLayout);
+      html=shell(title,body,`${sides[match.player.team]} · MATCH OBJECTIVES`);
+    }
     else if (match.phase==='buy') html=shop();
     else if (match.phase==='halftime' || match.phase==='result') {
       const elimination = match.reason==='Opposing team eliminated';
@@ -93,7 +99,7 @@ ${touch.settingsMarkup()}
 }
 
 function drawHud() {
-  hud.hidden=map.hidden=screen!=='match' || match.phase==='results';
+  hud.hidden=map.hidden=screen!=='match' || guideStep!==null || match.phase==='results';
   if (hud.hidden) return;
   const p=match.player,o=match.objective,alive=match.alive(),item=gear[p.item];
   const time=Math.ceil(o.site && match.phase==='active'?o.clock:match.time);
@@ -112,6 +118,8 @@ function start(side) {
   match=new Match(size,side,level,Math.random,[],rounds,mapId);
   match.player.look=look;
   match.onSound=audio.play;
+  guideStep=0;
+  guideLayout=touch.guideLayout();
   paused=false; keys.clear(); fire=false; screen='match';
 }
 let settingsFrom='menu';
@@ -134,6 +142,8 @@ overlay.addEventListener('click',event=>{
   if (action==='settings-back') screen=settingsFrom;
   if (action==='resume') paused=false;
   if (action==='restart') start(match.player.team);
+  if (action==='guide-next') guideStep++;
+  if (action==='guide-end') guideStep=null;
   if (action==='ready') {
     if (!match.markReady(match.player)) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
     touch.enterFullscreen();
@@ -145,6 +155,7 @@ overlay.addEventListener('click',event=>{
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
   if (action==='sell') match.sell(match.player);
   display();
+  if (action==='guide-next') overlay.querySelector('[data-action^="guide-"]')?.focus();
 });
 watchCharacterLook(saved=>{look=saved;display();});
 overlay.addEventListener('input',event=>{

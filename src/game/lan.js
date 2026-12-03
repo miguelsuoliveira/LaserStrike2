@@ -10,6 +10,7 @@ import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
+import { matchGuide } from './match-guide.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
 const mini=document.querySelector('#map'), miniContext=mini.getContext('2d');
@@ -36,6 +37,8 @@ let inviteBase, internetMode=false;
 let pendingJoin=null, joinTimer;
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
+const guideKey='laser-strike-finished-guide';
+let guideMatch,guideStep=null,guideLayout;
 let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashPressed=false;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
@@ -113,6 +116,14 @@ function accept(next) {
   }
   if (!next.match) {view=null;motion.receive(null);needsPaint=true;return;}
   const snapshot=next.match;
+  if (guideMatch!==snapshot.id) {
+    guideMatch=snapshot.id;
+    let completed=false;
+    try {completed=sessionStorage.getItem(guideKey)===guideMatch;} catch {}
+    guideStep=completed ? null : 0;
+    guideLayout=touch.guideLayout();
+  }
+  if (snapshot.round!==1 || snapshot.phase!=='buy' || next.isReady) guideStep=null;
   if (snapshot.actorRows) snapshot.actors=unpackActors(snapshot.actorRows);
   if (view?.round!==snapshot.round || snapshot.phase!=='active') {
     pendingShots.clear();
@@ -217,14 +228,18 @@ function display() {
     ${touch.settingsMarkup()}<div class="actions">${button('Create room','create')}<a class="lan-link" href="/">Back</a></div>`);
   else if (!view) html=lobby();
   else if (state.pausedBy) html=panel('Match paused',`<p class="tagline">Paused by ${escape(state.pausedBy)}</p>${touch.settingsMarkup()}<div class="actions">${button('Resume match','pause','primary')}${button('Leave match','leave')}</div>`);
+  else if (guideStep!==null) {
+    const {title,body}=matchGuide(view.player.team,view.attack,guideStep,guideLayout);
+    html=panel(title,body);
+  }
   else if (view.phase==='buy') html=shop();
   else if (view.phase==='results') html=panel(view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win',
     `<p class="tagline">${view.score.join(' : ')}</p><div class="actions">${state.host?button('Play again','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
   else if (view.phase==='result' || view.phase==='halftime') html=`<section class="notice">${view.phase==='halftime'?'<div class="kicker">HALFTIME · ROLES SWITCH</div>':''}<h2>${sides[view.winner]} win the round</h2><p>${view.score.join(' : ')} · ${escape(view.reason)}</p></section>`;
   else html='';
   if (html!==markup) {replaceOverlay(overlay,html);markup=html;}
-  hud.hidden=!view || ending;
-  if (view && !ending) {
+  hud.hidden=!view || ending || guideStep!==null;
+  if (!hud.hidden) {
     const clock=Math.ceil(view.objective.site && view.phase==='active' ? view.objective.clock : view.time);
     const players=state.seats.map(id=>{
       const a=view.actors[id], drop=a.hp && view.nearbyWeapon(a);
@@ -382,6 +397,16 @@ overlay.addEventListener('click',event=>{
   if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
+  if (action==='guide-next' || action==='guide-end') {
+    if (action==='guide-next') guideStep++;
+    else {
+      guideStep=null;
+      try {sessionStorage.setItem(guideKey,guideMatch);} catch {}
+    }
+    display();
+    overlay.querySelector('[data-action^="guide-"]')?.focus();
+    return;
+  }
   if (action.startsWith('power-') && !choosingPower) {
     choosingPower=true;
     display();

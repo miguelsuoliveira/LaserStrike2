@@ -182,6 +182,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     enterFullscreen,
     visible:()=>visible,
     mobileVisible:()=>mobileVisible,
+    guideLayout:()=>({mobile:mobileLayout() || desktopTouch,tap:aimMode==='tap'}),
     settingsMarkup() {
       return (mobileLayout() || touchCapable.matches || desktopTouch) ? `<label class="settings-row">Shooting controls <select id="mobile-aim"><option value="joystick" ${aimMode==='joystick'?'selected':''}>Joystick</option><option value="tap" ${aimMode==='tap'?'selected':''}>Tap to shoot</option></select></label>` : '';
     },

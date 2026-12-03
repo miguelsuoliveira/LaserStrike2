@@ -82,8 +82,8 @@ function start(room) {
     clearShots(client);
     client.shotRound=0;
   }
-  room.match.onNetworkSound=(name,actor)=>{
-    room.sounds.push({id:++room.soundId,name,actor:actor ? room.match.actors.indexOf(actor) : -1,x:actor?.x,y:actor?.y,at:Date.now()});
+  room.match.onNetworkSound=(name,actor,source)=>{
+    room.sounds.push({id:++room.soundId,name,actor:actor ? room.match.actors.indexOf(actor) : -1,x:actor?.x,y:actor?.y,source:source ? room.match.actors.indexOf(source) : undefined,at:Date.now()});
     if (room.sounds.length>48) room.sounds.shift();
   };
   room.clock=performance.now();
@@ -101,7 +101,7 @@ function snapshot(room, client, compact=false) {
   const actorIndex = actor => actor ? m.actors.indexOf(actor) : -1;
   const o=m.objective;
   const slot=client.seats[0].slot;
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.name==='beam' || sound.actor<0 || sound.actor===slot));
+  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.name==='beam' || sound.name==='hit' || sound.name==='eliminate' || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;

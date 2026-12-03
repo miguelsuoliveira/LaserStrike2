@@ -302,12 +302,12 @@ export class Match {
       target.hitSlow=1;
       target.speed=Math.min(target.speed,movementSpeed(target));
     }
-    if (target===this.player) this.onSound?.('hurt');
-    if (this.humans.has(target)) this.onNetworkSound?.('hurt',target);
+    const cue=target.hp ? 'hit' : 'eliminate';
+    const volume=from===this.player || target===this.player ? 1 : Math.max(0,.65-distance(target,this.player)/850);
+    this.onSound?.(cue,{volume});
+    this.onNetworkSound?.(cue,target,from);
     from.damage += dealt;
-    if (from===this.player) this.onSound?.(target.hp ? 'hit' : 'eliminate');
     if (this.humans.has(from)) {
-      this.onNetworkSound?.(target.hp ? 'hit' : 'eliminate',from);
       const feedback=from.feedback;
       feedback.damage=(feedback.time>0 ? feedback.damage : 0)+dealt;
       feedback.time=1.4;

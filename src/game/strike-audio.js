@@ -41,10 +41,9 @@ const frequency = note => 440 * 2 ** ((note-69)/12);
 const cues = {
   shot: [[470,.09,'triangle',.28,155]],
   beam: [[270,.25,'sine',.17,245]],
-  hit: [[780,.075,'sine',.31,570]],
-  hurt: [[160,.17,'triangle',.28,73]],
+  hit: [[1320,.028,'triangle',.19,770]],
   reload: [[220,.07,'square',.12,120],[480,.07,'triangle',.2,710]],
-  eliminate: [[430,.075,'triangle',.26],[670,.11,'triangle',.24]],
+  eliminate: [[1050,.043,'triangle',.27,460,.014],[142,.19,'sine',.46,49]],
   plant: [[290,.1,'sine',.28],[580,.19,'triangle',.29]],
   defuse: [[590,.11,'sine',.3],[410,.18,'triangle',.27]],
   bell: [[735,.73,'sine',.27,735,0],[1475,.42,'sine',.17,1475,0],[2138,.22,'sine',.09,2138,0]],
@@ -53,7 +52,7 @@ const cues = {
 };
 
 export function createStrikeAudio() {
-  let context, output, music, musicFade, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity;
+  let context, output, music, musicFade, effects, relayBus, nextPing=0, nextBeat, noteIndex=0, lastBotShot=-Infinity, lastHit=-Infinity;
   let musicOn=true, effectsOn=true, planted=false, focused=true;
   let musicSilentAt=Infinity, track=lobbyTrack;
   const audible=()=>focused && !document.hidden;
@@ -206,6 +205,10 @@ export function createStrikeAudio() {
     play(name,{volume=1,bot=false}={}) {
       if (!audible() || context?.state!=='running' || !effectsOn || volume<=0 || !cues[name]) return;
       let start=context.currentTime+.006;
+      if (name==='hit') {
+        if (start-lastHit<.038) return;
+        lastHit=start;
+      }
       if (bot) {
         if (start-lastBotShot<.09) return;
         lastBotShot=start;

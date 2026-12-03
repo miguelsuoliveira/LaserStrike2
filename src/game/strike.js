@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './ma
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
@@ -152,7 +152,7 @@ overlay.addEventListener('click',event=>{
   if (action==='guide-end' || action==='guide-skip') guideStep=null;
   if (action==='switch-continue') switchGuideDismissed=true;
   if (action==='ready') {
-    if (!match.markReady(match.player)) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
+    if (!match.markReady(match.player)) {promptPowerUp(overlay);return;}
     touch.enterFullscreen();
   }
   if (action==='round-minus') rounds--;

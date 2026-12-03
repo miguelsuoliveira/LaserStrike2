@@ -164,6 +164,9 @@ async function lanRoom() {
   await button(guest,'Music off').waitFor();
   await button(guest,'Sound effects on').click();
   await button(guest,'Sound effects off').click();
+  await host.locator('.power-up-attention').evaluate(prompt=>prompt.getAnimations().forEach(animation=>animation.finish()));
+  await button(host,'Start').click();
+  await host.waitForFunction(()=>document.querySelector('.power-up-attention').getAnimations().some(animation=>animation.playState==='running'));
   await host.locator('[data-action=power-damage]').click();
   await host.locator('[data-action=power-damage][aria-pressed=true]').waitFor();
   await button(host,'Start').click();

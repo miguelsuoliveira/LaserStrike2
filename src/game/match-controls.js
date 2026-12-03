@@ -34,21 +34,58 @@ export function beamChargeText(actor) {
   return 'Charge '+actor.ammo.toFixed(1)+' / '+gear[actor.item].capacity+'s';
 }
 
+const choosePowerUpLabel='Choose a power-up';
+
 export function powerUpPicker(actor) {
   return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>
     <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" class="power-up-${powerUp}" data-action="power-${powerUp}"
       aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>
-      <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div>${actor.powerUp?'':'<p class="power-up-alert" role="status">Choose a power-up</p>'}</section>`;
+      <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div>${actor.powerUp?'':`
+      <p class="power-up-alert" role="status">${choosePowerUpLabel}</p>
+      <span class="power-up-attention" aria-hidden="true" data-label="${choosePowerUpLabel}"></span>`}</section>`;
 }
 
 const reducedUiMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const panelHeading=overlay=>overlay.querySelector('.panel h1,.notice h2')?.textContent;
+const powerUpAttention=overlay=>overlay.querySelector('.power-up-attention');
+const powerUpRed='#ff7378';
+
+function animatePowerUpAttention(overlay,elapsed=0) {
+  const prompt=powerUpAttention(overlay);
+  if (!prompt || reducedUiMotion.matches) return;
+  for (const animation of prompt.getAnimations()) animation.cancel();
+  const animation=prompt.animate([
+    {offset:0,opacity:0,scale:'.45 .25',color:powerUpRed},
+    {offset:.12,opacity:1,scale:'1',color:powerUpRed},
+    {offset:.21,color:'#fff'},
+    {offset:.25,color:'#fff'},
+    {offset:.31,color:powerUpRed},
+    {offset:.43,color:'#fff'},
+    {offset:.47,color:'#fff'},
+    {offset:.53,color:powerUpRed},
+    {offset:.65,color:'#fff'},
+    {offset:.69,color:'#fff'},
+    {offset:.76,color:powerUpRed},
+    {offset:.83,opacity:1,scale:'1',color:powerUpRed},
+    {offset:1,opacity:0,scale:'.45 .25',color:powerUpRed},
+  ],{duration:1800});
+  animation.currentTime=elapsed;
+}
+
+export function promptPowerUp(overlay) {
+  overlay.querySelector('[data-action=power-damage]')?.focus();
+  animatePowerUpAttention(overlay);
+}
 
 export function replaceOverlay(overlay,html) {
   const title=panelHeading(overlay);
   const oldMap=overlay.querySelector('.map-picker img')?.alt;
+  const oldPrompt=powerUpAttention(overlay);
+  const previous=oldPrompt?.getAnimations()[0];
+  const elapsed=oldPrompt ? (previous?.playState==='running' ? previous.currentTime : undefined) : 0;
   overlay.innerHTML=html;
   if (reducedUiMotion.matches) return;
+  if (typeof elapsed==='number') animatePowerUpAttention(overlay,elapsed);
   const panel=overlay.firstElementChild;
   if (panel && title!==panelHeading(overlay)) {
     panel.animate([

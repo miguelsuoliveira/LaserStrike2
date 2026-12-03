@@ -28,6 +28,12 @@ async function finishGuide(objective,rival) {
   await next.click();
   await page.getByRole('button',{name:'End',exact:true}).click();
   await expect('Equipment');
+  const flashes=await page.locator('.power-up-attention').evaluate(prompt=>{
+    const frames=prompt.getAnimations()[0].effect.getKeyframes();
+    const white=frame=>['#fff','rgb(255, 255, 255)'].includes(frame?.color);
+    return frames.filter((frame,index)=>white(frame) && !white(frames[index-1])).length;
+  });
+  assert.equal(flashes,3);
 }
 async function checkGuideImage(objective) {
   const action=objective.includes('Plant') || objective.includes('plant') ? 'planting' : 'defusing';
@@ -135,7 +141,9 @@ try {
   assert.equal(await page.locator('#hud .topbar').textContent(),before);
   await page.getByRole('button',{name:'Resume'}).click();
   await expect('Choose a power-up');
+  await page.locator('.power-up-attention').evaluate(prompt=>prompt.getAnimations().forEach(animation=>animation.finish()));
   await page.getByRole('button',{name:'Start',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.power-up-attention').getAnimations().some(animation=>animation.playState==='running'));
   await expect('Equipment');
   await page.locator('[data-action=power-damage]').click();
   const beforeBell=await page.evaluate(()=>window.testAudioStarts);

@@ -8,7 +8,7 @@ import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
@@ -435,7 +435,7 @@ overlay.addEventListener('click',event=>{
     act('power-up',{powerUp:action.slice(6)}).finally(()=>{choosingPower=false;display();});
   }
   if (action==='ready') {
-    if (view?.round===1 && !view.player.powerUp) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
+    if (view?.round===1 && !view.player.powerUp) {promptPowerUp(overlay);return;}
     touch.enterFullscreen();
   }
   if (action==='start' || action==='leave' || action==='pause' || action==='ready') act(action);

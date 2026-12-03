@@ -103,6 +103,9 @@ body:not(.phone-layout) .topbar{font-size:clamp(.85rem,1.35vw,1.55rem);padding:c
 body:not(.phone-layout) .objective{top:clamp(56px,4.7vw,87px)}
 .objective progress{display:block;margin:4px auto 0;accent-color:var(--mint)}
 .bottom{bottom:10px;left:10px;display:flex;flex-wrap:wrap;gap:4px clamp(6px,1vw,15px);max-width:calc(100vw - 20px)}
+.ability-status{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.dash-status{color:#8ceee5;font-variant-numeric:tabular-nums}
+.dash-status.cooling{color:#aab8bf}
 #hud .health-hit{color:#ff5966;text-shadow:0 0 8px #ff2838}
 #map{position:fixed;right:10px;bottom:10px;width:min(18vw,180px);height:auto;border:1px solid #78928d;pointer-events:none}
 .table-wrap{max-height:50dvh;overflow:auto;margin:10px 0}

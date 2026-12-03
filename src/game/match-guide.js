@@ -5,7 +5,7 @@ const keyboard=[
   ['Aim and shoot','Aim with the mouse and left-click to fire.',['Mouse','Left click']],
   ['Interact','Press E to pick up a nearby weapon. Hold E to plant or defuse.',['E']],
   ['Reload','Press R to reload. The Laser recharges on its own.',['R']],
-  ['Dash','Press Space to dash. It takes two seconds to recharge.',['Space']],
+  ['Dash','Press Space while moving to dash in that direction. Check the two-second cooldown beside your power-up.',['Space']],
   ['Scoreboard','Hold Tab to see the scoreboard.',['Tab']],
   ['Pause','Press Esc to pause or resume the match.',['Esc']],
 ];

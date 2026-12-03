@@ -48,16 +48,19 @@ const next=m=>advance(m,m.time);
   m.arena={...m.arena,walls:[[260,175,20,50]]};
   const player=m.player;
   Object.assign(player,{x:200,y:200});
-  const request={...idle,x:290,y:200,dash:true};
+  m.step(0,{...idle,x:290,y:200,dash:{dx:0,dy:0}});
+  assert.equal(player.x,200);
+  assert.equal(player.dashCooldown,0);
+  const request={...idle,x:150,y:200,dash:{dx:1,dy:0}};
   m.step(0,request);
   assert.ok(player.x>230 && clear(player.x,player.y,undefined,m.arena));
   assert.equal(player.dashCooldown,2);
   assert.equal(m.dashes[0].from.x,200);
   const before=player.x;
-  m.step(.5,{...request,x:150});
+  m.step(.5,{...request,dash:{dx:-1,dy:0}});
   assert.equal(player.x,before);
   assert.equal(m.dashes.length,0);
-  m.step(1.5,{...request,x:150});
+  m.step(1.5,{...request,dash:{dx:-1,dy:0}});
   assert.ok(player.x<before);
   m.objective.actor=player;
   player.dashCooldown=0;
@@ -616,9 +619,35 @@ for (const covered of [false,true]) {
   Object.assign(other,{x:905,y:220,plan:0});
   m.bot(other,.05);
   assert.notEqual(other.path.at(-1),m.objective.site);
-  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-360)<1e-8);
+  assert.ok(Math.abs(Math.hypot(other.path.at(-1).x-890,other.path.at(-1).y-220)-125)<1e-8);
   m.bot(hunter,.05);
   assert.equal(m.objective.actor,hunter);
+}
+{
+  const m=make(4);
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  const site={x:650,y:360,name:'A'};
+  const [,guard,replacement,patroller]=m.actors;
+  for (const actor of m.actors) Object.assign(actor,{x:100,y:100+actor.slot*25});
+  m.updateSiteGuard();
+  assert.equal(m.siteGuard.team,1-m.attack);
+  Object.assign(guard,{x:640,y:360});
+  Object.assign(replacement,{x:420,y:340});
+  Object.assign(patroller,{x:240,y:420});
+  m.objective.site=site;
+  m.objective.carrier=null;
+  m.updateSiteGuard();
+  assert.equal(m.siteGuard.bot,guard);
+  m.bot(guard,.05);
+  assert.ok(Math.abs(Math.hypot(guard.path.at(-1).x-site.x,guard.path.at(-1).y-site.y)-105)<1e-8);
+  guard.hp=0;
+  m.updateSiteGuard();
+  assert.equal(m.siteGuard.bot,replacement);
+  assert.equal(m.siteGuard.rally,true);
+  m.bot(patroller,.05);
+  const post=patroller.path.at(-1);
+  assert.ok(Math.abs(Math.hypot(post.x-site.x,post.y-site.y)-140)<1e-8);
 }
 {
   const m=make(2);
@@ -782,11 +811,13 @@ for (const planted of [false,true]) {
   Object.assign(player,{x:40,y:40});
   Object.assign(orange,{x:420,y:360,path:[{x:520,y:360}],enemy:blue,opening:null,plan:4,reaction:4});
   Object.assign(blue,{x:440,y:360,path:[{x:320,y:360}],enemy:orange,opening:null,plan:4,reaction:4});
+  let overlapped=false;
   for (let i=0;i<60;i++) {
     m.bot(orange,1/60);
     m.bot(blue,1/60);
-    if (i>12) assert.ok(Math.hypot(orange.x-blue.x,orange.y-blue.y)>=26);
+    if (Math.hypot(orange.x-blue.x,orange.y-blue.y)<26) overlapped=true;
   }
+  assert.ok(overlapped);
   assert.ok(orange.x>blue.x+60);
 }
 {

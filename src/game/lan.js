@@ -8,7 +8,7 @@ import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { matchGuide } from './match-guide.js';
 
@@ -39,7 +39,7 @@ let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession
 const resumeKey='laser-strike-online-room';
 const guideKey='laser-strike-finished-guide';
 let guideMatch,guideStep=null,guideLayout;
-let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashPressed=false;
+let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashRequest=null;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
 const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
@@ -79,7 +79,8 @@ function stopInput() {
   keys.clear();
   held=false;
   firePressed=false;
-  pickupPressed=dashPressed=false;
+  pickupPressed=false;
+  dashRequest=null;
   localBeam=null;
   pendingShots.clear();
 }
@@ -243,7 +244,7 @@ function display() {
     const clock=Math.ceil(view.objective.site && view.phase==='active' ? view.objective.clock : view.time);
     const players=state.seats.map(id=>{
       const a=view.actors[id], drop=a.hp && view.nearbyWeapon(a);
-      return `<b>${escape(a.name)} · <span class="${a.hitFlash>0?'health-hit':''}">${a.hp} HP</span> · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(internetMode ? predictedAmmo(a) : a.ammo)+'/'+magazineCapacity(a)}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b>${powerUpStatus(a)}`;
+      return `<b>${escape(a.name)} · <span class="${a.hitFlash>0?'health-hit':''}">${a.hp} HP</span> · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(internetMode ? predictedAmmo(a) : a.ammo)+'/'+magazineCapacity(a)}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}</b><span class="ability-status">${powerUpStatus(a)}${dashStatus(a)}</span>`;
     }).join('');
     const status=view.objective.site ? 'Relay active at '+view.objective.site.name : view.objective.dropped ? 'Relay dropped' : 'Relay carried by '+(view.objective.carrier?.name || sides[view.attack]);
     const next=`<div class="topbar">Round ${view.round} / ${view.roundLimit} · ${view.score.join(' : ')}${view.phase==='buy'?'':` · ${clock}s`} · Room ${escape(state.code)}</div><div class="objective">${escape(status)}</div><div class="bottom">${players}</div>`;
@@ -253,14 +254,18 @@ function display() {
 
 const touch=mountTouchControls(canvas,()=>schedulePoll(0),audioToggles.panel);
 let camera=null;
+const movementInput=()=>({
+  dx:touch.move.x || +keys.has('KeyD')-+keys.has('KeyA'),
+  dy:touch.move.y || +keys.has('KeyS')-+keys.has('KeyW'),
+});
 
 function controlsNow() {
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,view?.player);
   const beam=gear[view?.player.item]?.beam;
-  return {...pointer,dx:touch.move.x || +keys.has('KeyD')-+keys.has('KeyA'),dy:touch.move.y || +keys.has('KeyS')-+keys.has('KeyW'),
+  return {...pointer,...movementInput(),
     fire:(!internetMode || beam)&&(held||firePressed||touch.firing()),seenTime:beam ? beamSeenTime : undefined,
-    reload:!beam && (keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0)),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashPressed};
+    reload:!beam && (keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0)),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashRequest};
 }
 
 function schedulePoll(delay) {
@@ -275,7 +280,8 @@ async function poll() {
   requestInFlight=true;
   try {
     const commands=!document.hidden && view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
-    pickupPressed=dashPressed=false;
+    pickupPressed=false;
+    dashRequest=null;
     if (!internetMode || gear[view?.player.item]?.beam) {firePressed=false;touch.consumeFire();}
     const next=await api('sync',{commands,compact:internetMode});
     if (session===current) {
@@ -443,7 +449,10 @@ addEventListener('keydown',event=>{
   event.preventDefault();
   keys.add(event.code);
   if (!event.repeat && event.code==='KeyE') pickupPressed=true;
-  if (!event.repeat && event.code==='Space') dashPressed=true;
+  if (!event.repeat && event.code==='Space') {
+    const direction=movementInput();
+    if (direction.dx || direction.dy) dashRequest=direction;
+  }
   if (!event.repeat) schedulePoll(0);
 });
 addEventListener('keyup',event=>{
@@ -451,7 +460,7 @@ addEventListener('keyup',event=>{
   if (event.code==='Tab') displayScoreboard();
   else schedulePoll(0);
 });
-addEventListener('blur',()=>{keys.clear();held=false;firePressed=dashPressed=false;displayScoreboard();schedulePoll(0);});
+addEventListener('blur',()=>{keys.clear();held=false;firePressed=false;dashRequest=null;displayScoreboard();schedulePoll(0);});
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {
     stopInput();

@@ -53,7 +53,7 @@ const patrols = [
   [{x:250,y:355},{x:330,y:86},{x:556,y:133},{x:720,y:350},{x:550,y:594},{x:325,y:642}],
   [{x:1086,y:369},{x:980,y:120},{x:832,y:223},{x:735,y:353},{x:815,y:501},{x:1000,y:592}],
 ];
-const openingOffsets=[-132,-66,0,66,132];
+const openingOffsets=[-144,-112,-80,-48,-16,16,48,80,112,144];
 function scoutingRoute(arena,spawnSide) {
   const east=arena.spawn[spawnSide][0]<width/2;
   const points=[];
@@ -119,34 +119,33 @@ function firingPosition(bot,target,arena) {
   return best;
 }
 
-function sidestepCrowd(bot,point,actors,arena,keepOut) {
-  const combinedRadius=radius*2;
-  let blocker=null, closest=Infinity;
-  for (const other of actors) {
-    if (other===bot || !other.hp) continue;
-    const gap=distance(bot,other);
-    if (gap>=Math.min(closest,combinedRadius+11)) continue;
-    const ahead=point && (other.x-bot.x)*(point.x-bot.x)+(other.y-bot.y)*(point.y-bot.y) >
-      gap*distance(bot,point)*.72;
-    if (gap>=combinedRadius && !ahead) continue;
-    closest=gap;
-    blocker=other;
-  }
-  if (!blocker) return null;
-  let awayX=(bot.x-blocker.x)/(closest || 1), awayY=(bot.y-blocker.y)/(closest || 1);
-  if (!closest) awayX=actors.indexOf(bot)<actors.indexOf(blocker) ? -1 : 1;
-  for (const [outward,lateral] of [[.65,1],[.65,-1],[1,0],[0,1],[0,-1]]) {
-    const candidate={x:bot.x+(awayX*outward-awayY*lateral)*25,y:bot.y+(awayY*outward+awayX*lateral)*25};
-    if (clear(candidate.x,candidate.y,radius,arena) && (!keepOut || keepOut(bot,candidate))) return candidate;
-  }
-  return null;
-}
-
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
 const objectiveTime = 5, defuseCoverRange = 110;
 const guardRadii=[height/2,height*.42,height/3], siteClearance=95;
 const guardPosts=12;
+
+function perimeterPost(actor,site,arena,spacing=105) {
+  for (let i=0;i<guardPosts;i++) {
+    const angle=(actor.slot*5+i)*2*Math.PI/guardPosts;
+    const point={x:site.x+Math.cos(angle)*spacing,y:site.y+Math.sin(angle)*spacing};
+    if (clear(point.x,point.y,radius,arena)) return point;
+  }
+  return site;
+}
+
+function patrolRoute(arena,side,slot,round) {
+  const stops=arena.id==='harbor' ? patrols[side] :
+    [...arena.sites,...[...arena.spawn].reverse().map(([x,y])=>({x,y}))];
+  return stops.map((stop,index)=>{
+    for (let i=0;i<guardPosts;i++) {
+      const angle=(slot+index*3+round+i)*2*Math.PI/guardPosts;
+      const point={x:stop.x+Math.cos(angle)*35,y:stop.y+Math.sin(angle)*35};
+      if (clear(point.x,point.y,radius,arena)) return point;
+    }
+    return stop;
+  });
+}
 
 function staysOutsideSite(from,to,site) {
   const dx=to.x-from.x, dy=to.y-from.y;
@@ -195,15 +194,16 @@ export class Match {
     this.announcement = {label:'',time:0,flash:0};
     this.loneWatch=[null,null];
     this.bombDuty=null;
+    this.siteGuard=null;
     this.teamSightings=[null,null];
     this.sightingScan=0;
     this.objective = { site:null, carrier:null, dropped:null, progress:0, actor:null, clock:0 };
     this.target=this.arena.sites[Math.floor(this.random()*this.arena.sites.length)];
-    this.openingRotation=this.openingRotation.map(value=>(value+1+Math.floor(this.random()*4))%5);
+    this.openingRotation=this.openingRotation.map(value=>(value+1+Math.floor(this.random()*4))%openingOffsets.length);
     for (const a of this.actors) {
       const spawnSide=Number(a.team!==this.attack);
       const [x,y]=this.arena.spawn[spawnSide];
-      const lane=(a.slot+this.openingRotation[a.team])%5;
+      const lane=(a.slot+this.openingRotation[a.team])%openingOffsets.length;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
@@ -212,6 +212,7 @@ export class Match {
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
         patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
+        patrolRoute:patrolRoute(this.arena,spawnSide,a.slot,this.round),
       });
     }
     for (const actor of this.actors) {
@@ -595,6 +596,25 @@ export class Match {
     }
   }
 
+  updateSiteGuard() {
+    const planted=this.objective.site;
+    const site=planted || this.arena.sites[(this.round-1)%this.arena.sites.length];
+    const team=planted ? this.attack : 1-this.attack;
+    const current=this.siteGuard;
+    const samePost=current?.site===site && current.team===team;
+    if (samePost && current.bot?.hp && !this.humans.has(current.bot)) return;
+    const rally=Boolean(samePost && (current.rally || (current.bot && !current.bot.hp)));
+    let bot=null, closest=Infinity;
+    for (const actor of this.actors) {
+      if (actor.team!==team || !actor.hp || this.humans.has(actor)) continue;
+      const gap=distance(actor,site);
+      if (gap<closest) {bot=actor;closest=gap;}
+    }
+    if (samePost && bot===current.bot) return;
+    this.siteGuard={site,team,bot,rally};
+    for (const actor of this.actors) if (!this.humans.has(actor)) actor.plan=0;
+  }
+
   bot(a, dt) {
     const [delay,spread,turnRate] = difficulty[this.level];
     const o = this.objective;
@@ -624,16 +644,21 @@ export class Match {
       }
       handler=o.actor?.hp ? o.actor : this.bombDuty.bot;
     }
-    const keepOut=bomb && a!==handler ? (from,to)=>staysOutsideSite(from,to,bomb) : null;
+    const guard=this.siteGuard;
+    const onGuardDuty=a===guard?.bot;
+    const rally=guard?.rally && a.team===guard.team;
+    const support=o.site && defending && a!==handler;
+    const keepOut=bomb && a!==handler && !onGuardDuty && !rally && !support ? (from,to)=>staysOutsideSite(from,to,bomb) : null;
     const leaving=Boolean(keepOut && distance(a,bomb)<siteClearance);
     if (leaving!==a.leavingObjective) {
       a.leavingObjective=leaving;
       a.plan=0;
     }
-    const duty=carrying ? this.target : a===handler ? bomb : null;
+    const duty=carrying ? this.target : a===handler ? bomb :
+      onGuardDuty || rally ? perimeterPost(a,guard.site,this.arena,onGuardDuty ? 105 : 140) :
+      support ? perimeterPost(a,o.site,this.arena,125) : null;
     const urgent=duty || chase;
-    const stops=this.arena.id==='harbor' ? patrols[Number(defending)] :
-      [...this.arena.sites,...[...this.arena.spawn].reverse().map(([x,y])=>({x,y}))];
+    const stops=a.patrolRoute;
     const scouting=this.scoutingRoutes[Number(defending)];
     let scoutPost=scouting[a.scoutIndex];
     if (scoutPost && distance(a,scoutPost)<24) {
@@ -778,27 +803,12 @@ export class Match {
       }
     }
 
-    const sidestep=!leaving && sidestepCrowd(a,point,this.actors,this.arena,keepOut);
-    if (sidestep) point=sidestep;
     const travel=point ? distance(a,point) : 0;
-    let dx=travel ? (point.x-a.x)/travel : 0;
-    let dy=travel ? (point.y-a.y)/travel : 0;
-    let separating=false;
-    for (const ally of this.actors) {
-      if (leaving || sidestep || ally===a || !ally.hp || ally.team!==a.team) continue;
-      const gap=distance(a,ally), spacing=radius*2+5;
-      if (gap>=spacing) continue;
-      const weight=(1-gap/spacing)*2.5;
-      dx+=weight*(gap ? (a.x-ally.x)/gap : Math.sign(a.slot-ally.slot));
-      dy+=weight*(gap ? (a.y-ally.y)/gap : 0);
-      separating=true;
-    }
-    const direction=Math.hypot(dx,dy);
     const maxSpeed=boostedSpeed(a);
-    a.speed+=((direction ? maxSpeed : 0)-a.speed)*Math.min(1,dt*16);
-    if (!direction && !leaving) return;
-    const step=Math.min(separating || leaving ? Infinity : travel,dt*(direction ? a.speed : maxSpeed));
-    const next=direction ? {x:a.x+dx/direction*step,y:a.y+dy/direction*step} : a;
+    a.speed+=((travel ? maxSpeed : 0)-a.speed)*Math.min(1,dt*16);
+    if (!travel && !leaving) return;
+    const step=leaving ? dt*maxSpeed : Math.min(travel,dt*a.speed);
+    const next=travel ? {x:a.x+(point.x-a.x)/travel*step,y:a.y+(point.y-a.y)/travel*step} : a;
     const start={x:a.x,y:a.y};
     if (!keepOut || keepOut(a,next)) move(a,next.x-a.x,next.y-a.y,this.arena);
     if (keepOut && !keepOut(start,a)) Object.assign(a,start);
@@ -843,6 +853,7 @@ export class Match {
     }
     this.watchLonePlayers(dt);
     this.updateSightings(dt);
+    this.updateSiteGuard();
     o.engaged = false;
     const operator=o.actor;
     if (operator && (!operator.hp || (this.humans.has(operator) &&
@@ -873,10 +884,7 @@ export class Match {
           continue;
         }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
-        if (inputCommand.dash) {
-          const moving=inputCommand.dx || inputCommand.dy;
-          this.dash(a,moving ? inputCommand.dx : inputCommand.x-a.x,moving ? inputCommand.dy : inputCommand.y-a.y);
-        }
+        if (inputCommand.dash) this.dash(a,inputCommand.dash.dx,inputCommand.dash.dy);
         a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? movementSpeed(a) : 0)-a.speed)*Math.min(1,dt*16);
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);

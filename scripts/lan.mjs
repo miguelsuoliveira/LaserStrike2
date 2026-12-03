@@ -20,11 +20,12 @@ const fail = (message,status=400) => { throw Object.assign(new Error(message),{s
 const code = () => String(randomInt(100000,1000000));
 const inLan = ip => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.)/.test(ip.replace(/^::ffff:/,'')) || ip==='::1';
 const safeNumber = (value,min,max) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : 0;
-const actionFields = ['fire','reload','use','pickup','dash'];
+const actionFields = ['fire','reload','use','pickup'];
 function command(raw) {
   return {
     dx:safeNumber(raw?.dx,-1,1),dy:safeNumber(raw?.dy,-1,1),
     x:safeNumber(raw?.x,-1200,2400),y:safeNumber(raw?.y,-720,1440),
+    dash:raw?.dash ? {dx:safeNumber(raw.dash.dx,-1,1),dy:safeNumber(raw.dash.dy,-1,1)} : null,
     ...Object.fromEntries(actionFields.map(key=>[key,raw?.[key]===true])),
   };
 }
@@ -107,9 +108,10 @@ function snapshot(room, client, compact=false) {
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
   base.match={id:room.matchId,serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
-    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow})=>
+    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow,dashCooldown},index)=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
-        angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow})),
+        angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow,
+        dashCooldown:index===client.seats[0].slot ? Math.ceil(dashCooldown*10)/10 : undefined})),
     traces:m.traces, dashes:m.dashes, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
   if (compact && internetMode && m.phase==='active') {
@@ -258,7 +260,8 @@ function api(path, data) {
       const next=command(data.commands?.[i]);
       if (internetMode) next.seenTime=data.commands?.[i]?.seenTime;
       next.pickup ||= Boolean(client.commands[i]?.pickup);
-      next.dash ||= Boolean(client.commands[i]?.dash);
+      if (!room.pausedBy && room.match?.phase==='active') next.dash ||= client.commands[i]?.dash;
+      else next.dash=null;
       return next;
     });
   } else if (path==='power-up') {
@@ -397,7 +400,7 @@ const tick=setInterval(()=>{
           }
           commands.set(actor,next);
           input.pickup=false;
-          input.dash=false;
+          input.dash=null;
         }
       });
     }

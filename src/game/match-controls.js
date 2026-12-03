@@ -20,6 +20,11 @@ export function powerUpStatus(actor) {
   return `<b class="power-up-stat power-up-${actor.powerUp}">${powerUpLabels[actor.powerUp].name}</b>`;
 }
 
+export function dashStatus(actor) {
+  const remaining=Math.ceil((actor.dashCooldown || 0)*10)/10;
+  return `<b class="dash-status${remaining?' cooling':''}">Dash · ${remaining?remaining.toFixed(1)+'s':'Ready'}</b>`;
+}
+
 export function damageUnit(actor,item) {
   if (item.beam) return Number(shotInterval(actor,item).toFixed(3))+'s';
   return item.pelletAngles.length>1 ? 'pellet' : 'hit';

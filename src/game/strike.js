@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './ma
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 import { matchGuide } from './match-guide.js';
@@ -32,7 +32,7 @@ const keys=new Set(), pointer={x:600,y:360};
 let mousePoint;
 let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
-let pickupPressed=false, dashPressed=false;
+let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
 let guideStep=null, guideLayout;
 const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='', headingAside='') =>
@@ -110,7 +110,7 @@ function drawHud() {
   const hint=relayHint ? 'Hold E' : drop ? `E · Pick up ${gear[drop.item].name}` : '';
   const html=`<div class="topbar"><span class="a">LIB · ${alive[0]} LIVE</span><strong>${score()}</strong><span class="b">CL · ${alive[1]} LIVE</span><span>ROUND ${match.round} / ${match.roundLimit}</span>${match.phase==='buy'?'':`<span>${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}</span>`}<span>${match.phase.toUpperCase()}</span></div>
   <div class="objective">${objective}${hint?' · '+hint:''}${o.actor===p? `<progress value="${o.progress}" max="1"></progress>`:''}</div>
-  <div class="bottom"><b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b>${powerUpStatus(p)}</div>`;
+  <div class="bottom"><b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b><span class="ability-status">${powerUpStatus(p)}${dashStatus(p)}</span></div>`;
   if (html!==lastHud) { hud.innerHTML=html; lastHud=html; }
 }
 
@@ -181,21 +181,29 @@ overlay.addEventListener('change',event=>{
   if (event.target.id==='effects') audioToggles.set('effects',event.target.checked);
 });
 const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space','Tab','Escape'];
+const movementInput=()=>({
+  dx:touch.move.x || Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
+  dy:touch.move.y || Number(keys.has('KeyS'))-Number(keys.has('KeyW')),
+});
 window.addEventListener('keydown',event=>{
   if (screen!=='match' || match.phase==='results' || !moveKeys.includes(event.code)) return;
   if ((event.code==='Tab' && paused) || (event.code==='Space' && (paused || match.phase!=='active'))) return;
   event.preventDefault();
   keys.add(event.code);
   if (event.repeat) return;
-  if (event.code==='Escape') { paused=!paused; fire=false; pickupPressed=dashPressed=false; }
+  if (event.code==='Escape') { paused=!paused; clearInput(); }
   if (event.code==='KeyE' && !paused && match.phase==='active') pickupPressed=true;
-  if (event.code==='Space') dashPressed=true;
+  if (event.code==='Space') {
+    const direction=movementInput();
+    if (direction.dx || direction.dy) dashRequest=direction;
+  }
 });
 window.addEventListener('keyup',event=>keys.delete(event.code));
 function clearInput() {
   keys.clear();
   fire=false;
-  pickupPressed=dashPressed=false;
+  pickupPressed=false;
+  dashRequest=null;
 }
 window.addEventListener('blur',clearInput);
 document.addEventListener('visibilitychange',()=>{
@@ -224,9 +232,9 @@ function frame(now) {
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
   if (match && screen==='match' && !paused) {
-    match.step(dt,{...pointer,dx:touch.move.x || Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
-      dy:touch.move.y || Number(keys.has('KeyS'))-Number(keys.has('KeyW')),fire:fire||touch.firing(),reload:keys.has('KeyR'),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashPressed});
-    pickupPressed=dashPressed=false;
+    match.step(dt,{...pointer,...movementInput(),fire:fire||touch.firing(),reload:keys.has('KeyR'),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashRequest});
+    pickupPressed=false;
+    dashRequest=null;
     touch.consumeFire();
     if (!motion) match.traces.length=0;
   }

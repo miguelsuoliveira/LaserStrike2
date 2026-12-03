@@ -222,6 +222,7 @@ async function lanRoom() {
   });
   await guest.keyboard.press('Space');
   await dashed;
+  await guest.getByText(/^Dash · \d\.\ds$/).waitFor();
   await guest.waitForTimeout(450);
   await guest.keyboard.up('a');
   const after=await snapshot(host);

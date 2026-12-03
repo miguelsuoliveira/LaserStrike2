@@ -189,10 +189,15 @@ try {
     m.bot=()=>{};
     Object.assign(m.player,{x:200,y:350});
   });
+  await page.keyboard.press('Space');
+  await page.clock.runFor(50);
+  await expect('Dash · Ready');
+  assert.equal(await page.evaluate(()=>window.testCurrentMatch().player.x),200);
   await page.keyboard.down('KeyD');
   await page.keyboard.press('Space');
   await page.waitForFunction(()=>window.testCurrentMatch().player.dashCooldown>0);
   await page.keyboard.up('KeyD');
+  await page.getByText(/^Dash · \d\.\ds$/).waitFor();
   await page.evaluate(()=>{
     const m=window.testCurrentMatch();
     const target=m.actors.find(a=>a.team!==m.player.team && a.hp);

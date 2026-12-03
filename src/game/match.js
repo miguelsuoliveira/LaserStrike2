@@ -7,7 +7,7 @@ export const gear = [
   ['Vortex',3000,23,15,.27,365,'Steady pressure at midrange'],
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
   ['Shotgun',1500,16,5,.72,228,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
-  ['Laser',2500,6,5,.1,420,'Continuous beam with a self-recharging five-second charge',[0],true],
+  ['Laser',2500,6,5,.1,420,'Ricocheting beam with a self-recharging five-second charge',[0],true],
 ].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false]) =>
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
 
@@ -20,10 +20,7 @@ const weaponPreferences=[
 
 export function shotPaths(actor,angle,item,arena) {
   const range=weaponRange(actor,item);
-  return item.pelletAngles.map(offset=>{
-    const path=laserPath(actor.x,actor.y,angle+offset,range,arena);
-    return item.beam ? path.slice(0,2) : path;
-  });
+  return item.pelletAngles.map(offset=>laserPath(actor.x,actor.y,angle+offset,range,arena));
 }
 
 export const powerUps=['damage','speed','health'];
@@ -656,7 +653,7 @@ export class Match {
     const canReach = (from,to) => distance(from,to)<weaponRange(from);
     const duel=a.plantDuel;
     const duelVisible=duel?.hp && visible(a,duel,this.arena);
-    const duelBank=duel?.hp && !duelVisible && !gear[a.item].beam ? bankShot(a,duel,weaponRange(a),this.arena) : null;
+    const duelBank=duel?.hp && !duelVisible ? bankShot(a,duel,weaponRange(a),this.arena) : null;
     if (duel && (!duel.hp || (duelBank===null &&
         (!duelVisible || (!canReach(a,duel) && !canReach(duel,a)))))) {
       a.plantDuel=null;
@@ -730,7 +727,7 @@ export class Match {
       let threat = a.plantDuel || this.actors.filter(b=>b.hp && b.team!==a.team && (canReach(a,b) || canReach(b,a)) && visible(a,b,this.arena))
         .sort((left,right)=>distance(a,left)-distance(a,right))[0];
       let bank=duelBank;
-      if (!threat && !gear[a.item].beam) {
+      if (!threat) {
         const rivals=this.actors.filter(b=>b.hp && b.team!==a.team && canReach(a,b))
           .sort((left,right)=>distance(a,left)-distance(a,right));
         for (const rival of rivals) {
@@ -796,9 +793,8 @@ export class Match {
     const linedUp=inRange && a.reaction<=0 && Math.abs(angleDelta(a.angle,desired))<(bank===null ? .32 : .06);
     if (beamGun) {
       if (a.beamRest && a.ammo>=1) a.beamRest=false;
-      const engaged=threat && canReach(a,threat);
       // Keep the beam live while turning, with a short sweep after losing sight.
-      a.beamSweep=engaged && (tracking || linedUp) ? .18 : Math.max(0,a.beamSweep-dt);
+      a.beamSweep=inRange && (tracking || linedUp) ? .18 : Math.max(0,a.beamSweep-dt);
       if (!a.beamRest && a.ammo>0 && a.beamSweep>0) this.fireBeam(a,a.angle,dt);
       if (!a.ammo) a.beamRest=true;
     } else if (linedUp) {

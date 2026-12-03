@@ -528,12 +528,13 @@ for (const covered of [false,true]) {
   const points=laserPath(100,100,Math.PI/4,315,m.arena);
   assert.ok(Math.abs(points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)-315)<1e-5);
 }
-{
+for (const item of [0,gear.findIndex(weapon=>weapon.beam)]) {
   const m=make(1);
   active(m);
   const [target,bot]=m.actors;
   m.arena={...m.arena,walls:[[170,70,20,80]]};
-  Object.assign(bot,{x:100,y:100,angle:-Math.atan2(200,150),plan:0});
+  Object.assign(bot,{x:100,y:100,angle:-Math.atan2(200,150),plan:0,item});
+  bot.ammo=magazineCapacity(bot);
   Object.assign(target,{x:250,y:100});
   m.random=()=>.5;
   m.bot(bot,.1);
@@ -541,7 +542,7 @@ for (const covered of [false,true]) {
   assert.equal(bot.banking,true);
   bot.reaction=0;
   m.bot(bot,.1);
-  assert.equal(target.hp,100-weaponDamage(bot,gear[0]));
+  assert.equal(target.hp,100-weaponDamage(bot,gear[item]));
   assert.equal(m.traces.at(-1).points[1].y,0);
 }
 {
@@ -758,7 +759,7 @@ for (const planted of [false,true]) {
 }
 {
   const m=make(3);
-  const player=m.player, target=m.actors[3], blocked=m.actors[4];
+  const player=m.player, target=m.actors[3], blocked=m.actors[4], reflected=m.actors[5];
   m.arena={...m.arena,walls:[[250,300,30,100]]};
   const item=gear.findIndex(weapon=>weapon.name==='Laser');
   assert.equal(gear[item].cost,2500);
@@ -769,18 +770,21 @@ for (const planted of [false,true]) {
   Object.assign(player,{x:100,y:350});
   Object.assign(target,{x:170,y:350,hp:350});
   Object.assign(blocked,{x:330,y:350});
+  Object.assign(reflected,{x:50,y:350,hp:350});
   const fire={...idle,x:400,y:350,fire:true};
   m.step(.05,fire);
   assert.equal(target.hp,350);
   m.step(.05,fire);
   assert.equal(target.hp,344);
+  assert.equal(reflected.hp,344);
   for (let i=0;i<98;i++) m.step(.05,fire);
   assert.equal(player.ammo,0);
   assert.equal(target.hp,50);
+  assert.equal(reflected.hp,50);
   assert.equal(blocked.hp,100);
   const trace=m.traces.find(shot=>shot.beam);
-  assert.equal(trace.points.length,2);
-  assert.equal(trace.points.at(-1).x,250);
+  assert.equal(trace.points[1].x,250);
+  assert.ok(trace.points.length>2);
   m.step(.5,fire);
   assert.equal(player.ammo,0);
   for (let i=0;i<20;i++) m.step(.05,idle);

@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './ma
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { paint } from './arena-art.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 
@@ -58,7 +58,7 @@ function shop() {
     <div class="shop">${equipmentByPrice.map(({item,index:i})=>{
       const owned=i===p.item, blocked=owned||p.bought||p.credits<item.cost||p.ready;
       return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per ${damageUnit(p,item)} · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
-    }).join('')}</div><div class="actions">${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true)}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
+    }).join('')}</div><div class="actions">${sellWeaponButton(p,p.ready)}${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true)}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
 }
 
 function display() {
@@ -143,6 +143,7 @@ overlay.addEventListener('click',event=>{
   if (action.startsWith('team-')) start(Number(action.at(-1)));
   if (action.startsWith('power-')) match.setPowerUp(match.player,action.slice(6));
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
+  if (action==='sell') match.sell(match.player);
   display();
 });
 watchCharacterLook(saved=>{look=saved;display();});

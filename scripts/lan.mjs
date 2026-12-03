@@ -106,9 +106,9 @@ function snapshot(room, client, compact=false) {
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
   base.match={serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:m.actors[slot].feedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
-    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look,beamFired,hitSlow})=>
+    actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow})=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
-        angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look,beamFired,hitSlow})),
+        angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow})),
     traces:m.traces, dashes:m.dashes, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
   if (compact && internetMode && m.phase==='active') {
@@ -266,10 +266,16 @@ function api(path, data) {
   } else if (path==='ready') {
     if (room.pausedBy || room.match?.phase!=='buy') fail('The buy phase is closed.',409);
     if (!room.match.markReady(room.match.actors[client.seats[0].slot])) fail('Choose a power-up.');
-  } else if (path==='buy') {
+  } else if (path==='buy' || path==='sell') {
     const seat=Number.isInteger(data.seat) && client.seats[data.seat];
-    if (room.pausedBy || !room.match || !seat || !Number.isInteger(data.item)) fail('Invalid purchase.');
-    room.match.buy(room.match.actors[seat.slot],data.item);
+    if (room.pausedBy || !room.match || !seat) fail('Equipment is unavailable.');
+    const actor=room.match.actors[seat.slot];
+    if (path==='sell') {
+      if (!room.match.sell(actor)) fail('Only a weapon bought in this buy phase can be sold.',409);
+    } else {
+      if (!Number.isInteger(data.item)) fail('Invalid purchase.');
+      room.match.buy(actor,data.item);
+    }
   } else fail('Unknown room action.',404);
   return snapshot(room,client,path==='sync' && data.compact===true);
 }

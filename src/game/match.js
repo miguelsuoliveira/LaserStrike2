@@ -206,7 +206,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
+        bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
@@ -269,11 +269,23 @@ export class Match {
     if (!gear[item] || this.phase !== 'buy' || !actor.hp || actor.bought || actor.ready ||
       actor.item === item || actor.credits < gear[item].cost) return false;
     actor.credits -= gear[item].cost;
+    if (this.humans.has(actor)) actor.previousItem=actor.item;
     actor.item = item;
     actor.ammo = magazineCapacity(actor);
     actor.bought = true;
     if (actor===this.player) this.onSound?.('buy');
     if (this.humans.has(actor)) this.onNetworkSound?.('buy',actor);
+    return true;
+  }
+
+  sell(actor) {
+    if (this.phase!=='buy' || !this.humans.has(actor) || !actor.hp || actor.ready ||
+        !actor.bought || actor.previousItem==null) return false;
+    actor.credits+=gear[actor.item].cost;
+    actor.item=actor.previousItem;
+    actor.ammo=magazineCapacity(actor);
+    actor.previousItem=null;
+    actor.bought=false;
     return true;
   }
 

@@ -70,6 +70,14 @@ try {
   assert.ok(await page.locator('[data-action="item-0"]').isDisabled());
   assert.ok(await page.locator('[data-action="item-1"]').isDisabled());
   await expect('OWNED');
+  const sell=page.locator('[data-action=sell]');
+  assert.ok(await sell.isDisabled());
+  await page.evaluate(()=>{window.testCurrentMatch().player.credits=1000;});
+  await page.locator('[data-action=item-1]').click();
+  await page.getByRole('button',{name:'Sell Ripple · 1,000 CR'}).click();
+  await expect('1,000 credits · One purchase per round');
+  assert.ok(await sell.isDisabled());
+  assert.equal(await page.locator('[data-action=item-0] b').textContent(),'OWNED');
   await page.getByRole('button',{name:'Sound effects on',exact:true}).click();
   await page.getByRole('button',{name:'Sound effects off',exact:true}).click();
   await expect('Equipment');

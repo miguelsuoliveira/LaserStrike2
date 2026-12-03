@@ -138,6 +138,7 @@ async function lanRoom() {
   await host.getByText('Nova · Liberals',{exact:true}).waitFor();
   await button(host,'Start match').click();
   await host.getByText('Ada · 0 CR',{exact:true}).waitFor();
+  assert.ok(await host.getByRole('button',{name:'Sell',exact:true}).isDisabled());
   await guest.getByText('Rowan <LAN> · 0 CR',{exact:true}).waitFor();
   await button(guest,'Music on').click();
   await button(guest,'Music off').waitFor();

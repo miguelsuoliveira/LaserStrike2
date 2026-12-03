@@ -8,7 +8,7 @@ import { width,height,sides,colors,arenaFor } from './arena.js';
 import { paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -170,7 +170,7 @@ function shop() {
   return panel('Equipment',`<p class="tagline">${state.ready} / ${state.players.length} ready</p>${state.seats.map((slot,index)=>{
     const actor=view.actors[slot];
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${equipmentByPrice.map(({item,index:i})=>`
-      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</button>`).join('')}</div>`;
+      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</button>`).join('')}</div>${sellWeaponButton(actor,state.isReady,`sell-${index}`)}`;
   }).join('')}<div class="actions">${state.isReady?'':choosingPower?'<button disabled>Start</button>':button('Start','ready','primary')}</div>`,
   view.round===1 ? powerUpPicker(view.player) : '');
 }
@@ -399,6 +399,7 @@ overlay.addEventListener('click',event=>{
     const [,seat,item]=action.split('-');
     act('buy',{seat:Number(seat),item:Number(item)});
   }
+  if (action.startsWith('sell-')) act('sell',{seat:Number(action.slice(5))});
 });
 const gameplayKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space']);
 addEventListener('keydown',event=>{

@@ -17,6 +17,33 @@ const next=m=>advance(m,m.time);
 
 {
   const m=make(1);
+  const p=m.player;
+  p.credits=3000;
+  assert.equal(m.sell(p),false);
+  assert.ok(m.buy(p,1));
+  assert.equal(p.credits,2000);
+  assert.ok(m.sell(p));
+  assert.equal(p.credits,3000);
+  assert.equal(p.item,0);
+  assert.equal(p.ammo,magazineCapacity(p));
+  assert.equal(m.sell(p),false);
+  assert.ok(m.buy(p,2));
+  m.setPowerUp(p,'damage');
+  m.markReady(p);
+  assert.equal(m.sell(p),false);
+  advance(m,0);
+  assert.equal(m.sell(p),false);
+  m.finish(p.team,'Team eliminated');
+  next(m);
+  assert.equal(p.item,2);
+  assert.equal(m.sell(p),false);
+  assert.ok(m.buy(p,1));
+  assert.ok(m.sell(p));
+  assert.equal(p.item,2);
+}
+
+{
+  const m=make(1);
   active(m);
   m.arena={...m.arena,walls:[[260,175,20,50]]};
   const player=m.player;

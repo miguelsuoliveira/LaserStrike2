@@ -4,6 +4,11 @@ import { arenas,sides } from './arena.js';
 
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
 
+export function sellWeaponButton(actor,ready,action='sell') {
+  const canSell=actor.bought && actor.previousItem!=null && !ready;
+  return `<button class="sell-weapon" data-action="${action}" ${canSell?'':'disabled'}>${canSell?`Sell ${gear[actor.item].name} · ${gear[actor.item].cost.toLocaleString()} CR`:'Sell'}</button>`;
+}
+
 const powerUpLabels={
   damage:{name:'Destroyer',description:'1.5x dmg · 1.25x firerate'},
   speed:{name:'Speedster',description:'1.5x speed · 1.25x reload+defuse/plant'},

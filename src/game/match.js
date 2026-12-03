@@ -42,8 +42,8 @@ export const hitFlashDuration=.36;
 export const movementSpeed=actor=>boostedSpeed(actor)*(actor.hitSlow>0 ? .5 : 1);
 export const dashCooldown=1.5, dashEffectDuration=.36;
 const dashDistance=88;
-export const roundDuration=120;
-export const relayDuration=30;
+export const roundDuration=90;
+export const relayDuration=15;
 
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);

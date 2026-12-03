@@ -126,7 +126,7 @@ assert.ok(route({x:spawn[0][0],y:360},sites[0]).length);
   assert.equal(m.buy(p,1),false);
   assert.equal(p.credits,2000);
   active(m);
-  assert.equal(m.time,120);
+  assert.equal(m.time,90);
   assert.equal(m.buy(ally,1),false);
   m.hit(p,ally,40);
   assert.equal(ally.hp,100);
@@ -168,7 +168,7 @@ assert.ok(route({x:spawn[0][0],y:360},sites[0]).length);
   assert.equal(m.objectiveAction(),null);
   assert.equal(m.useLabel(m.player),'Plant');
   m.interact(m.player,5);
-  assert.equal(o.clock,30);
+  assert.equal(o.clock,15);
   const defender=m.actors[1];
   Object.assign(defender,sites[0]);
   assert.equal(m.useLabel(defender),'Defuse');
@@ -192,13 +192,17 @@ assert.ok(route({x:spawn[0][0],y:360},sites[0]).length);
   active(m);
   Object.assign(m.player,sites[1]);
   m.interact(m.player,5);
-  advance(m,30);
+  advance(m,14);
+  assert.equal(m.phase,'active');
+  advance(m,1);
   assert.equal(m.reason,'Relay transmitted');
 }
 {
   const m=make(1);
   active(m);
-  advance(m,120);
+  advance(m,89);
+  assert.equal(m.phase,'active');
+  advance(m,1);
   assert.equal(m.reason,'Time expired');
 }
 for(const draw of [false,true]) {

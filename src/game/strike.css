@@ -53,6 +53,8 @@ button:disabled{color:#84908f;background:#202829;cursor:default}
 .sell-weapon:disabled{color:#85818a;background:#17171b;border-color:#333038}
 .match-guide>p{max-width:48ch;color:#dce7e7;line-height:1.55}
 .match-guide .actions{align-items:center;justify-content:space-between}
+.match-guide .side-switch-actions{justify-content:flex-end}
+.guide-screenshot{display:block;width:min(100%,360px,68dvh);height:auto;border:1px solid #58737b;border-radius:6px;margin:12px 0}
 .panel-heading:has(.guide-skip){display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .guide-skip{flex:none;padding:6px 12px;font-size:.8rem}
 .guide-progress{color:#a7bbbb;font-size:.85rem;font-variant-numeric:tabular-nums}

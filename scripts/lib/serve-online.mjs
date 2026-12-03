@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const types = {html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
+const types = {html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',jpg:'image/jpeg'};
 
 export async function serveOnline(port, roomApi) {
   const root=resolve('dist');
@@ -23,10 +23,11 @@ export async function serveOnline(port, roomApi) {
       res.end(req.method==='HEAD' ? undefined : path==='/lan.html' ? lobby : index);
       return;
     }
-    if (/^\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/.test(path)) {
+    const guideImage=/^\/assets\/images\/relay-(planting|defusing)\.jpg$/.test(path);
+    if (guideImage || /^\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/.test(path)) {
       try {
         const file=await readFile(resolve(root,path.slice(1)));
-        res.writeHead(200,{'Content-Type':types[path.split('.').at(-1)],'Cache-Control':'public, max-age=31536000, immutable'});
+        res.writeHead(200,{'Content-Type':types[path.split('.').at(-1)],'Cache-Control':guideImage?'no-cache':'public, max-age=31536000, immutable'});
         res.end(req.method==='HEAD' ? undefined : file);
         return;
       } catch {}

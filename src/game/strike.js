@@ -9,7 +9,7 @@ import { paint } from './arena-art.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
-import { matchGuide } from './match-guide.js';
+import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
 document.documentElement.style.setProperty('--liberals',colors[0]);
 document.documentElement.style.setProperty('--counter-liberals',colors[1]);
@@ -34,7 +34,7 @@ let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
 let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
-let guideStep=null, guideLayout;
+let guideStep=null, guideLayout, switchGuideDismissed=false;
 const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='', headingAside='') =>
   `<section class="panel${extraClass?' '+extraClass:''}"><div class="kicker">${kicker}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${body}</section>`;
 const btn=(label,action,primary=false)=>`<button data-action="${action}" ${primary?'class="primary"':''}>${label}</button>`;
@@ -82,6 +82,10 @@ ${touch.settingsMarkup()}
       const {title,body,skip}=matchGuide(match.player.team,match.attack,guideStep,guideLayout);
       html=shell(title,body,`${sides[match.player.team]} · MATCH OBJECTIVES`,'',skip);
     }
+    else if (!switchGuideDismissed && isSideSwitchGuide(match)) {
+      const {title,body}=sideSwitchGuide(match,touch.guideLayout());
+      html=shell(title,body,'HALFTIME · ROLES SWITCH');
+    }
     else if (match.phase==='buy') html=shop();
     else if (match.phase==='halftime' || match.phase==='result') {
       const elimination = match.reason==='Opposing team eliminated';
@@ -119,6 +123,7 @@ function start(side) {
   match.player.look=look;
   match.onSound=audio.play;
   guideStep=0;
+  switchGuideDismissed=false;
   guideLayout=touch.guideLayout();
   paused=false; keys.clear(); fire=false; screen='match';
 }
@@ -145,6 +150,7 @@ overlay.addEventListener('click',event=>{
   if (action==='guide-next') guideStep++;
   if (action==='guide-back') guideStep=Math.max(0,guideStep-1);
   if (action==='guide-end' || action==='guide-skip') guideStep=null;
+  if (action==='switch-continue') switchGuideDismissed=true;
   if (action==='ready') {
     if (!match.markReady(match.player)) {overlay.querySelector('[data-action=power-damage]')?.focus();return;}
     touch.enterFullscreen();

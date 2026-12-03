@@ -10,7 +10,7 @@ import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
-import { matchGuide } from './match-guide.js';
+import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
 const mini=document.querySelector('#map'), miniContext=mini.getContext('2d');
@@ -38,7 +38,8 @@ let pendingJoin=null, joinTimer;
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
 const guideKey='laser-strike-finished-guide';
-let guideMatch,guideStep=null,guideLayout;
+const switchGuideKey='laser-strike-finished-switch-guide';
+let guideMatch,guideStep=null,guideLayout,switchGuideDismissed=false;
 let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashRequest=null;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
@@ -120,7 +121,11 @@ function accept(next) {
   if (guideMatch!==snapshot.id) {
     guideMatch=snapshot.id;
     let completed=false;
-    try {completed=sessionStorage.getItem(guideKey)===guideMatch;} catch {}
+    switchGuideDismissed=false;
+    try {
+      completed=sessionStorage.getItem(guideKey)===guideMatch;
+      switchGuideDismissed=sessionStorage.getItem(switchGuideKey)===guideMatch;
+    } catch {}
     guideStep=completed ? null : 0;
     guideLayout=touch.guideLayout();
   }
@@ -232,6 +237,10 @@ function display() {
   else if (guideStep!==null) {
     const {title,body,skip}=matchGuide(view.player.team,view.attack,guideStep,guideLayout);
     html=panel(title,body,skip);
+  }
+  else if (!switchGuideDismissed && isSideSwitchGuide(view) && (view.phase==='halftime' || !state.isReady)) {
+    const {title,body}=sideSwitchGuide(view,touch.guideLayout());
+    html=panel(title,body);
   }
   else if (view.phase==='buy') html=shop();
   else if (view.phase==='results') html=panel(view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win',
@@ -403,6 +412,12 @@ overlay.addEventListener('click',event=>{
   if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
+  if (action==='switch-continue') {
+    switchGuideDismissed=true;
+    try {sessionStorage.setItem(switchGuideKey,guideMatch);} catch {}
+    display();
+    return;
+  }
   if (action==='guide-next' || action==='guide-back' || action==='guide-end' || action==='guide-skip') {
     if (action==='guide-next') guideStep++;
     else if (action==='guide-back') guideStep=Math.max(0,guideStep-1);

@@ -11,6 +11,7 @@ const url = process.env.STRIKE_TEST_URL || 'http://localhost:5173/';
 const expect = (text) => page.getByText(text,{exact:true}).waitFor();
 async function finishGuide(objective,rival) {
   await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  await checkGuideImage(objective);
   assert.equal(await page.getByRole('heading',{name:'Equipment'}).count(),0);
   const next=page.getByRole('button',{name:'Next',exact:true});
   const back=page.getByRole('button',{name:'Back',exact:true});
@@ -26,6 +27,28 @@ async function finishGuide(objective,rival) {
   await back.click();
   await next.click();
   await page.getByRole('button',{name:'End',exact:true}).click();
+  await expect('Equipment');
+}
+async function checkGuideImage(objective) {
+  const action=objective.includes('Plant') || objective.includes('plant') ? 'planting' : 'defusing';
+  const image=page.getByRole('img',{name:new RegExp('Player '+action)});
+  await image.waitFor();
+  await page.waitForFunction(()=>document.querySelector('.guide-screenshot')?.naturalWidth===720);
+}
+async function finishHalftime(objective) {
+  await page.evaluate(()=>{
+    const m=window.testCurrentMatch();
+    m.round=m.roundsBeforeSwitch;
+    m.phase='active';
+    m.finish(0,'Opposing team eliminated');
+  });
+  await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  await checkGuideImage(objective);
+  const next=page.getByRole('button',{name:'Continue',exact:true});
+  assert.ok(await next.isDisabled());
+  await page.clock.runFor(5200);
+  await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  await next.click();
   await expect('Equipment');
 }
 try {
@@ -143,6 +166,7 @@ try {
   await page.getByRole('button',{name:'Skip',exact:true}).click();
   await expect('Equipment');
   await expect('ROUND 1 / 10');
+  await finishHalftime('Now you plant the bomb');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Main menu'}).click();
   await page.getByRole('button',{name:'Play',exact:true}).click();
@@ -162,6 +186,7 @@ try {
   });
   await expect('Your team won');
   await page.clock.runFor(3100);
+  await finishHalftime('Now you defuse the bomb');
   await page.evaluate(()=>{
     const m=window.testCurrentMatch();
     m.phase='active';

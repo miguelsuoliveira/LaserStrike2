@@ -30,6 +30,7 @@ const label=(page,value)=>page.getByLabel(value);
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 async function finishGuide(page,objective,mobile=false) {
   await page.getByRole('heading',{name:objective,exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('.guide-screenshot')?.naturalWidth===720);
   assert.equal(await page.getByRole('heading',{name:'Equipment'}).count(),0);
   const next=button(page,'Next');
   await next.click();

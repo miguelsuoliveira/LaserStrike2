@@ -767,13 +767,13 @@ for (const planted of [false,true]) {
   active(m);
   m.bot=()=>{};
   Object.assign(player,{x:100,y:350});
-  Object.assign(target,{x:170,y:350,hp:250});
+  Object.assign(target,{x:170,y:350,hp:350});
   Object.assign(blocked,{x:330,y:350});
   const fire={...idle,x:400,y:350,fire:true};
   m.step(.05,fire);
-  assert.equal(target.hp,250);
+  assert.equal(target.hp,350);
   m.step(.05,fire);
-  assert.equal(target.hp,246);
+  assert.equal(target.hp,344);
   for (let i=0;i<98;i++) m.step(.05,fire);
   assert.equal(player.ammo,0);
   assert.equal(target.hp,50);
@@ -786,7 +786,7 @@ for (const planted of [false,true]) {
   for (let i=0;i<20;i++) m.step(.05,idle);
   assert.ok(Math.abs(player.ammo-1)<1e-8);
   m.step(.1,fire);
-  assert.equal(target.hp,46);
+  assert.equal(target.hp,44);
   for (let i=0;i<100;i++) m.step(.05,idle);
   assert.equal(player.ammo,5);
 }
@@ -894,7 +894,7 @@ for (const planted of [false,true]) {
   m.step(.05,firing);
   assert.equal(target.hp,34);
   m.step(.031,firing);
-  assert.equal(target.hp,28);
+  assert.equal(target.hp,25);
 }
 {
   const m=make(1);

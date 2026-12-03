@@ -40,7 +40,7 @@ const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
 export const hitFlashDuration=.36;
 export const movementSpeed=actor=>boostedSpeed(actor)*(actor.hitSlow>0 ? .5 : 1);
-export const dashCooldown=2, dashEffectDuration=.36;
+export const dashCooldown=1.5, dashEffectDuration=.36;
 const dashDistance=88;
 export const roundDuration=120;
 export const relayDuration=30;

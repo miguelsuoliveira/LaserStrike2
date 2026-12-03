@@ -143,14 +143,17 @@ function accept(next) {
     if (sound.id<=lastSound) continue;
     lastSound=sound.id;
     if (internetMode && sound.name==='shot' && sound.actor===id) continue;
-    const remoteShot=['shot','beam','reload','dash'].includes(sound.name) && sound.actor!==id;
+    const remoteShot=['shot','burst-shot','beam','reload','dash'].includes(sound.name) && sound.actor!==id;
     const remoteImpact=(sound.name==='hit' || sound.name==='eliminate') && sound.actor!==id && sound.source!==id;
     const gap=remoteShot || remoteImpact ? Math.hypot(sound.x-actors[id].x,sound.y-actors[id].y) : 0;
     const volume=remoteShot ? Math.max(0,.55-gap/1100) : remoteImpact ? Math.max(0,.65-gap/850) : 1;
-    audio.play(sound.name,{bot:remoteShot && (sound.name==='shot' || sound.name==='beam'),volume,weapon:sound.weapon});
+    audio.play(sound.name==='burst-shot' ? 'shot' : sound.name,{bot:remoteShot && (sound.name==='shot' || sound.name==='beam'),volume,weapon:sound.weapon});
   }
   view=Object.assign(Object.create(Match.prototype),snapshot,{
-    arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ? snapshot.traces.filter(trace=>trace.shooter!==id) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
+    arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ? snapshot.traces.flatMap(trace=>{
+      if (trace.shooter!==id || trace.burstFollowup) return [trace];
+      return trace.zaps ? [{...trace,zapOnly:true}] : [];
+    }) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
     objective:{...objective,actor:actors[objective.actor],carrier:actors[objective.carrier]},
   });
   motion.receive(view);

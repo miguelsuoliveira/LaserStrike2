@@ -9,6 +9,7 @@ const profiles=[
   {kick:5.5,tilt:.21,muzzle:13,mag:3,depth:6,reloadTilt:.42,feed:[-3,11],color:'#ffa172'},
   {kick:6.5,tilt:.27,muzzle:12,mag:3,depth:3,reloadTilt:-.32,color:'#f5e8ff'},
   {kick:.55,tilt:.015,muzzle:14,mag:0,depth:0,reloadTilt:0,color:'#ff8ae4'},
+  {kick:4.2,tilt:.12,muzzle:15,mag:0,depth:6,reloadTilt:-.28,feed:[-6,10],color:'#85c9ff'},
 ];
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));

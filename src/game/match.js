@@ -8,8 +8,9 @@ export const gear = [
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
   ['Shotgun',1500,16,5,.72,228,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
   ['Laser',2500,6,5,.1,420,'Ricocheting beam with a self-recharging five-second charge',[0],true],
-].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false]) =>
-  ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam}));
+  ['Chain',5000,50,5,.5,1500,'Two-pulse burst · wall bounces zap nearby enemies for 25 HP',[0],false,25],
+].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false,zapDamage=0]) =>
+  ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam,zapDamage}));
 
 const weaponPreferences=[
   item=>item.damage,
@@ -205,7 +206,7 @@ export class Match {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
-        travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0,
+        travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
@@ -367,7 +368,7 @@ export class Match {
   }
 
   reload(a) {
-    if (!gear[a.item].beam && !a.reload && a.ammo < magazineCapacity(a)) {
+    if (!gear[a.item].beam && !a.reload && !a.chainFollowup && a.ammo < magazineCapacity(a)) {
       a.reload = reloadDuration(a);
       this.reloadSound(a);
     }
@@ -405,16 +406,23 @@ export class Match {
     if (!a.ammo) return this.reload(a);
     const item = gear[a.item];
     a.ammo--;
-    const bot = a!==this.player;
-    this.onSound?.('shot',{weapon:a.item,bot,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
-    this.onNetworkSound?.('shot',a);
     a.cooldown = shotInterval(a,item);
+    if (item.zapDamage) a.chainFollowup={angle,time:.08};
+    this.firePulse(a,angle,rewind);
+    if (!a.ammo && !a.chainFollowup) this.reload(a);
+  }
+
+  firePulse(a,angle,rewind,burstFollowup=false) {
+    const item=gear[a.item], damage=weaponDamage(a,item);
+    const bot = a!==this.player;
+    this.onSound?.('shot',{weapon:a.item,bot:bot && !burstFollowup,volume:bot ? Math.max(0,.55-distance(a,this.player)/1100) : 1});
+    this.onNetworkSound?.(burstFollowup?'burst-shot':'shot',a);
     const shooter=this.actors.indexOf(a);
     for (const points of shotPaths(a,angle,item,this.arena)) {
-      this.hitAlongPath(a,points,weaponDamage(a,item),rewind);
-      this.traces.push({points,team:a.team,shooter,weapon:a.item,life:.12,pellet:item.pelletAngles.length>1});
+      const hits=this.hitAlongPath(a,points,damage,rewind);
+      const zaps=item.zapDamage ? this.zapWallContacts(a,points,damage*item.zapDamage/item.damage,hits,rewind) : undefined;
+      this.traces.push({points,team:a.team,shooter,weapon:a.item,life:.12,pellet:item.pelletAngles.length>1,zaps,burstFollowup:burstFollowup || undefined});
     }
-    if (!a.ammo) this.reload(a);
   }
 
   fireBeam(a,angle,dt,rewind) {
@@ -470,6 +478,32 @@ export class Match {
         this.hit(a,b,damage);
       }
     }
+    return hitActors;
+  }
+
+  zapWallContacts(shooter,points,damage,hits,rewind) {
+    const zaps=[];
+    for (let i=1;i<points.length-1;i++) {
+      const impact=points[i], exit=points[i+1];
+      const length=distance(impact,exit);
+      if (length<.1) continue;
+      const from={x:impact.x+(exit.x-impact.x)*.1/length,y:impact.y+(exit.y-impact.y)*.1/length};
+      let victim, endpoint, nearest=72;
+      for (const [index,actor] of this.actors.entries()) {
+        if (!actor.hp || actor.team===shooter.team || hits.has(actor)) continue;
+        const pose=rewind?.[index] || actor;
+        const gap=distance(impact,pose);
+        if (gap>=nearest || !visible(from,pose,this.arena)) continue;
+        victim=actor;
+        endpoint={x:pose.x,y:pose.y};
+        nearest=gap;
+      }
+      if (!victim) continue;
+      hits.add(victim);
+      this.hit(shooter,victim,damage);
+      zaps.push([impact,endpoint]);
+    }
+    return zaps.length ? zaps : undefined;
   }
 
   droppedWeapon(actor) {
@@ -499,6 +533,7 @@ export class Match {
     if (index<0) return false;
     this.weaponDrops[index]=this.droppedWeapon(actor);
     actor.item=drop.item;
+    actor.chainFollowup=null;
     actor.ammo=Math.min(drop.ammo,magazineCapacity(actor));
     actor.reload=actor.beamTime=actor.beamSound=actor.beamSweep=0;
     actor.beamRest=false;
@@ -896,6 +931,12 @@ export class Match {
     for (const a of this.actors) {
       if (!a.hp || this.phase!=='active') continue;
       a.cooldown = Math.max(0,a.cooldown-dt);
+      if (a.chainFollowup && (a.chainFollowup.time-=dt)<=1e-8) {
+        const {angle}=a.chainFollowup;
+        a.chainFollowup=null;
+        if (o.actor!==a) this.firePulse(a,angle,undefined,true);
+        if (!a.ammo) this.reload(a);
+      }
       a.dashCooldown=Math.max(0,a.dashCooldown-dt);
       a.reaction -= dt;
       a.beamFired=false;

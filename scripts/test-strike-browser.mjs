@@ -60,9 +60,17 @@ async function finishHalftime(objective) {
 try {
   await page.addInitScript(()=>{
     window.testAudioStarts=0;
+    window.testAudioPitches=[];
+    const pitches=new WeakMap();
+    const setValueAtTime=AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime=function(value,...args) {
+      pitches.set(this,value);
+      return setValueAtTime.call(this,value,...args);
+    };
     const start=OscillatorNode.prototype.start;
     OscillatorNode.prototype.start=function(...args) {
       window.testAudioStarts++;
+      window.testAudioPitches.push(pitches.get(this.frequency));
       return start.apply(this,args);
     };
   });
@@ -114,7 +122,7 @@ try {
   await finishGuide('Defuse the bomb','Eliminate the Liberals');
   await expect('CL · 10 LIVE');
   const damageLabels = await page.locator('.shop small').allTextContents();
-  assert.deepEqual(damageLabels.map(label=>label.split(' · ')[0]),['22 HP per hit','16 HP per hit','16 HP per pellet','34 HP per hit','6 HP per 0.1s','23 HP per hit','30 HP per hit']);
+  assert.deepEqual(damageLabels.map(label=>label.split(' · ')[0]),['22 HP per hit','16 HP per hit','16 HP per pellet','34 HP per hit','6 HP per 0.1s','23 HP per hit','30 HP per hit','50 HP per hit']);
   assert.ok(await page.locator('[data-action="item-0"]').isDisabled());
   assert.ok(await page.locator('[data-action="item-1"]').isDisabled());
   await expect('OWNED');
@@ -146,11 +154,12 @@ try {
   await page.waitForFunction(()=>document.querySelector('.power-up-attention').getAnimations().some(animation=>animation.playState==='running'));
   await expect('Equipment');
   await page.locator('[data-action=power-damage]').click();
-  const beforeBell=await page.evaluate(()=>window.testAudioStarts);
+  const beforeBell=await page.evaluate(()=>window.testAudioPitches.length);
   await page.getByRole('button',{name:'Start',exact:true}).click();
   await page.clock.runFor(1100);
   await expect('ACTIVE');
-  assert.equal(await page.evaluate(()=>window.testAudioStarts)-beforeBell,3);
+  const roundCues=await page.evaluate(index=>window.testAudioPitches.slice(index),beforeBell);
+  assert.deepEqual(roundCues.filter(pitch=>[920,735,1475,2138].includes(pitch)),[920,735,1475,2138]);
   if (process.env.STRIKE_SCREENSHOT) await page.screenshot({path:process.env.STRIKE_SCREENSHOT});
   await page.keyboard.down('w');
   await page.clock.runFor(400);

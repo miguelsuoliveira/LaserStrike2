@@ -193,7 +193,29 @@ const shotStyles={
   Vortex:{core:'#91ffd1',width:1.45,shape:'wave'},
   Nova:{core:'#ffc18e',width:3.1},
   Laser:{core:'#ffd2fb',width:2.6},
+  Chain:{core:'#bbdbff',width:2.1,dash:[12,7]},
 };
+
+function paintChainZaps(c,trace) {
+  c.globalAlpha=Math.min(1,trace.life*11);
+  for (const [from,to] of trace.zaps) {
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const length=Math.hypot(dx,dy) || 1;
+    c.beginPath();
+    c.moveTo(from.x,from.y);
+    for (let i=1;i<6;i++) {
+      const offset=(i%2 ? 1 : -1)*3.2;
+      c.lineTo(from.x+dx*i/6-dy/length*offset,from.y+dy*i/6+dx/length*offset);
+    }
+    c.lineTo(to.x,to.y);
+    c.strokeStyle='#5299ff';
+    c.lineWidth=4;
+    c.stroke();
+    c.strokeStyle='#ecf8ff';
+    c.lineWidth=1.35;
+    c.stroke();
+  }
+}
 
 function lineShot(c,points,shape) {
   c.beginPath();
@@ -285,9 +307,11 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   if (!match) return;
   const firing=new Map();
   for (const trace of match.traces) {
-    if (trace.life>0 && trace.shooter!==undefined) firing.set(trace.shooter,trace);
+    if (trace.life>0 && !trace.zapOnly && trace.shooter!==undefined) firing.set(trace.shooter,trace);
     c.save();
-    paintTagShot(c,trace,enhanced,high);
+    if (!trace.zapOnly) paintTagShot(c,trace,enhanced,high);
+    c.setLineDash([]);
+    if (trace.zaps) paintChainZaps(c,trace);
     c.restore();
   }
   const sinceStart=roundDuration-match.time;

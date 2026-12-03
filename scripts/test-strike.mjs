@@ -16,6 +16,43 @@ const active=m=>{
 const next=m=>advance(m,m.time);
 
 {
+  const m=make(4);
+  active(m);
+  m.bot=()=>{};
+  const player=m.player, [direct,arc,blocked,reflected]=m.actors.slice(4);
+  const item=gear.findIndex(weapon=>weapon.name==='Chain');
+  Object.assign(player,{x:100,y:350,item,ammo:1});
+  Object.assign(direct,{x:180,y:350,hp:150});
+  Object.assign(arc,{x:215,y:390,hp:150});
+  Object.assign(blocked,{x:290,y:370,hp:150});
+  Object.assign(reflected,{x:50,y:350,hp:150});
+  m.arena={...m.arena,walls:[[250,300,30,100]]};
+  assert.equal(gear[item].cost,5000);
+  m.fire(player,0);
+  assert.equal(direct.hp,100);
+  assert.equal(reflected.hp,100);
+  assert.equal(arc.hp,125);
+  assert.equal(blocked.hp,150);
+  assert.deepEqual(m.traces[0].zaps,[[{x:250,y:350},{x:215,y:390}]]);
+  assert.ok(m.traces[0].points.length>2);
+  assert.equal(player.reload,0);
+  advance(m,.04);
+  assert.equal(direct.hp,100);
+  advance(m,.04);
+  assert.equal(direct.hp,50);
+  assert.equal(arc.hp,100);
+  assert.equal(blocked.hp,150);
+  assert.ok(m.traces.at(-1).burstFollowup);
+  assert.ok(player.reload>0);
+
+  m.arena={...m.arena,walls:[]};
+  Object.assign(player,{x:50,y:350,ammo:1,reload:0,cooldown:0});
+  Object.assign(direct,{x:1150,y:350});
+  m.fire(player,0);
+  assert.equal(direct.hp,0);
+}
+
+{
   const m=make(1);
   const p=m.player;
   p.credits=3000;

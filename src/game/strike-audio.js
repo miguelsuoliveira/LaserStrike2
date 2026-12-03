@@ -45,6 +45,8 @@ const shotCues=[
   [[540,.13,'sawtooth',.09,220]],
   [[180,.14,'triangle',.29,58],[720,.08,'sine',.10,300]],
   [[510,.04,'triangle',.24,250,.01],[120,.16,'triangle',.27,45]],
+  [],
+  [[610,.08,'triangle',.22,180],[1500,.045,'sine',.10,350]],
 ];
 const reloadCues=[
   [[220,.07,'square',.12,120],[480,.07,'triangle',.2,710]],
@@ -54,6 +56,7 @@ const reloadCues=[
   [[135,.13,'triangle',.22,68],[350,.09,'square',.12,175]],
   [[1080,.05,'triangle',.15,550],[740,.055,'triangle',.18,340],[330,.09,'triangle',.16,115]],
   [[240,.32,'sine',.19,720],[510,.19,'triangle',.07,930]],
+  [[245,.075,'triangle',.17,105],[690,.11,'sine',.16,1320]],
 ];
 const stepCues={
   speed:[[170,.065,'sine',.09,93]],
@@ -62,6 +65,7 @@ const stepCues={
 };
 
 const cues = {
+  'ui-click': [[920,.032,'triangle',.11,305]],
   dash: [[215,.14,'triangle',.11,65],[510,.09,'sine',.065,230]],
   shot: [[470,.09,'triangle',.28,155]],
   beam: [[270,.25,'sine',.17,245]],
@@ -193,7 +197,7 @@ export function createStrikeAudio() {
   addEventListener('keydown',unlock,{capture:true});
   unlock();
 
-  return {
+  const audio={
     unlock,
     setMusic(value) {musicOn=value;configure();},
     setEffects(value) {effectsOn=value;configure();},
@@ -260,4 +264,15 @@ export function createStrikeAudio() {
       }
     },
   };
+  const holdControl='.touch-controls [data-key]:not([data-key="Escape"])';
+  document.addEventListener('pointerdown',event=>{
+    if (event.button===0 && event.target.closest(holdControl)) audio.play('ui-click');
+  },{capture:true});
+  document.addEventListener('click',event=>{
+    const control=event.target.closest('button:not(:disabled),a.lan-link');
+    if (!control || control.matches(holdControl)) return;
+    unlock();
+    audio.play('ui-click');
+  },{capture:true});
+  return audio;
 }

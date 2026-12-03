@@ -103,7 +103,7 @@ function snapshot(room, client, compact=false) {
   const actorIndex = actor => actor ? m.actors.indexOf(actor) : -1;
   const o=m.objective;
   const slot=client.seats[0].slot;
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (['shot','beam','reload','hit','eliminate','dash'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
+  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (['shot','burst-shot','beam','reload','hit','eliminate','dash'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;

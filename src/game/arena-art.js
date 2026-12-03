@@ -303,7 +303,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.restore(); continue;
     }
     const shot=firing.get(index);
-    paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null);
+    paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player);
     c.restore();
     if (!a.hp) continue;
     if (a===match.player || a===o.carrier) {
@@ -314,7 +314,13 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     const maxHp=a.maxHp ?? 100;
     if (a.hp<maxHp) {
       c.fillStyle='#181f28'; c.fillRect(a.x-12,a.y-21,24,3);
-      c.fillStyle=colors[a.team]; c.fillRect(a.x-12,a.y-21,24*a.hp/maxHp,3);
+      c.fillStyle=a===match.player && flash ? '#ff3949' : colors[a.team];
+      c.fillRect(a.x-12,a.y-21,24*a.hp/maxHp,3);
+      if (a===match.player && flash) {
+        c.strokeStyle='#ff7880';
+        c.lineWidth=1;
+        c.strokeRect(a.x-13,a.y-22,26,5);
+      }
     }
   }
   if (!mini) {

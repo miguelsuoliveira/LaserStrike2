@@ -38,7 +38,8 @@ export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' 
 export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? primaryBoost : 1);
 const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
-export const hitFlashDuration=.22;
+export const hitFlashDuration=.36;
+export const movementSpeed=actor=>boostedSpeed(actor)*(actor.hitSlow>0 ? .5 : 1);
 export const roundDuration=120;
 export const relayDuration=30;
 
@@ -202,7 +203,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%5;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
+        bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
@@ -297,6 +298,10 @@ export class Match {
     const dealt = Math.min(target.hp, damage);
     target.hp -= dealt;
     target.hitFlash=hitFlashDuration;
+    if (this.humans.has(target)) {
+      target.hitSlow=1;
+      target.speed=Math.min(target.speed,movementSpeed(target));
+    }
     if (target===this.player) this.onSound?.('hurt');
     if (this.humans.has(target)) this.onNetworkSound?.('hurt',target);
     from.damage += dealt;
@@ -758,7 +763,10 @@ export class Match {
   }
 
   step(dt, command, extraCommands = new Map()) {
-    for (const actor of this.actors) actor.hitFlash=Math.max(0,actor.hitFlash-dt);
+    for (const actor of this.actors) {
+      actor.hitFlash=Math.max(0,actor.hitFlash-dt);
+      actor.hitSlow=Math.max(0,actor.hitSlow-dt);
+    }
     this.announcement.time = Math.max(0,this.announcement.time-dt);
     this.announcement.flash = Math.max(0,this.announcement.flash-dt);
     if (this.phase==='results' || (this.phase==='buy' && !this.readyCountdown)) return;
@@ -808,7 +816,7 @@ export class Match {
           continue;
         }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
-        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? boostedSpeed(a) : 0)-a.speed)*Math.min(1,dt*16);
+        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? movementSpeed(a) : 0)-a.speed)*Math.min(1,dt*16);
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);

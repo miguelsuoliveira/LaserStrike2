@@ -104,7 +104,7 @@ function drawHud() {
   const hint=relayHint ? 'Hold E' : drop ? `E · Pick up ${gear[drop.item].name}` : '';
   const html=`<div class="topbar"><span class="a">LIB · ${alive[0]} LIVE</span><strong>${score()}</strong><span class="b">CL · ${alive[1]} LIVE</span><span>ROUND ${match.round} / ${match.roundLimit}</span>${match.phase==='buy'?'':`<span>${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}</span>`}<span>${match.phase.toUpperCase()}</span></div>
   <div class="objective">${objective}${hint?' · '+hint:''}${o.actor===p? `<progress value="${o.progress}" max="1"></progress>`:''}</div>
-  <div class="bottom"><b>${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b>${powerUpStatus(p)}</div>`;
+  <div class="bottom"><b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b>${powerUpStatus(p)}</div>`;
   if (html!==lastHud) { hud.innerHTML=html; lastHud=html; }
 }
 

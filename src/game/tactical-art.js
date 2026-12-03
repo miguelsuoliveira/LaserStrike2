@@ -104,7 +104,7 @@ const sprites=new Map();
 const motion=new WeakMap();
 const hitSprites=new WeakMap(), spawnSprites=new WeakMap();
 
-export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null) {
+export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false) {
   const previous=motion.get(actor);
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
   const step=moved<45 ? (previous?.step || 0)+moved : 0;
@@ -134,7 +134,7 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0,
       tint.fillRect(0,0,tinted.width,tinted.height);
       flashSprites.set(sprite,tinted);
     }
-    context.globalAlpha=hitFlash>0 ? .8*Math.min(1,hitFlash/hitFlashDuration) : spawnFlash;
+    context.globalAlpha=hitFlash>0 ? (local ? .98 : .72)*Math.sqrt(Math.min(1,hitFlash/hitFlashDuration)) : spawnFlash;
     context.drawImage(flashSprites.get(sprite),-size/2,-size/2,size,size);
   }
 }

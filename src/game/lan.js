@@ -36,12 +36,12 @@ let inviteBase, internetMode=false;
 let pendingJoin=null, joinTimer;
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
-let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false;
+let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashPressed=false;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
 const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
 const title = 'LASER <span>STRIKE 2</span>';
-const controls = '<p class="tagline">WASD move, mouse aim and shoot, R reload, E interact, hold Tab for scoreboard</p>';
+const controls = '<p class="tagline">WASD move, mouse aim and shoot, Space dash, R reload, E interact, hold Tab for scoreboard</p>';
 
 async function api(action, data={}) {
   const response=await fetch('/lan-api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
@@ -76,7 +76,7 @@ function stopInput() {
   keys.clear();
   held=false;
   firePressed=false;
-  pickupPressed=false;
+  pickupPressed=dashPressed=false;
   localBeam=null;
   pendingShots.clear();
 }
@@ -126,11 +126,11 @@ function accept(next) {
     if (sound.id<=lastSound) continue;
     lastSound=sound.id;
     if (internetMode && sound.name==='shot' && sound.actor===id) continue;
-    const remoteShot=(sound.name==='shot' || sound.name==='beam' || sound.name==='reload') && sound.actor!==id;
+    const remoteShot=['shot','beam','reload','dash'].includes(sound.name) && sound.actor!==id;
     const remoteImpact=(sound.name==='hit' || sound.name==='eliminate') && sound.actor!==id && sound.source!==id;
     const gap=remoteShot || remoteImpact ? Math.hypot(sound.x-actors[id].x,sound.y-actors[id].y) : 0;
     const volume=remoteShot ? Math.max(0,.55-gap/1100) : remoteImpact ? Math.max(0,.65-gap/850) : 1;
-    audio.play(sound.name,{bot:remoteShot && sound.name!=='reload',volume,weapon:sound.weapon});
+    audio.play(sound.name,{bot:remoteShot && (sound.name==='shot' || sound.name==='beam'),volume,weapon:sound.weapon});
   }
   view=Object.assign(Object.create(Match.prototype),snapshot,{
     arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ? snapshot.traces.filter(trace=>trace.shooter!==id) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
@@ -245,7 +245,7 @@ function controlsNow() {
   const beam=gear[view?.player.item]?.beam;
   return {...pointer,dx:touch.move.x || +keys.has('KeyD')-+keys.has('KeyA'),dy:touch.move.y || +keys.has('KeyS')-+keys.has('KeyW'),
     fire:(!internetMode || beam)&&(held||firePressed||touch.firing()),seenTime:beam ? beamSeenTime : undefined,
-    reload:!beam && (keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0)),use:keys.has('KeyE'),pickup:pickupPressed};
+    reload:!beam && (keys.has('KeyR') || Boolean(internetMode && held && view?.player.ammo===0)),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashPressed};
 }
 
 function schedulePoll(delay) {
@@ -260,7 +260,7 @@ async function poll() {
   requestInFlight=true;
   try {
     const commands=!document.hidden && view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
-    pickupPressed=false;
+    pickupPressed=dashPressed=false;
     if (!internetMode || gear[view?.player.item]?.beam) {firePressed=false;touch.consumeFire();}
     const next=await api('sync',{commands,compact:internetMode});
     if (session===current) {
@@ -400,7 +400,7 @@ overlay.addEventListener('click',event=>{
     act('buy',{seat:Number(seat),item:Number(item)});
   }
 });
-const gameplayKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE']);
+const gameplayKeys=new Set(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space']);
 addEventListener('keydown',event=>{
   if (event.code==='Tab' && canShowScoreboard()) {
     event.preventDefault();
@@ -417,6 +417,7 @@ addEventListener('keydown',event=>{
   event.preventDefault();
   keys.add(event.code);
   if (!event.repeat && event.code==='KeyE') pickupPressed=true;
+  if (!event.repeat && event.code==='Space') dashPressed=true;
   if (!event.repeat) schedulePoll(0);
 });
 addEventListener('keyup',event=>{
@@ -424,7 +425,7 @@ addEventListener('keyup',event=>{
   if (event.code==='Tab') displayScoreboard();
   else schedulePoll(0);
 });
-addEventListener('blur',()=>{keys.clear();held=false;firePressed=false;displayScoreboard();schedulePoll(0);});
+addEventListener('blur',()=>{keys.clear();held=false;firePressed=dashPressed=false;displayScoreboard();schedulePoll(0);});
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {
     stopInput();

@@ -2,7 +2,7 @@ import { paintWeapon } from './weapon-art.js';
 import { paintTacticalCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
-import { gear,roundDuration } from './match.js';
+import { dashEffectDuration,gear,roundDuration } from './match.js';
 import { width,height,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -291,6 +291,31 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.restore();
   }
   const sinceStart=roundDuration-match.time;
+  if (!mini) for (const {actor,from,x,y,life} of match.dashes || []) {
+    const opacity=Math.min(1,life/dashEffectDuration);
+    c.save();
+    c.globalAlpha=opacity*.75;
+    c.translate(from.x,from.y);
+    paintTacticalCharacter(c,{...match.actors[actor],...from},0,0,null,false,true);
+    c.restore();
+    if (reducedMotion.matches) continue;
+    c.save();
+    c.globalAlpha=opacity*.6;
+    c.translate(from.x,from.y);
+    c.rotate(Math.atan2(y-from.y,x-from.x));
+    const length=Math.hypot(x-from.x,y-from.y);
+    c.strokeStyle='#78eaff';
+    c.lineWidth=1.5;
+    c.beginPath();
+    for (const offset of [-10,-4,4,10]) {
+      c.moveTo(length*.2,offset);
+      c.lineTo(length*.85-Math.abs(offset),offset*.36);
+    }
+    c.stroke();
+    c.strokeStyle='#d9faff';
+    circle(c,length,0,9+(1-opacity)*12);c.stroke();
+    c.restore();
+  }
   const spawnFlashDuration=5;
   const spawnFlash=!mini && match.phase==='active' && sinceStart>=0 && sinceStart<spawnFlashDuration ?
     (reducedMotion.matches ? .45 : .85*Math.cos(sinceStart*Math.PI/.7)**2)*Math.min(1,(spawnFlashDuration-sinceStart)/.4) : 0;

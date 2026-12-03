@@ -40,6 +40,8 @@ const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
 export const hitFlashDuration=.36;
 export const movementSpeed=actor=>boostedSpeed(actor)*(actor.hitSlow>0 ? .5 : 1);
+export const dashCooldown=2, dashEffectDuration=.36;
+const dashDistance=88;
 export const roundDuration=120;
 export const relayDuration=30;
 
@@ -186,6 +188,7 @@ export class Match {
     this.time = 0;
     this.readyCountdown = false;
     this.traces.length = 0;
+    this.dashes = [];
     this.weaponDrops = [];
     this.roundEliminations = 0;
     this.playerRoundEliminations = 0;
@@ -204,7 +207,7 @@ export class Match {
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, ready:false, feedback:{damage:0,time:0,marker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
-        angle:a.team===this.attack?0:Math.PI, speed:0, path:[], plan:0, reaction:0,
+        angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
@@ -357,6 +360,27 @@ export class Match {
       a.reload = reloadDuration(a);
       this.reloadSound(a);
     }
+  }
+
+  dash(actor,dx,dy) {
+    if (this.phase!=='active' || !actor.hp || actor.dashCooldown>0 || this.objective.actor===actor) return false;
+    const length=Math.hypot(dx,dy);
+    if (length<.001) return false;
+    const from={x:actor.x,y:actor.y,angle:actor.angle};
+    const steps=16;
+    const stride=dashDistance/steps;
+    for (let i=0;i<steps;i++) {
+      const x=actor.x+dx/length*stride, y=actor.y+dy/length*stride;
+      if (!clear(x,y,radius,this.arena)) break;
+      Object.assign(actor,{x,y});
+    }
+    if (distance(actor,from)<1) return false;
+    actor.dashCooldown=dashCooldown;
+    this.dashes.push({actor:this.actors.indexOf(actor),from,x:actor.x,y:actor.y,life:dashEffectDuration});
+    const volume=actor===this.player ? 1 : Math.max(0,.45-distance(actor,this.player)/850);
+    this.onSound?.('dash',{volume});
+    this.onNetworkSound?.('dash',actor);
+    return true;
   }
 
   reloadSound(actor) {
@@ -693,6 +717,17 @@ export class Match {
     const bank=a.banking && enemy && !threat ?
       (enemy===duel ? duelBank : bankShot(a,enemy,weaponRange(a),this.arena)) : null;
     const inRange=bank!==null || (threat && canReach(a,threat));
+    if (!leaving && threat && a.hitFlash>0 && a.dashCooldown===0 &&
+        (a.reload>0 || a.hp<=a.maxHp*.45)) {
+      const angle=Math.atan2(threat.y-a.y,threat.x-a.x);
+      for (const side of [a.strafeSide,-a.strafeSide]) {
+        const dx=Math.cos(angle+side*Math.PI/2), dy=Math.sin(angle+side*Math.PI/2);
+        const cover={x:a.x+dx*dashDistance,y:a.y+dy*dashDistance};
+        if ((keepOut && !keepOut(a,cover)) || visible(cover,threat,this.arena) ||
+            !clearPath(a,cover,this.arena)) continue;
+        if (this.dash(a,dx,dy)) {a.plan=0;return;}
+      }
+    }
     const look=threat || point;
     const ammo=a.ammo;
     const beamGun=gear[a.item].beam;
@@ -805,9 +840,12 @@ export class Match {
     }
     for (const trace of this.traces) trace.life -= dt;
     this.traces = this.traces.filter(trace=>trace.life>0);
+    for (const dash of this.dashes) dash.life-=dt;
+    this.dashes=this.dashes.filter(dash=>dash.life>0);
     for (const a of this.actors) {
       if (!a.hp || this.phase!=='active') continue;
       a.cooldown = Math.max(0,a.cooldown-dt);
+      a.dashCooldown=Math.max(0,a.dashCooldown-dt);
       a.reaction -= dt;
       a.beamFired=false;
       if (a.reload) {
@@ -823,6 +861,10 @@ export class Match {
           continue;
         }
         const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
+        if (inputCommand.dash) {
+          const moving=inputCommand.dx || inputCommand.dy;
+          this.dash(a,moving ? inputCommand.dx : inputCommand.x-a.x,moving ? inputCommand.dy : inputCommand.y-a.y);
+        }
         a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? movementSpeed(a) : 0)-a.speed)*Math.min(1,dt*16);
         move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);

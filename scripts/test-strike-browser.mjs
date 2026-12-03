@@ -165,10 +165,19 @@ try {
   await expect('ACTIVE');
   await page.evaluate(()=>{
     const m=window.testCurrentMatch();
-    m.actors.filter(a=>a!==m.player).forEach(a=>{a.plan=100; a.path=[]; a.enemy=null;});
+    m.bot=()=>{};
     Object.assign(m.player,{x:200,y:350});
-    Object.assign(m.actors[10],{x:229,y:350,item:2,ammo:3});
-    m.hit(m.player,m.actors[10],m.actors[10].hp);
+  });
+  await page.keyboard.down('KeyD');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(()=>window.testCurrentMatch().player.dashCooldown>0);
+  await page.keyboard.up('KeyD');
+  await page.evaluate(()=>{
+    const m=window.testCurrentMatch();
+    const target=m.actors.find(a=>a.team!==m.player.team && a.hp);
+    Object.assign(m.player,{x:200,y:350});
+    Object.assign(target,{x:229,y:350,item:2,ammo:3});
+    m.hit(m.player,target,target.hp);
   });
   await page.getByText(/E · Pick up Prism/).waitFor();
   await page.keyboard.down('e');

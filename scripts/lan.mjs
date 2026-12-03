@@ -20,7 +20,7 @@ const fail = (message,status=400) => { throw Object.assign(new Error(message),{s
 const code = () => String(randomInt(100000,1000000));
 const inLan = ip => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.)/.test(ip.replace(/^::ffff:/,'')) || ip==='::1';
 const safeNumber = (value,min,max) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : 0;
-const actionFields = ['fire','reload','use','pickup'];
+const actionFields = ['fire','reload','use','pickup','dash'];
 function command(raw) {
   return {
     dx:safeNumber(raw?.dx,-1,1),dy:safeNumber(raw?.dy,-1,1),
@@ -101,7 +101,7 @@ function snapshot(room, client, compact=false) {
   const actorIndex = actor => actor ? m.actors.indexOf(actor) : -1;
   const o=m.objective;
   const slot=client.seats[0].slot;
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (sound.name==='shot' || sound.name==='beam' || sound.name==='reload' || sound.name==='hit' || sound.name==='eliminate' || sound.actor<0 || sound.actor===slot));
+  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (['shot','beam','reload','hit','eliminate','dash'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
@@ -109,7 +109,7 @@ function snapshot(room, client, compact=false) {
     actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look,beamFired,hitSlow})=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
         angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,kills,deaths,assists,damage,look,beamFired,hitSlow})),
-    traces:m.traces, weaponDrops:m.weaponDrops,
+    traces:m.traces, dashes:m.dashes, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
   if (compact && internetMode && m.phase==='active') {
     base.match.actorRows=packActors(base.match.actors);
@@ -257,6 +257,7 @@ function api(path, data) {
       const next=command(data.commands?.[i]);
       if (internetMode) next.seenTime=data.commands?.[i]?.seenTime;
       next.pickup ||= Boolean(client.commands[i]?.pickup);
+      next.dash ||= Boolean(client.commands[i]?.dash);
       return next;
     });
   } else if (path==='power-up') {
@@ -389,6 +390,7 @@ const tick=setInterval(()=>{
           }
           commands.set(actor,next);
           input.pickup=false;
+          input.dash=false;
         }
       });
     }

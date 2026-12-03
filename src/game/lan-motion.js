@@ -134,6 +134,7 @@ export function createLanMotion() {
       shotTime:buffered ? Math.max(older.time,Math.min(renderTime,newer?.time ?? older.time)) : undefined,
       actors:rendered,
       traces:(target.traces || []).filter(trace=>trace.life>snapshotAge).map(trace=>({...trace,life:trace.life-snapshotAge})),
+      dashes:(target.dashes || []).filter(dash=>dash.life>snapshotAge).map(dash=>({...dash,life:dash.life-snapshotAge})),
       player:rendered[playerIndex],
       objective:{...target.objective,actor:actor(target.objective.actor),carrier:actor(target.objective.carrier)},
     });

@@ -31,7 +31,7 @@ const keys=new Set(), pointer={x:600,y:360};
 let mousePoint;
 let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
-let pickupPressed=false;
+let pickupPressed=false, dashPressed=false;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
 const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='', headingAside='') =>
   `<section class="panel${extraClass?' '+extraClass:''}"><div class="kicker">${kicker}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${body}</section>`;
@@ -39,7 +39,7 @@ const btn=(label,action,primary=false)=>`<button data-action="${action}" ${prima
 const score=()=>`<span class="a">${match.score[0]}</span> <span class="divider">:</span> <span class="b">${match.score[1]}</span>`;
 const controls=[
   ['W A S D','Move'],['Mouse','Aim'],['Left click','Pulse'],['R','Reload'],['E','Pick up / hold for relay'],
-  ['Tab','Hold scoreboard'],['Esc','Pause'],
+  ['Space','Dash'],['Tab','Hold scoreboard'],['Esc','Pause'],
 ].map(([key,label])=>`<div><kbd>${key}</kbd><span>${label}</span></div>`).join('');
 
 function menu() {
@@ -168,21 +168,22 @@ overlay.addEventListener('change',event=>{
   if (event.target.id==='music') audioToggles.set('music',event.target.checked);
   if (event.target.id==='effects') audioToggles.set('effects',event.target.checked);
 });
-const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Tab','Escape'];
+const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space','Tab','Escape'];
 window.addEventListener('keydown',event=>{
   if (screen!=='match' || match.phase==='results' || !moveKeys.includes(event.code)) return;
-  if (event.code==='Tab' && paused) return;
+  if ((event.code==='Tab' && paused) || (event.code==='Space' && (paused || match.phase!=='active'))) return;
   event.preventDefault();
   keys.add(event.code);
   if (event.repeat) return;
-  if (event.code==='Escape') { paused=!paused; fire=false; pickupPressed=false; }
+  if (event.code==='Escape') { paused=!paused; fire=false; pickupPressed=dashPressed=false; }
   if (event.code==='KeyE' && !paused && match.phase==='active') pickupPressed=true;
+  if (event.code==='Space') dashPressed=true;
 });
 window.addEventListener('keyup',event=>keys.delete(event.code));
 function clearInput() {
   keys.clear();
   fire=false;
-  pickupPressed=false;
+  pickupPressed=dashPressed=false;
 }
 window.addEventListener('blur',clearInput);
 document.addEventListener('visibilitychange',()=>{
@@ -212,8 +213,8 @@ function frame(now) {
   touch.aimAt(pointer,camera,match?.player);
   if (match && screen==='match' && !paused) {
     match.step(dt,{...pointer,dx:touch.move.x || Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
-      dy:touch.move.y || Number(keys.has('KeyS'))-Number(keys.has('KeyW')),fire:fire||touch.firing(),reload:keys.has('KeyR'),use:keys.has('KeyE'),pickup:pickupPressed});
-    pickupPressed=false;
+      dy:touch.move.y || Number(keys.has('KeyS'))-Number(keys.has('KeyW')),fire:fire||touch.firing(),reload:keys.has('KeyR'),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashPressed});
+    pickupPressed=dashPressed=false;
     touch.consumeFire();
     if (!motion) match.traces.length=0;
   }

@@ -15,6 +15,43 @@ const active=m=>{
 };
 const next=m=>advance(m,m.time);
 
+{
+  const m=make(1);
+  active(m);
+  m.arena={...m.arena,walls:[[260,175,20,50]]};
+  const player=m.player;
+  Object.assign(player,{x:200,y:200});
+  const request={...idle,x:290,y:200,dash:true};
+  m.step(0,request);
+  assert.ok(player.x>230 && clear(player.x,player.y,undefined,m.arena));
+  assert.equal(player.dashCooldown,2);
+  assert.equal(m.dashes[0].from.x,200);
+  const before=player.x;
+  m.step(.5,{...request,x:150});
+  assert.equal(player.x,before);
+  assert.equal(m.dashes.length,0);
+  m.step(1.5,{...request,x:150});
+  assert.ok(player.x<before);
+  m.objective.actor=player;
+  player.dashCooldown=0;
+  assert.equal(m.dash(player,-1,0),false);
+}
+
+{
+  const m=make(1);
+  active(m);
+  m.arena={...m.arena,walls:[[180,130,40,40]]};
+  const bot=m.actors[1];
+  Object.assign(m.player,{x:300,y:200});
+  Object.assign(bot,{x:100,y:200,enemy:m.player,plan:1,path:[]});
+  m.bot(bot,0);
+  assert.equal(m.dashes.length,0);
+  m.hit(m.player,bot,bot.hp-30);
+  m.bot(bot,0);
+  assert.equal(m.dashes.length,1);
+  assert.equal(bot.y,112);
+}
+
 for(let n=1;n<=10;n++) for(const side of [0,1]) {
   const m=make(n,side);
   assert.deepEqual(m.alive(),[n,n]);

@@ -203,6 +203,13 @@ async function lanRoom() {
     await button(guest,'Music on').click();
   }
   await guest.keyboard.down('a');
+  const dashed=guest.waitForResponse(async response=>{
+    if (!response.url().endsWith('/lan-api/sync') || !response.ok()) return false;
+    const data=await response.json();
+    return data.match?.dashes?.some(dash=>dash.actor===guestSlot && dash.x<dash.from.x);
+  });
+  await guest.keyboard.press('Space');
+  await dashed;
   await guest.waitForTimeout(450);
   await guest.keyboard.up('a');
   const after=await snapshot(host);

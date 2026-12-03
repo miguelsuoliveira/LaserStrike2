@@ -62,6 +62,7 @@ const stepCues={
 };
 
 const cues = {
+  dash: [[215,.14,'triangle',.11,65],[510,.09,'sine',.065,230]],
   shot: [[470,.09,'triangle',.28,155]],
   beam: [[270,.25,'sine',.17,245]],
   hit: [[1320,.028,'triangle',.19,770]],

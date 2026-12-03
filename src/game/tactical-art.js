@@ -128,9 +128,9 @@ function makeSprite(team, stride, brightness, pattern) {
 
 const sprites=new Map();
 const motion=new WeakMap();
-const hitSprites=new WeakMap(), spawnSprites=new WeakMap();
+const hitSprites=new WeakMap(), spawnSprites=new WeakMap(), dashSprites=new WeakMap();
 
-export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false) {
+export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false, hologram=false) {
   const previous=motion.get(actor);
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
   const step=moved<45 ? (previous?.step || 0)+moved : 0;
@@ -144,23 +144,27 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0,
     sprites.set(key,makeSprite(actor.team,[0,3,-3][pose],brightness,pattern));
   }
   const sprite=sprites.get(key);
-  if (actor.hp) {
+  if (actor.hp && !hologram) {
     context.drawImage(sprite,-size/2,-size/2,size,size);
     paintHeldAction(context,actor,shot,uniforms[actor.team].cloth);
   }
-  if (hitFlash>0 || spawnFlash>0) {
-    const flashSprites=hitFlash>0 ? hitSprites : spawnSprites;
+  if (hitFlash>0 || spawnFlash>0 || hologram) {
+    const flashSprites=hologram ? dashSprites : hitFlash>0 ? hitSprites : spawnSprites;
     if (!flashSprites.has(sprite)) {
       const tinted=document.createElement('canvas');
       tinted.width=tinted.height=sprite.width;
       const tint=tinted.getContext('2d');
       tint.drawImage(sprite,0,0);
       tint.globalCompositeOperation='source-atop';
-      tint.fillStyle=hitFlash>0 ? '#ff303d' : '#fff';
+      tint.fillStyle=hologram ? '#72eafd' : hitFlash>0 ? '#ff303d' : '#fff';
       tint.fillRect(0,0,tinted.width,tinted.height);
+      if (hologram) {
+        tint.fillStyle='#136b96';
+        for (let y=0;y<tinted.height;y+=6) tint.fillRect(0,y,tinted.width,2);
+      }
       flashSprites.set(sprite,tinted);
     }
-    context.globalAlpha=hitFlash>0 ? (local ? .98 : .72)*Math.sqrt(Math.min(1,hitFlash/hitFlashDuration)) : spawnFlash;
+    if (!hologram) context.globalAlpha=hitFlash>0 ? (local ? .98 : .72)*Math.sqrt(Math.min(1,hitFlash/hitFlashDuration)) : spawnFlash;
     context.drawImage(flashSprites.get(sprite),-size/2,-size/2,size,size);
   }
 }

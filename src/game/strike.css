@@ -48,6 +48,7 @@ button.primary:hover{background:#97f7e8}
 @keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes ui-float-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
 button:disabled{color:#84908f;background:#202829;cursor:default}
+button.preparing:disabled{background:#090c0d;color:#adb8b8;border-color:#263235}
 .sell-weapon:not(:disabled){color:#fff;background:#b62336;border-color:#ff6574}
 .sell-weapon:hover:not(:disabled),.sell-weapon:focus-visible:not(:disabled){background:#d32e43}
 .sell-weapon:disabled{color:#85818a;background:#17171b;border-color:#333038}

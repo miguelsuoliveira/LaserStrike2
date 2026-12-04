@@ -130,6 +130,20 @@ const sprites=new Map();
 const motion=new WeakMap();
 const hitSprites=new WeakMap(), spawnSprites=new WeakMap(), dashSprites=new WeakMap();
 
+function spriteFor(actor,pose) {
+  const {brightness,pattern}=characterLook(actorLook(actor));
+  const key=`${actor.team}:${brightness}:${pattern}:${pose}`;
+  if (!sprites.has(key)) {
+    if (sprites.size>=180) sprites.delete(sprites.keys().next().value);
+    sprites.set(key,makeSprite(actor.team,[0,3,-3][pose],brightness,pattern));
+  }
+  return sprites.get(key);
+}
+
+export function warmCharacter(actor) {
+  for (let pose=0;pose<3;pose++) spriteFor(actor,pose);
+}
+
 export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false, hologram=false) {
   const previous=motion.get(actor);
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
@@ -137,13 +151,7 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0,
   motion.set(actor,{x:actor.x,y:actor.y,step});
   const pose=moved>.4 && moved<45 ? 1+Math.floor(step/9)%2 : 0;
   context.rotate(actor.angle);
-  const {brightness,pattern}=characterLook(actorLook(actor));
-  const key=`${actor.team}:${brightness}:${pattern}:${pose}`;
-  if (!sprites.has(key)) {
-    if (sprites.size>=180) sprites.delete(sprites.keys().next().value);
-    sprites.set(key,makeSprite(actor.team,[0,3,-3][pose],brightness,pattern));
-  }
-  const sprite=sprites.get(key);
+  const sprite=spriteFor(actor,pose);
   if (actor.hp && !hologram) {
     context.drawImage(sprite,-size/2,-size/2,size,size);
     paintHeldAction(context,actor,shot,uniforms[actor.team].cloth);

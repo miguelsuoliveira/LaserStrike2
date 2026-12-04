@@ -37,7 +37,8 @@ const next=m=>advance(m,m.time);
   assert.equal(blocked.hp,150);
   assert.equal(player.feedback.damage,34+34+16);
   assert.equal(player.feedback.killMarker,0);
-  assert.deepEqual(m.traces[0].zaps,[[{x:250,y:350},{x:215,y:390}]]);
+  assert.equal(weaponDamage({powerUp:'damage'},gear[item]),34);
+  assert.deepEqual(m.traces.find(trace=>trace.zapOnly).zaps,[[{x:250,y:350},{x:215,y:390}]]);
   assert.ok(m.traces[0].points.length>2);
   const path=m.traces[0].points;
   const traveled=path.slice(1).reduce((sum,point,index)=>sum+Math.hypot(point.x-path[index].x,point.y-path[index].y),0);
@@ -50,7 +51,7 @@ const next=m=>advance(m,m.time);
   assert.equal(arc.hp,118);
   assert.equal(blocked.hp,150);
   assert.equal(player.feedback.damage,2*(34+34+16));
-  assert.ok(m.traces.at(-1).burstFollowup);
+  assert.ok(m.traces.some(trace=>trace.burstFollowup));
   assert.ok(player.reload>0);
 
   m.arena={...m.arena,walls:[]};

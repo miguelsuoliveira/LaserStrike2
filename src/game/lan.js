@@ -5,7 +5,7 @@ import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match,gear,magazineCapacity,shotInterval,shotPaths,weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
-import { paint } from './arena-art.js';
+import { createRoundPreparation,paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
@@ -25,6 +25,7 @@ const audioToggles=mountAudioToggles(audio);
 let lastSound=0, shotSequence=0, nextShotAt=0, localBeam;
 const pendingShots=new Map();
 const motion=createLanMotion();
+const preparation=createRoundPreparation();
 let needsPaint=true, lastFrame=performance.now(), pollTimer;
 let lastNotice=0, ending=false, tabPauseRequested=false;
 const mainMenu=new URL('/',location.href);
@@ -42,7 +43,8 @@ const switchGuideKey='laser-strike-finished-switch-guide';
 let guideMatch,guideStep=null,guideLayout,switchGuideDismissed=false;
 let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashRequest=null;
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const button = (text,action,primary='') => `<button type="button" class="${primary}" data-action="${action}">${text}</button>`;
+const button = (text,action,primary='',loading=false) => `<button type="button" class="${loading?'preparing':primary}" data-action="${action}" ${loading?'disabled aria-busy="true"':''}>${text}</button>`;
+const prepared=()=>preparation.readyFor(view?.arena || arenaFor(state?.mapId),'low',view?.id);
 const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
 const title = 'LASER <span>STRIKE 2</span>';
 const controls = '<p class="tagline">WASD move, mouse aim and shoot, Space dash, R reload, E interact, hold Tab for scoreboard</p>';
@@ -150,10 +152,9 @@ function accept(next) {
     audio.play(sound.name==='burst-shot' ? 'shot' : sound.name,{bot:remoteShot && (sound.name==='shot' || sound.name==='beam'),volume,weapon:sound.weapon});
   }
   view=Object.assign(Object.create(Match.prototype),snapshot,{
-    arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ? snapshot.traces.flatMap(trace=>{
-      if (trace.shooter!==id || trace.burstFollowup) return [trace];
-      return trace.zaps ? [{...trace,zapOnly:true}] : [];
-    }) : snapshot.traces,feedback:snapshot.feedback,announcement:{time:0},
+    arena:arenaFor(next.mapId),player:actors[id],traces:internetMode ?
+      snapshot.traces.filter(trace=>trace.shooter!==id || trace.burstFollowup || trace.zapOnly) : snapshot.traces,
+    feedback:snapshot.feedback,announcement:{time:0},
     objective:{...objective,actor:actors[objective.actor],carrier:actors[objective.carrier]},
   });
   motion.receive(view);
@@ -183,7 +184,7 @@ function lobby() {
     ${requests}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
     <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${touch.settingsMarkup()}${controls}
-    <div class="actions menu-actions">${state.host?button('Start match','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
+    <div class="actions menu-actions">${state.host?button('Start match','start','primary',!prepared()):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
 }
 
 function shop() {
@@ -191,7 +192,7 @@ function shop() {
     const actor=view.actors[slot];
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${equipmentByPrice.map(({item,index:i})=>`
       <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</button>`).join('')}</div>${sellWeaponButton(actor,state.isReady,`sell-${index}`)}`;
-  }).join('')}<div class="actions">${state.isReady?'':choosingPower?'<button disabled>Start</button>':button('Start','ready','primary')}</div>`,
+  }).join('')}<div class="actions">${state.isReady?'':button('Start','ready','primary',choosingPower || !prepared())}</div>`,
   view.round===1 ? powerUpPicker(view.player) : '');
 }
 
@@ -438,6 +439,7 @@ overlay.addEventListener('click',event=>{
     act('power-up',{powerUp:action.slice(6)}).finally(()=>{choosingPower=false;display();});
   }
   if (action==='ready') {
+    if (!prepared()) return;
     if (view?.round===1 && !view.player.powerUp) {promptPowerUp(overlay);return;}
     touch.enterFullscreen();
   }
@@ -546,13 +548,16 @@ function predictShot(now, pose, seenTime) {
 }
 
 function frame(now) {
+  const wasPrepared=prepared();
+  preparation.tick(view?.arena || arenaFor(state?.mapId),'low',view?.id,view?.actors);
+  if (!wasPrepared && prepared()) {needsPaint=true;display();}
   const dt=Math.min(.05,(now-lastFrame)/1000);
   lastFrame=now;
   audio.update(view?.phase==='active' && view.objective.site ? view.objective.clock : null,Boolean(state?.pausedBy),view?.arena.id);
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active));
   mini.hidden=!touch.mobileVisible();
-  if (active || needsPaint) {
+  if (active || (needsPaint && (!view || prepared()))) {
     const input=controlsNow();
     const player=view?.player;
     if (player && (view.objective.actor===player || (input.use && view.canInteract(player)))) {

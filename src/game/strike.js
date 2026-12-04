@@ -5,7 +5,7 @@ import { mountTouchControls } from './touch-controls.js';
 import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
-import { paint } from './arena-art.js';
+import { createRoundPreparation,paint } from './arena-art.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
@@ -19,6 +19,7 @@ const canvas=$('arena'), hud=$('hud'), map=$('map'), overlay=$('overlay'), board
 const context=canvas.getContext('2d'), minimap=map.getContext('2d');
 const audio=createStrikeAudio();
 const audioToggles=mountAudioToggles(audio);
+const preparation=createRoundPreparation();
 let graphics='high';
 
 function resizeArena() {
@@ -34,10 +35,12 @@ let mapId='harbor', look=loadCharacterLook();
 let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
 let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
+let paintedMatch,paintedView='';
 let guideStep=null, guideLayout, switchGuideDismissed=false;
 const shell=(title,body,kicker='PORT MERIDIAN · ARCADE LEAGUE', extraClass='', headingAside='') =>
   `<section class="panel${extraClass?' '+extraClass:''}"><div class="kicker">${kicker}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${body}</section>`;
-const btn=(label,action,primary=false)=>`<button data-action="${action}" ${primary?'class="primary"':''}>${label}</button>`;
+const btn=(label,action,primary=false,loading=false)=>`<button data-action="${action}" ${loading?'class="preparing" disabled aria-busy="true"':primary?'class="primary"':''}>${label}</button>`;
+const prepared=()=>preparation.readyFor(match?.arena || arenaFor(mapId),graphics,match);
 const score=()=>`<span class="a">${match.score[0]}</span> <span class="divider">:</span> <span class="b">${match.score[1]}</span>`;
 const controls=[
   ['W A S D','Move'],['Mouse','Aim'],['Left click','Pulse'],['R','Reload'],['E','Pick up / hold for relay'],
@@ -49,7 +52,7 @@ function menu() {
   return shell('LASER <span>STRIKE 2</span>',`<p class="tagline">Two crews. One relay. Take the harbor. Based off Counter-Strike 2.</p>
     <div class="settings-row"><span>Match size</span><div class="stepper"><button data-action="minus" aria-label="Fewer players" ${size===1?'disabled':''}>−</button><strong>${size}v${size}</strong><button data-action="plus" aria-label="More players" ${size===10?'disabled':''}>+</button></div></div>
     ${roundStepper(rounds)}${mapPicker(arenaFor(mapId))}
-    <div class="actions menu-actions">${btn('Play','teams',true)}${btn('Settings','settings')}</div>
+    <div class="actions menu-actions">${btn('Play','teams',true,!prepared())}${btn('Settings','settings')}</div>
     <div class="actions menu-actions">${btn('Customize character','customize')}</div>
     <div class="actions menu-actions">${hosted ? '<a class="lan-link" href="/lan.html">Play Online</a>' : ''}<a class="lan-link" href="${hosted ? '/lan.html?mode=lan' : '/lan.html?start=local'}">Play LAN Server</a></div>
     <h2>Controls</h2><div class="controls">${controls}</div>`,'SINGLE PLAYER · TOP-DOWN ARCADE');
@@ -60,7 +63,7 @@ function shop() {
     <div class="shop">${equipmentByPrice.map(({item,index:i})=>{
       const owned=i===p.item, blocked=owned||p.bought||p.credits<item.cost||p.ready;
       return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per ${damageUnit(p,item)} · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
-    }).join('')}</div><div class="actions">${sellWeaponButton(p,p.ready)}${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true)}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
+    }).join('')}</div><div class="actions">${sellWeaponButton(p,p.ready)}${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true,!prepared())}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
 }
 
 function display() {
@@ -152,6 +155,7 @@ overlay.addEventListener('click',event=>{
   if (action==='guide-end' || action==='guide-skip') guideStep=null;
   if (action==='switch-continue') switchGuideDismissed=true;
   if (action==='ready') {
+    if (!prepared()) return;
     if (!match.markReady(match.player)) {promptPowerUp(overlay);return;}
     touch.enterFullscreen();
   }
@@ -234,6 +238,7 @@ const touch=mountTouchControls(canvas,undefined,audioToggles.panel);
 let camera=null;
 let last=performance.now();
 function frame(now) {
+  preparation.tick(match?.arena || arenaFor(mapId),graphics,match,match?.actors);
   const dt=Math.min(.05,(now-last)/1000);
   last=now;
   audio.update(screen==='match' && match.phase==='active' && match.objective.site ? match.objective.clock : null,paused,match?.arena.id);
@@ -252,8 +257,15 @@ function frame(now) {
   camera=touch.camera(canvas,match?.player,match?.objective,match?.phase);
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
-  paint(context,screen==='match'?match:null,match && !paused?pointer:null,false,graphics,camera);
-  if (match && screen==='match') paint(minimap,match,null,true);
+  const scene=screen==='match'?match:null;
+  const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0);
+  const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
+  if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView)) {
+    paint(context,scene,scene && !paused?pointer:null,false,graphics,camera);
+    if (scene) paint(minimap,scene,null,true);
+    paintedMatch=scene;
+    paintedView=viewKey;
+  }
   drawHud();
   display();
   board.hidden=!(match && screen==='match' && !paused && keys.has('Tab') && match.phase!=='results');

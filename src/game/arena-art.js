@@ -1,5 +1,5 @@
 import { paintWeapon } from './weapon-art.js';
-import { paintTacticalCharacter } from './tactical-art.js';
+import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
 import { dashEffectDuration,gear,roundDuration } from './match.js';
@@ -197,23 +197,38 @@ const shotStyles={
 };
 
 function paintChainZaps(c,trace) {
-  c.globalAlpha=Math.min(1,trace.life*11);
+  c.globalAlpha=Math.min(1,trace.life*7);
+  c.lineCap=c.lineJoin='round';
   for (const [from,to] of trace.zaps) {
     const dx=to.x-from.x,dy=to.y-from.y;
     const length=Math.hypot(dx,dy) || 1;
     c.beginPath();
     c.moveTo(from.x,from.y);
     for (let i=1;i<6;i++) {
-      const offset=(i%2 ? 1 : -1)*3.2;
+      const offset=(i%2 ? 1 : -1)*(i%3+3)*1.6;
       c.lineTo(from.x+dx*i/6-dy/length*offset,from.y+dy*i/6+dx/length*offset);
     }
     c.lineTo(to.x,to.y);
-    c.strokeStyle='#5299ff';
-    c.lineWidth=4;
+    c.strokeStyle='#3976fa';
+    c.lineWidth=7;
     c.stroke();
-    c.strokeStyle='#ecf8ff';
-    c.lineWidth=1.35;
+    c.strokeStyle='#f3ffff';
+    c.lineWidth=2.5;
     c.stroke();
+    c.strokeStyle='#86d8ff';
+    c.lineWidth=1.5;
+    for (const end of [from,to]) {
+      circle(c,end.x,end.y,5+(1-c.globalAlpha)*9);
+      c.stroke();
+      c.beginPath();
+      for (let i=0;i<5;i++) {
+        const angle=i*2*Math.PI/5;
+        const x=Math.cos(angle),y=Math.sin(angle);
+        c.moveTo(end.x+x*4,end.y+y*4);
+        c.lineTo(end.x+x*10,end.y+y*10);
+      }
+      c.stroke();
+    }
   }
 }
 
@@ -268,6 +283,38 @@ function paintTagShot(c,trace,enhanced,high) {
   c.strokeStyle=style.core;
   c.lineWidth=style.width;
   c.stroke();
+}
+
+export function createRoundPreparation() {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=2;
+  const context=canvas.getContext('2d');
+  let arena,quality,roster,jobs=[];
+  return {
+    readyFor(nextArena,nextQuality,nextRoster) {
+      return arena===nextArena && quality===nextQuality && roster===nextRoster && jobs.length===0;
+    },
+    tick(nextArena,nextQuality,nextRoster,actors=[]) {
+      if (arena!==nextArena || quality!==nextQuality || roster!==nextRoster) {
+        const mapChanged=arena!==nextArena || quality!==nextQuality;
+        arena=nextArena;
+        quality=nextQuality;
+        roster=nextRoster;
+        jobs=[
+          ...(mapChanged || jobs.length ? [
+            ()=>backdropFor(arena),
+            ()=>arenaDetail(quality,arena),
+            ()=>paintSurroundings(context,arena,{x:0,y:0,w:2,h:2}),
+            ()=>paintBarricades(context),
+            ()=>{if (quality==='high') relayGlow();},
+          ] : []),
+          ...gear.map((_,item)=>()=>{paintWeapon(context,item);paintWeapon(context,item,0,0,1,true);}),
+          ...actors.map(actor=>()=>warmCharacter(actor)),
+        ];
+      }
+      jobs.shift()?.();
+    },
+  };
 }
 
 export function paint(c, match, pointer, mini=false, quality='low', camera=null, preview=null) {

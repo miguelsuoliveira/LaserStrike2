@@ -34,7 +34,7 @@ export const magazineCapacity=(actor,item=gear[actor.item])=>
   !item.beam && actor.powerUp==='health' ? Math.ceil(item.capacity*secondaryBoost) : item.capacity;
 export const reloadDuration=actor=>1.1/speedActionMultiplier(actor);
 export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' ? secondaryBoost : 1);
-export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' ? primaryBoost : 1);
+export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' && item.name!=='Chain' ? primaryBoost : 1);
 const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
 export const hitFlashDuration=.36;
@@ -423,7 +423,8 @@ export class Match {
     for (const points of shotPaths(a,angle,item,this.arena)) {
       const hits=this.hitAlongPath(a,points,damage,rewind);
       const zaps=item.zapDamage ? this.zapWallContacts(a,points,damage*item.zapDamage/item.damage,hits,rewind) : undefined;
-      this.traces.push({points,team:a.team,shooter,weapon:a.item,life:.12,pellet:item.pelletAngles.length>1,zaps,burstFollowup:burstFollowup || undefined});
+      this.traces.push({points,team:a.team,shooter,weapon:a.item,life:.12,pellet:item.pelletAngles.length>1,burstFollowup:burstFollowup || undefined});
+      if (zaps) this.traces.push({points:[],zaps,team:a.team,shooter,weapon:a.item,life:.26,zapOnly:true});
     }
   }
 

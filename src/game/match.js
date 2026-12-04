@@ -27,7 +27,7 @@ export function shotPaths(actor,angle,item,arena) {
 export const powerUps=['damage','speed','health'];
 const primaryBoost=1.5, secondaryBoost=1.25;
 const speedActionMultiplier=actor=>actor.powerUp==='speed' ? secondaryBoost : 1;
-export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1);
+export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1)*(gear[actor.item]?.name==='Chain' ? .75 : 1);
 export const weaponRange=(actor,item=gear[actor.item])=>
   item.range*(actor.powerUp==='health' && item.name!=='Chain' ? secondaryBoost : 1);
 export const magazineCapacity=(actor,item=gear[actor.item])=>
@@ -205,7 +205,7 @@ export class Match {
       const lane=(a.slot+this.openingRotation[a.team])%openingOffsets.length;
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
-        bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0,killMarker:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
+        bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0,killMarker:0,hurtTime:0,hurtAngle:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
         travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
@@ -310,7 +310,7 @@ export class Match {
     }
   }
 
-  hit(from, target, damage) {
+  hit(from, target, damage, origin=from, pose=target) {
     if (from.team === target.team || !target.hp) return;
     const dealt = Math.min(target.hp, damage);
     target.hp -= dealt;
@@ -318,6 +318,9 @@ export class Match {
     if (this.humans.has(target)) {
       target.hitSlow=.5;
       target.speed=Math.min(target.speed,movementSpeed(target));
+      const source=distance(origin,pose)>1e-6 ? origin : from;
+      target.feedback.hurtAngle=Math.atan2(source.y-pose.y,source.x-pose.x);
+      target.feedback.hurtTime=1;
     }
     const cue=target.hp ? 'hit' : 'eliminate';
     const volume=from===this.player || target===this.player ? 1 : Math.max(0,.65-distance(target,this.player)/850);
@@ -478,7 +481,7 @@ export class Match {
         if (along<0 || Math.abs(cross)>radius) continue;
         if (along-Math.sqrt(radius*radius-cross*cross)>=length) continue;
         hitActors.add(b);
-        this.hit(a,b,damage);
+        this.hit(a,b,damage,from,pose);
       }
     }
     return hitActors;
@@ -503,7 +506,7 @@ export class Match {
       }
       if (!victim) continue;
       hits.add(victim);
-      this.hit(shooter,victim,damage);
+      this.hit(shooter,victim,damage,impact,endpoint);
       zaps.push([impact,endpoint]);
     }
     return zaps.length ? zaps : undefined;
@@ -536,6 +539,7 @@ export class Match {
     if (index<0) return false;
     this.weaponDrops[index]=this.droppedWeapon(actor);
     actor.item=drop.item;
+    actor.speed=Math.min(actor.speed,this.humans.has(actor) ? movementSpeed(actor) : boostedSpeed(actor));
     actor.chainFollowup=null;
     actor.ammo=Math.min(drop.ammo,magazineCapacity(actor));
     actor.reload=actor.beamTime=actor.beamSound=actor.beamSweep=0;
@@ -903,6 +907,7 @@ export class Match {
       feedback.time=Math.max(0,feedback.time-dt);
       feedback.marker=Math.max(0,feedback.marker-dt);
       feedback.killMarker=Math.max(0,feedback.killMarker-dt);
+      feedback.hurtTime=Math.max(0,feedback.hurtTime-dt);
     }
     if (this.phase==='results' || (this.phase==='buy' && !this.readyCountdown)) return;
     this.time = Math.max(0,this.time-dt);

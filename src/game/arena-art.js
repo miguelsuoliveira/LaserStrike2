@@ -125,11 +125,11 @@ function paintRelay(c,point,armed=false) {
   c.restore();
 }
 
-function paintBombArrow(c,player,site,view) {
-  const angle=Math.atan2(site.y-player.y,site.x-player.x);
-  const x=Math.max(view.x+12,Math.min(view.x+view.w-12,player.x+Math.cos(angle)*39));
-  const y=Math.max(view.y+12,Math.min(view.y+view.h-12,player.y+Math.sin(angle)*39));
+function paintDirectionArrow(c,player,angle,view,color,offset,opacity=1) {
+  const x=Math.max(view.x+12,Math.min(view.x+view.w-12,player.x+Math.cos(angle)*offset));
+  const y=Math.max(view.y+12,Math.min(view.y+view.h-12,player.y+Math.sin(angle)*offset));
   c.save();
+  c.globalAlpha=opacity;
   c.translate(x,y);
   c.rotate(angle);
   c.beginPath();
@@ -142,7 +142,7 @@ function paintBombArrow(c,player,site,view) {
   c.strokeStyle='#35151a';
   c.lineWidth=3;
   c.stroke();
-  c.fillStyle='#ff515f';
+  c.fillStyle=color;
   c.fill();
   c.restore();
 }
@@ -484,7 +484,13 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   if (o.dropped) paintRelay(c,o.dropped);
   if (o.site) {
     paintRelay(c,o.site,true);
-    if (!mini && camera?.desktop && match.phase==='active' && match.player.hp) paintBombArrow(c,match.player,o.site,view);
+    if (!mini && camera?.desktop && match.phase==='active' && match.player.hp) {
+      const player=match.player;
+      paintDirectionArrow(c,player,Math.atan2(o.site.y-player.y,o.site.x-player.x),view,'#ff9b43',53);
+    }
+  }
+  if (!mini && match.feedback?.hurtTime>0) {
+    paintDirectionArrow(c,match.player,match.feedback.hurtAngle,view,'#ff424e',31,match.feedback.hurtTime);
   }
   if (!mini && match.announcement.time>0) {
     const {label,time,flash}=match.announcement;

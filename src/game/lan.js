@@ -557,7 +557,7 @@ function frame(now) {
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active));
   mini.hidden=!touch.mobileVisible();
-  if (active || (needsPaint && (!view || prepared()))) {
+  if (active || view?.feedback.hurtTime>0 || (needsPaint && (!view || prepared()))) {
     const input=controlsNow();
     const player=view?.player;
     if (player && (view.objective.actor===player || (input.use && view.canInteract(player)))) {

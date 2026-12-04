@@ -258,7 +258,7 @@ function frame(now) {
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
   const scene=screen==='match'?match:null;
-  const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0);
+  const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0 || scene.feedback.hurtTime>0);
   const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
   if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView)) {
     paint(context,scene,scene && !paused?pointer:null,false,graphics,camera);

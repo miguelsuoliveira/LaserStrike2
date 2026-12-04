@@ -88,7 +88,7 @@ export function createLanMotion() {
       if (buffered && index===playerIndex) {
         const length=Math.hypot(command.dx,command.dy);
         const speed=movementSpeed(a);
-        if (a.hitSlow>0) localSpeed=Math.min(localSpeed,speed);
+        localSpeed=Math.min(localSpeed,speed);
         localSpeed+=((length?speed:0)-localSpeed)*Math.min(1,dt*16);
         if (length) move(pose,command.dx/length*localSpeed*dt,command.dy/length*localSpeed*dt,target.arena);
         const gap=distance(pose,a);
@@ -136,6 +136,7 @@ export function createLanMotion() {
       traces:(target.traces || []).filter(trace=>trace.life>snapshotAge).map(trace=>({...trace,life:trace.life-snapshotAge})),
       dashes:(target.dashes || []).filter(dash=>dash.life>snapshotAge).map(dash=>({...dash,life:dash.life-snapshotAge})),
       player:rendered[playerIndex],
+      feedback:{...target.feedback,hurtTime:Math.max(0,(target.feedback?.hurtTime || 0)-snapshotAge)},
       objective:{...target.objective,actor:actor(target.objective.actor),carrier:actor(target.objective.carrier)},
     });
   }

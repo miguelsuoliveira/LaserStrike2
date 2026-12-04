@@ -28,6 +28,8 @@ const next=m=>advance(m,m.time);
   Object.assign(reflected,{x:50,y:350,hp:150});
   m.arena={...m.arena,walls:[[250,300,30,100]]};
   assert.equal(gear[item].cost,5500);
+  assert.equal(boostedSpeed(player),runSpeed*.75);
+  assert.equal(boostedSpeed({...player,powerUp:'speed'}),runSpeed*1.5*.75);
   assert.equal(weaponRange(player),width);
   assert.equal(weaponRange({...player,powerUp:'health'}),width);
   m.fire(player,0);
@@ -65,6 +67,24 @@ const next=m=>advance(m,m.time);
   m.finish(player.team,'Opposing team eliminated');
   advance(m,.35);
   assert.equal(player.feedback.killMarker,0);
+}
+
+{
+  const m=make(1);
+  active(m);
+  m.bot=()=>{};
+  const player=m.player,enemy=m.actors[1];
+  Object.assign(player,{x:200,y:200});
+  Object.assign(enemy,{x:300,y:200});
+  m.hit(enemy,player,10);
+  assert.equal(player.feedback.hurtAngle,0);
+  m.hit(enemy,player,10,{x:100,y:200});
+  assert.equal(player.feedback.hurtAngle,Math.PI);
+  assert.equal(player.feedback.hurtTime,1);
+  advance(m,.6);
+  assert.equal(player.feedback.hurtTime,.4);
+  advance(m,.4);
+  assert.equal(player.feedback.hurtTime,0);
 }
 
 {

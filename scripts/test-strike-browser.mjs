@@ -315,7 +315,11 @@ try {
     pierce.fire(pierce.player,0);
     paint(ctx,pierce,null);
     const trail=Array.from(ctx.getImageData(300,350,1,1).data);
-    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail};
+    pierce.phase='active';
+    pierce.hit(pierce.actors[2],pierce.player,20);
+    paint(ctx,pierce,null);
+    const hitDirection=Array.from(ctx.getImageData(58,350,1,1).data);
+    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail,hitDirection};
   });
   assert.ok(feedback.labels.includes('−44 HP'));
   assert.ok(feedback.labels.includes('Planting · 3.0s'));
@@ -327,6 +331,7 @@ try {
   assert.ok(feedback.labels.includes('Vale'));
   assert.deepEqual(feedback.redX,[255,70,79,255]);
   assert.deepEqual(feedback.killCorners,Array.from({length:4},()=>[255,48,61,255]));
+  assert.deepEqual(feedback.hitDirection,[255,66,78,255]);
   assert.ok(feedback.trail[0]>220 && feedback.trail[2]>85);
   assert.deepEqual(errors,[]);
   console.log('Browser flow passed at '+url+' using '+(channel || 'Chromium')+'.');

@@ -23,7 +23,7 @@
 #arena.mobile-zoomed{width:100vw;height:100dvh;max-height:none}
  .touch-match #map{top:82px;left:8px;right:auto;bottom:auto;width:100px;max-width:24vw;opacity:.64;pointer-events:none}
  .touch-popover .match-audio{position:static;flex-direction:column;align-items:stretch;gap:4px}
-.touch-objective{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;text-align:center;color:#ff626d;text-shadow:0 2px 3px #1b0d10;background:#221617d9;padding:5px 8px;border:1px solid #a93c47;border-radius:5px;line-height:1.1;font-size:.72rem;max-width:124px}
+.touch-objective{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;text-align:center;color:#ffab59;text-shadow:0 2px 3px #1b120d;background:#251b14d9;padding:5px 8px;border:1px solid #ad6834;border-radius:5px;line-height:1.1;font-size:.72rem;max-width:124px}
 .touch-objective span{display:block;font-size:1.5rem}
 @media(orientation:portrait){.touch-stick{bottom:31px} .touch-match #hud .bottom{top:148px}}
 

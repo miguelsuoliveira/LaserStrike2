@@ -32,7 +32,7 @@ resizeArena();
 const keys=new Set(), pointer={x:600,y:360};
 let mousePoint;
 let mapId='harbor', look=loadCharacterLook();
-let size=5, rounds=defaultRounds, level='Standard', motion=true, match, paused=false, fire=false;
+let size=5, rounds=defaultRounds, level='Standard', match, paused=false, fire=false;
 let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
 let paintedMatch,paintedView='';
@@ -76,7 +76,6 @@ function display() {
   if (screen==='settings') html=shell('Settings',`<label class="settings-row">Bot difficulty<select id="difficulty">${['Relaxed','Standard','Expert'].map(x=>`<option ${level===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="settings-row">Graphics<select id="graphics">${Object.entries(graphicsPresets).map(([key,preset])=>`<option value="${key}" ${graphics===key?'selected':''}>${preset.label}</option>`).join('')}</select></label>
 ${touch.settingsMarkup()}
-    <label class="settings-row">Pulse trails<input type="checkbox" id="motion" ${motion?'checked':''}></label>
     <label class="settings-row">Music<input type="checkbox" id="music" ${audioToggles.enabled('music')?'checked':''}></label>
     <label class="settings-row">Sound effects<input type="checkbox" id="effects" ${audioToggles.enabled('effects')?'checked':''}></label>${btn('Back','settings-back',true)}`);
   if (screen==='match') {
@@ -189,7 +188,6 @@ overlay.addEventListener('change',event=>{
     graphics=event.target.value;
     resizeArena();
   }
-  if (event.target.id==='motion') motion=event.target.checked;
   if (event.target.id==='music') audioToggles.set('music',event.target.checked);
   if (event.target.id==='effects') audioToggles.set('effects',event.target.checked);
 });
@@ -250,7 +248,6 @@ function frame(now) {
     pickupPressed=false;
     dashRequest=null;
     touch.consumeFire();
-    if (!motion) match.traces.length=0;
   }
   if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
   audio.footsteps(screen==='match' && !paused && match?.phase==='active' ? match.player : null);

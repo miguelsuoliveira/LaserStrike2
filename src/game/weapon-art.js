@@ -10,6 +10,7 @@ const designs=[
 ];
 
 const groundSprites=new Map(), heldSprites=new Map();
+export const weaponGlow=item=>(designs[item] || designs[0]).trim;
 
 function weaponOutline(c,points) {
   c.beginPath();

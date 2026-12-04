@@ -1,4 +1,4 @@
-import { paintWeapon } from './weapon-art.js';
+import { paintWeapon,weaponGlow } from './weapon-art.js';
 import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
@@ -175,11 +175,10 @@ function paintElectricPellet(c,trace) {
     c.lineTo(...point(begin+(end-begin)*.56,-bend));
     c.lineTo(...point(begin+(end-begin)*.78,bend*.58));
     c.lineTo(...point(end,0));
-    c.strokeStyle=colors[trace.team];
+    c.strokeStyle=weaponGlow(trace.weapon);
     c.lineWidth=3.1;
     c.globalAlpha=opacity*.64;
     c.stroke();
-    c.strokeStyle='#f7f1ff';
     c.lineWidth=1.1;
     c.globalAlpha=opacity;
     c.stroke();
@@ -187,14 +186,41 @@ function paintElectricPellet(c,trace) {
 }
 
 const shotStyles={
-  Spark:{core:'#fff0a1',width:1.6},
-  Ripple:{core:'#8ef4ff',width:1.7,dash:[12,7]},
-  Prism:{core:'#dfb6ff',width:1.25,shape:'rails'},
-  Vortex:{core:'#91ffd1',width:1.45,shape:'wave'},
-  Nova:{core:'#ffc18e',width:3.1},
-  Laser:{core:'#ffd2fb',width:2.6},
-  Chain:{core:'#bbdbff',width:2.1,dash:[12,7]},
+  Spark:{width:1.6},
+  Ripple:{width:1.7,dash:[12,7]},
+  Prism:{width:1.25,shape:'rails'},
+  Vortex:{width:1.45,shape:'wave'},
+  Nova:{width:3.1},
+  Laser:{width:2.6},
+  Chain:{width:1.4,shape:'boom'},
 };
+
+function paintChainBooms(c,trace,alpha) {
+  const progress=Math.max(0,1-trace.life/.12);
+  c.beginPath();
+  for (let i=1;i<trace.points.length;i++) {
+    const from=trace.points[i-1],to=trace.points[i];
+    const dx=to.x-from.x,dy=to.y-from.y;
+    const length=Math.hypot(dx,dy);
+    if (length<1) continue;
+    const angle=Math.atan2(dy,dx);
+    for (const [advance,size] of [[6+progress*20,13+progress*9],[1+progress*12,8+progress*5]]) {
+      const offset=Math.min(length*.65,advance);
+      const x=from.x+dx/length*offset,y=from.y+dy/length*offset;
+      const start=-Math.PI*.56;
+      const depth=size*.34;
+      c.moveTo(x+Math.cos(angle)*depth*Math.cos(start)-Math.sin(angle)*size*Math.sin(start),
+        y+Math.sin(angle)*depth*Math.cos(start)+Math.cos(angle)*size*Math.sin(start));
+      c.ellipse(x,y,depth,size,angle,start,-start);
+    }
+  }
+  c.globalAlpha=alpha*.35;
+  c.lineWidth=7;
+  c.stroke();
+  c.globalAlpha=alpha;
+  c.lineWidth=2.2;
+  c.stroke();
+}
 
 function paintChainZaps(c,trace) {
   c.globalAlpha=Math.min(1,trace.life*7);
@@ -209,7 +235,7 @@ function paintChainZaps(c,trace) {
       c.lineTo(from.x+dx*i/6-dy/length*offset,from.y+dy*i/6+dx/length*offset);
     }
     c.lineTo(to.x,to.y);
-    c.strokeStyle='#3976fa';
+    c.strokeStyle=weaponGlow(trace.weapon);
     c.lineWidth=7;
     c.stroke();
     c.strokeStyle='#f3ffff';
@@ -270,19 +296,20 @@ function paintTagShot(c,trace,enhanced,high) {
   c.lineCap='round';
   c.lineJoin='round';
   if (style.dash) c.setLineDash(style.dash);
-  lineShot(c,trace.points,style.shape);
-  c.strokeStyle=colors[trace.team];
+  const boom=style.shape==='boom';
+  lineShot(c,trace.points,boom ? undefined : style.shape);
+  c.strokeStyle=weaponGlow(trace.weapon);
   if (enhanced) {
     c.globalAlpha=alpha*(high ? .22 : .3);
     c.lineWidth=style.width+(high ? 8 : 4);
     c.stroke();
   }
-  c.globalAlpha=alpha;
+  c.globalAlpha=alpha*(boom ? .55 : 1);
   c.lineWidth=style.width+(trace.beam ? 3.2 : 1.8);
   c.stroke();
-  c.strokeStyle=style.core;
   c.lineWidth=style.width;
   c.stroke();
+  if (boom) paintChainBooms(c,trace,alpha);
 }
 
 export function createRoundPreparation() {

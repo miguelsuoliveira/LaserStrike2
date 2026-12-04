@@ -94,7 +94,7 @@ try {
   assert.ok(await page.getByRole('button',{name:'More players'}).isDisabled());
   await page.getByRole('button',{name:'Settings'}).click();
   await page.locator('#difficulty').selectOption('Relaxed');
-  await page.getByRole('checkbox',{name:'Pulse trails'}).waitFor();
+  assert.equal(await page.getByRole('checkbox',{name:'Pulse trails'}).count(),0);
   const graphics=page.getByRole('combobox',{name:'Graphics'});
   assert.equal(await graphics.inputValue(),'high');
   assert.equal(await page.locator('#arena').getAttribute('width'),'1800');
@@ -319,7 +319,12 @@ try {
     pierce.hit(pierce.actors[2],pierce.player,20);
     paint(ctx,pierce,null);
     const hitDirection=Array.from(ctx.getImageData(58,350,1,1).data);
-    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail,hitDirection};
+    const booms=[];
+    const ellipse=ctx.ellipse.bind(ctx);
+    ctx.ellipse=(...args)=>{if (ctx.strokeStyle==='#85c9ff') booms.push(args.slice(0,2));ellipse(...args);};
+    pierce.traces=[{points:[{x:100,y:100},{x:200,y:100},{x:200,y:200}],weapon:7,life:.12}];
+    paint(ctx,pierce,null);
+    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail,hitDirection,booms};
   });
   assert.ok(feedback.labels.includes('−44 HP'));
   assert.ok(feedback.labels.includes('Planting · 3.0s'));
@@ -332,6 +337,7 @@ try {
   assert.deepEqual(feedback.redX,[255,70,79,255]);
   assert.deepEqual(feedback.killCorners,Array.from({length:4},()=>[255,48,61,255]));
   assert.deepEqual(feedback.hitDirection,[255,66,78,255]);
+  assert.deepEqual(feedback.booms,[[106,100],[101,100],[200,106],[200,101]]);
   assert.ok(feedback.trail[0]>220 && feedback.trail[2]>85);
   assert.deepEqual(errors,[]);
   console.log('Browser flow passed at '+url+' using '+(channel || 'Chromium')+'.');

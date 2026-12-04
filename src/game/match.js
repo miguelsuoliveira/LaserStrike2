@@ -37,6 +37,30 @@ export const shotInterval=(actor,item)=>item.interval/(actor.powerUp==='damage' 
 export const weaponDamage=(actor,item)=>item.damage*(actor.powerUp==='damage' && item.name!=='Chain' ? primaryBoost : 1);
 const maxHealth=actor=>100*(actor.powerUp==='health' ? primaryBoost : 1);
 
+function timeToEliminate(attacker,hp) {
+  const item=gear[attacker.item];
+  const damage=weaponDamage(attacker,item);
+  const interval=shotInterval(attacker,item);
+  if (item.beam) {
+    const firingTime=Math.max(0,Math.ceil(hp/damage)*interval-attacker.beamTime);
+    return firingTime+Math.max(0,firingTime-attacker.ammo)/speedActionMultiplier(attacker);
+  }
+  if (attacker.chainFollowup) {
+    if (hp<=damage) return attacker.chainFollowup.time;
+    hp-=damage;
+  }
+  const isBurst=Boolean(item.zapDamage);
+  const pulseDamage=damage*item.pelletAngles.length;
+  const shots=Math.ceil(hp/(pulseDamage*(isBurst ? 2 : 1)));
+  const capacity=magazineCapacity(attacker,item);
+  const needsReload=attacker.reload>0 || !attacker.ammo;
+  const delay=Math.max(attacker.cooldown,needsReload ? attacker.reload || reloadDuration(attacker) : 0);
+  const loaded=needsReload ? capacity : attacker.ammo;
+  const reloads=Math.ceil(Math.max(0,shots-loaded)/capacity);
+  const time=delay+(shots-1)*interval+reloads*Math.max(0,reloadDuration(attacker)-interval);
+  return isBurst && hp-(shots-1)*pulseDamage*2>pulseDamage ? time+.08 : time;
+}
+
 export const hitFlashDuration=.36;
 export const movementSpeed=actor=>boostedSpeed(actor)*(actor.hitSlow>0 ? .5 : 1);
 export const dashCooldown=1.5, dashEffectDuration=.36;
@@ -340,7 +364,9 @@ export class Match {
       if (o.actor===target && !this.humans.has(target)) {
         const covered=o.site && this.actors.some(ally=>ally!==target && ally.hp && ally.team===target.team &&
           !this.humans.has(ally) && distance(ally,target)<defuseCoverRange && visible(ally,target,this.arena));
-        if (!covered) {
+        const remaining=objectiveTime*(1-o.progress)/speedActionMultiplier(target);
+        const canFinish=o.site && remaining<o.clock && remaining+.08<timeToEliminate(from,target.hp);
+        if (!covered && !canFinish) {
           o.actor=null;
           o.progress=0;
           target.plantDuel=from;

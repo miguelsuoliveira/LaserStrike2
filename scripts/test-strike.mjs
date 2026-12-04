@@ -555,6 +555,25 @@ for (const arena of arenas) {
 }
 
 
+for (const [weapon,hp,continues] of [['Spark',100,true],['Spark',32,false],['Chain',100,false]]) {
+  const m=make(1);
+  active(m);
+  const [attacker,defuser]=m.actors;
+  const site=m.arena.sites[0];
+  Object.assign(attacker,{x:site.x-35,y:site.y});
+  m.objective.carrier=attacker;
+  m.interact(attacker,5);
+  Object.assign(defuser,{x:site.x,y:site.y,hp});
+  m.interact(defuser,3.8);
+  attacker.item=gear.findIndex(item=>item.name===weapon);
+  attacker.ammo=magazineCapacity(attacker);
+  m.fire(attacker,0);
+  assert.equal(m.objective.actor,continues ? defuser : null);
+  if (continues) {
+    m.interact(defuser,1.21);
+    assert.equal(m.reason,'Relay disabled');
+  } else assert.equal(defuser.plantDuel,attacker);
+}
 for (const covered of [false,true]) {
   const m=make(2);
   active(m);

@@ -23,6 +23,21 @@ function backdropFor(arena) {
       art.fillRect(x,y,31,23);
     }
   }
+  const exposure=art.createLinearGradient(0,0,width,height);
+  exposure.addColorStop(0,'#090d1c9c');
+  exposure.addColorStop(.42,'#0e1a2924');
+  exposure.addColorStop(.66,'#10192908');
+  exposure.addColorStop(1,'#090d1ca6');
+  art.fillStyle=exposure;
+  art.fillRect(0,0,width,height);
+  for (const {x,y} of arena.sites) {
+    const sheen=art.createRadialGradient(x+30,y-24,4,x+30,y-24,150);
+    sheen.addColorStop(0,'#bcc7be67');
+    sheen.addColorStop(.48,'#74adbb30');
+    sheen.addColorStop(1,'#74adbb00');
+    art.fillStyle=sheen;
+    art.fillRect(x-120,y-174,300,300);
+  }
 for (const [x,y] of spawn) {
   art.fillStyle='#263b3a';
   art.fillRect(x-45,y-85,124,170);
@@ -69,6 +84,16 @@ for (const [x,y,w,h] of walls) {
   art.fillRect(x+4,y+h-5,w-8,2);
   art.strokeStyle='#e0b180';
   art.strokeRect(x+1,y+1,w-2,h-2);
+  const finish=art.createLinearGradient(x,y,x+w*.22,y+h);
+  finish.addColorStop(0,'#11152282');
+  finish.addColorStop(.26,'#10152310');
+  finish.addColorStop(.36,'#ffe9c35c');
+  finish.addColorStop(.43,'#ffecce12');
+  finish.addColorStop(1,'#0c0f1b94');
+  art.fillStyle=finish;
+  art.fillRect(x+2,y+2,w-4,h-4);
+  art.fillStyle='#ffebd384';
+  art.fillRect(x+7,y+3,Math.max(0,w*.45-7),1);
 }
 
 backgrounds.set(arena,backdrop);

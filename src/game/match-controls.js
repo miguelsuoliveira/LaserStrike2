@@ -89,9 +89,9 @@ export function replaceOverlay(overlay,html) {
   const panel=overlay.firstElementChild;
   if (panel && title!==panelHeading(overlay)) {
     panel.animate([
-      {opacity:0,translate:'0 8px',scale:.985},
+      {opacity:0,translate:'0 10px',scale:.98},
       {opacity:1,translate:'0 0',scale:1},
-    ],{duration:190,easing:'cubic-bezier(.2,.7,.25,1)'});
+    ],{duration:235,easing:'cubic-bezier(.16,1,.3,1)'});
     return;
   }
   const map=overlay.querySelector('.map-picker img');

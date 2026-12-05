@@ -5,10 +5,25 @@ import { gzipSync } from 'node:zlib';
 
 const types = {html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',jpg:'image/jpeg'};
 
+function hostedPage(html) {
+  const firstVisitRefresh=`<script>
+    const navigation=performance.getEntriesByType('navigation')[0];
+    const fromGame=document.referrer && new URL(document.referrer).origin===location.origin;
+    if (navigation?.type==='navigate' && !fromGame) {
+      document.documentElement.inert=true;
+      addEventListener('load',()=>{
+        requestAnimationFrame(()=>requestAnimationFrame(()=>location.reload()));
+      },{once:true});
+    }
+  </script>`;
+  return html.replace('<html lang="en">','<html lang="en" data-online-host>')
+    .replace('</head>',firstVisitRefresh+'</head>');
+}
+
 export async function serveOnline(port, roomApi) {
   const root=resolve('dist');
-  const index=(await readFile(resolve(root,'index.html'),'utf8')).replace('<html lang="en">','<html lang="en" data-online-host>');
-  const lobby=(await readFile(resolve(root,'lan.html'),'utf8')).replace('<html lang="en">','<html lang="en" data-online-host>');
+  const index=hostedPage(await readFile(resolve(root,'index.html'),'utf8'));
+  const lobby=hostedPage(await readFile(resolve(root,'lan.html'),'utf8'));
   const bundles=new Map();
   for (const name of await readdir(resolve(root,'assets'))) {
     if (!/^[A-Za-z0-9_.-]+\.(js|css)$/.test(name)) continue;

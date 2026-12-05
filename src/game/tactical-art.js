@@ -156,13 +156,15 @@ function outlineFor(sprite,color) {
   const outline=document.createElement('canvas');
   outline.width=outline.height=sprite.width;
   const c=outline.getContext('2d');
-  for (const [x,y] of [[-3,0],[3,0],[0,-3],[0,3],[-2,-2],[-2,2],[2,-2],[2,2]]) {
+  for (const [x,y] of [[-1.5,0],[1.5,0],[0,-1.5],[0,1.5],[-1,-1],[-1,1],[1,-1],[1,1]]) {
     c.drawImage(sprite,x,y);
   }
   c.globalCompositeOperation='source-in';
+  c.globalAlpha=.55;
   c.fillStyle=color;
   c.fillRect(0,0,outline.width,outline.height);
   c.globalCompositeOperation='destination-out';
+  c.globalAlpha=1;
   c.drawImage(sprite,0,0);
   cached.set(color,outline);
   return outline;

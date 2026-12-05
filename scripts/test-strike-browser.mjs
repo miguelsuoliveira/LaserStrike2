@@ -291,9 +291,14 @@ try {
     paint(ctx,demo,{x:325,y:350});
     const redX=Array.from(ctx.getImageData(320,345,1,1).data);
     const armor=ctx.getImageData(demo.player.x-18,demo.player.y-17,36,34).data;
+    const powerUp=demo.player.powerUp;
+    demo.player.powerUp=null;
+    paint(ctx,demo,{x:325,y:350});
+    const plainArmor=ctx.getImageData(demo.player.x-18,demo.player.y-17,36,34).data;
+    demo.player.powerUp=powerUp;
     let speedsterOutline=false;
     for (let i=0;i<armor.length;i+=4) {
-      if (armor[i]>=95 && armor[i]<165 && armor[i+1]>215 && armor[i+2]>140) speedsterOutline=true;
+      if (armor[i+1]-plainArmor[i+1]>25 && armor[i+1]-armor[i]>28) speedsterOutline=true;
     }
     const site={x:894,y:147};
     Object.assign(demo.player,site);

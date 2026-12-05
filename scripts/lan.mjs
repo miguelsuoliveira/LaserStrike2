@@ -133,7 +133,12 @@ function api(path, data) {
     if (rooms.size>=40) fail('The LAN server is full. Try again in a moment.',503);
     let id=code();
     while (rooms.has(id)) id=code();
-    const room={code:id,size:5,mapId:'harbor',rounds:defaultRounds,level:'Standard',nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
+    const saved=data.settings || {};
+    const size=Number.isInteger(saved.size) && saved.size>=1 && saved.size<=10 ? saved.size : 5;
+    const mapId=arenas.some(arena=>arena.id===saved.mapId) ? saved.mapId : 'harbor';
+    const rounds=roundOptions.includes(saved.rounds) ? saved.rounds : defaultRounds;
+    const level=levels.includes(saved.level) ? saved.level : 'Standard';
+    const room={code:id,size,mapId,rounds,level,nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
     const client=join(room,data.name,data.look);
     room.hostToken=client.token;
     rooms.set(id,room);

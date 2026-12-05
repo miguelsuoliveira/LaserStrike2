@@ -10,6 +10,7 @@ import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus,weaponPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
+import { matchSettings,saveSettings } from './game-settings.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
@@ -42,7 +43,9 @@ const resumeKey='laser-strike-online-room';
 const guideKey='laser-strike-finished-guide';
 const switchGuideKey='laser-strike-finished-switch-guide';
 let guideMatch,guideStep=null,guideLayout,switchGuideDismissed=false;
-let name='', roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashRequest=null;
+const lobbySettings=matchSettings('lobby');
+let name=lobbySettings.name, roomCode=(query.get('room') || '').replace(/\D/g,'').slice(0,6), markup='', pickupPressed=false, dashRequest=null;
+const saveLobbySettings=()=>saveSettings('lobby',Object.assign(lobbySettings,{name}));
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='',loading=false) => `<button type="button" class="${loading?'preparing':primary}" data-action="${action}" ${loading?'disabled aria-busy="true"':''}>${text}</button>`;
 const prepared=()=>preparation.readyFor(view?.arena || arenaFor(state?.mapId),'low',view?.id);
@@ -225,7 +228,7 @@ function customizePanel() {
 function display() {
   menuPreview(!view?arenaFor(state?.mapId):null);
   displayScoreboard();
-  audioToggles.show(!ending && Boolean(view || (!state && !customizing)));
+  audioToggles.show(!ending && !lanSetup);
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
   else if (lanSetup) html=panel(title,`<p class="tagline">On the host computer, run <code>npm run lan</code> in the game folder, then open the local server below. Friends on the same Wi‑Fi can join using the room link from the lobby.</p>
@@ -344,6 +347,10 @@ async function act(action,data) {
       shotSequence=Math.max(shotSequence,result.shotAck || 0);
       rejoinOffer=null;
     }
+    if (action==='settings') {
+      Object.assign(lobbySettings,{size:result.size,rounds:result.rounds,level:result.level,mapId:result.mapId});
+      saveLobbySettings();
+    }
     if (action==='leave' && !result.ended) {
       const wasHost=state.host;
       if (internetMode) rememberRoom(null);
@@ -375,6 +382,7 @@ overlay.addEventListener('input',event=>{
   }
 });
 overlay.addEventListener('change',event=>{
+  if (event.target.id==='player-name') saveLobbySettings();
   if (event.target.id==='mobile-aim') {touch.setAimMode(event.target.value);display();return;}
   if (event.target.id==='look-pattern') {
     look=saveCharacterLook({...look,pattern:Number(event.target.value)});
@@ -386,7 +394,10 @@ overlay.addEventListener('change',event=>{
 });
 overlay.addEventListener('submit',event=>{
   event.preventDefault();
-  if (event.target.id==='join-form') act('join',{code:roomCode,name,look});
+  if (event.target.id==='join-form') {
+    saveLobbySettings();
+    act('join',{code:roomCode,name,look});
+  }
 });
 overlay.addEventListener('click',event=>{
   const action=event.target.closest('button')?.dataset.action;
@@ -398,7 +409,10 @@ overlay.addEventListener('click',event=>{
     if (navigator.clipboard) navigator.clipboard.writeText(field.value).then(()=>announce('Room link copied.')).catch(()=>{});
     else if (document.execCommand('copy')) announce('Room link copied.');
   }
-  if (action==='create') act('create',{name,look});
+  if (action==='create') {
+    saveLobbySettings();
+    act('create',{name,look,settings:lobbySettings});
+  }
   if (action==='cancel-join') {
     const request=pendingJoin;
     pendingJoin=null;

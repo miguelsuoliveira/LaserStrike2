@@ -2,6 +2,7 @@ import { roundOptions,powerUps,powerUpColors,gear,shotInterval } from './match.j
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
 import { paintWeapon } from './weapon-art.js';
+import { readSettings,saveSettings } from './game-settings.js';
 
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
 const weaponPreviews=new Map();
@@ -170,9 +171,10 @@ export function mountAudioToggles(audio) {
   panel.hidden=true;
   panel.setAttribute('aria-label','Game audio');
   document.body.append(panel);
+  const saved=readSettings('audio');
   const channels={
-    music:{label:'Music',enabled:true,set:audio.setMusic},
-    effects:{label:'Sound effects',enabled:true,set:audio.setEffects},
+    music:{label:'Music',enabled:saved.music!==false,set:audio.setMusic},
+    effects:{label:'Sound effects',enabled:saved.effects!==false,set:audio.setEffects},
   };
   for (const [name, channel] of Object.entries(channels)) {
     const toggle=document.createElement('button');
@@ -186,6 +188,7 @@ export function mountAudioToggles(audio) {
     });
     channel.update=update;
     panel.append(toggle);
+    channel.set(channel.enabled);
     update();
   }
   function set(name,enabled) {
@@ -193,6 +196,7 @@ export function mountAudioToggles(audio) {
     channel.enabled=enabled;
     channel.set(enabled);
     channel.update();
+    saveSettings('audio',{music:channels.music.enabled,effects:channels.effects.enabled});
   }
   return {panel,show:visible=>{panel.hidden=!visible;},set,enabled:name=>channels[name].enabled};
 }

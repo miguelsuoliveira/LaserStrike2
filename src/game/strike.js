@@ -2,13 +2,14 @@ import './strike.css';
 import { applyCharacterCode,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
-import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './match.js';
+import { Match, gear, magazineCapacity, weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { createRoundPreparation,paint } from './arena-art.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus,weaponPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
+import { matchSettings,saveSettings } from './game-settings.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
 document.documentElement.style.setProperty('--liberals',colors[0]);
@@ -20,7 +21,8 @@ const context=canvas.getContext('2d'), minimap=map.getContext('2d');
 const audio=createStrikeAudio();
 const audioToggles=mountAudioToggles(audio);
 const preparation=createRoundPreparation();
-let graphics='high';
+let {graphics,size,rounds,level,mapId}=matchSettings('solo');
+const saveSoloSettings=()=>saveSettings('solo',{graphics,size,rounds,level,mapId});
 
 function resizeArena() {
   const {scale}=graphicsPresets[graphics];
@@ -31,8 +33,8 @@ function resizeArena() {
 resizeArena();
 const keys=new Set(), pointer={x:600,y:360};
 let mousePoint;
-let mapId='harbor', look=loadCharacterLook();
-let size=5, rounds=defaultRounds, level='Standard', match, paused=false, fire=false;
+let look=loadCharacterLook();
+let match, paused=false, fire=false;
 let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
 let paintedMatch,paintedView='';
@@ -160,6 +162,7 @@ overlay.addEventListener('click',event=>{
   }
   if (action==='round-minus') rounds--;
   if (action==='round-plus') rounds++;
+  if (['minus','plus','round-minus','round-plus','map-prev','map-next'].includes(action)) saveSoloSettings();
   if (action.startsWith('team-')) start(Number(action.at(-1)));
   if (action.startsWith('power-')) match.setPowerUp(match.player,action.slice(6));
   if (action.startsWith('item-')) match.buy(match.player,Number(action.at(-1)));
@@ -183,10 +186,12 @@ overlay.addEventListener('change',event=>{
   if (event.target.id==='difficulty') {
     level=event.target.value;
     if (match) match.level=level;
+    saveSoloSettings();
   }
   if (event.target.id==='graphics') {
     graphics=event.target.value;
     resizeArena();
+    saveSoloSettings();
   }
   if (event.target.id==='music') audioToggles.set('music',event.target.checked);
   if (event.target.id==='effects') audioToggles.set('effects',event.target.checked);

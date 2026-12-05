@@ -24,6 +24,7 @@ async function pageAt(address=url,options={}) {
     await page.waitForURL(address);
     assert.equal(await page.getByLabel('LAN host address').count(),0);
   } else await page.goto(address);
+  await page.getByRole('button',{name:'Create room',exact:true}).waitFor();
   return page;
 }
 const label=(page,value)=>page.getByLabel(value);
@@ -244,7 +245,8 @@ async function lanRoom() {
     assert.equal(restored.seats[0],guestSlot);
     assert.deepEqual((await snapshot(host)).requests,[]);
     assert.equal(restored.match.actors[guestSlot].look.pattern,8);
-    await button(guest,'Music on').click();
+    await button(guest,'Music off').click();
+    await button(guest,'Music on').waitFor();
   }
   await guest.keyboard.down('a');
   const dashed=guest.waitForResponse(async response=>{

@@ -16,6 +16,19 @@ const active=m=>{
 const next=m=>advance(m,m.time);
 
 {
+  const m=make(1);
+  const player=m.player,item=gear[player.item];
+  assert.ok(m.setPowerUp(player,'tryhard'));
+  assert.equal(player.hp,100);
+  assert.equal(boostedSpeed(player),runSpeed);
+  assert.equal(weaponDamage(player,item),item.damage);
+  assert.equal(weaponRange(player,item),item.range);
+  assert.equal(shotInterval(player,item),item.interval);
+  assert.equal(magazineCapacity(player,item),item.capacity);
+  assert.ok(m.markReady(player));
+}
+
+{
   const m=make(2);
   active(m);
   m.arena={...m.arena,walls:[]};

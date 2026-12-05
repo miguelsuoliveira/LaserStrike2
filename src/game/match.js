@@ -24,7 +24,7 @@ export function shotPaths(actor,angle,item,arena) {
   return item.pelletAngles.map(offset=>laserPath(actor.x,actor.y,angle+offset,range,arena));
 }
 
-export const powerUps=['damage','speed','health'];
+export const powerUps=['damage','speed','health','tryhard'];
 const primaryBoost=1.5, secondaryBoost=1.25;
 const speedActionMultiplier=actor=>actor.powerUp==='speed' ? secondaryBoost : 1;
 export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1)*(gear[actor.item]?.name==='Chain' ? .75 : 1);

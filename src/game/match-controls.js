@@ -104,7 +104,7 @@ function mapPreviewUrl(arena) {
     const canvas=document.createElement('canvas');
     canvas.width=300;canvas.height=180;
     paint(canvas.getContext('2d'),null,null,false,'low',null,arena);
-    previews.set(arena.id,canvas.toDataURL());
+    previews.set(arena.id,canvas.toDataURL('image/webp',.88));
   }
   return previews.get(arena.id);
 }

@@ -1,13 +1,20 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile,readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const types = {html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',jpg:'image/jpeg'};
 
 export async function serveOnline(port, roomApi) {
   const root=resolve('dist');
   const index=(await readFile(resolve(root,'index.html'),'utf8')).replace('<html lang="en">','<html lang="en" data-online-host>');
-  const lobby=await readFile(resolve(root,'lan.html'),'utf8');
+  const lobby=(await readFile(resolve(root,'lan.html'),'utf8')).replace('<html lang="en">','<html lang="en" data-online-host>');
+  const bundles=new Map();
+  for (const name of await readdir(resolve(root,'assets'))) {
+    if (!/^[A-Za-z0-9_.-]+\.(js|css)$/.test(name)) continue;
+    const file=await readFile(resolve(root,'assets',name));
+    bundles.set('/assets/'+name,{file,gzip:gzipSync(file),type:types[name.split('.').at(-1)]});
+  }
   const server=createServer({requestTimeout:10000,headersTimeout:8000},async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     const path=req.url.split('?')[0];
@@ -23,11 +30,21 @@ export async function serveOnline(port, roomApi) {
       res.end(req.method==='HEAD' ? undefined : path==='/lan.html' ? lobby : index);
       return;
     }
-    const guideImage=/^\/assets\/images\/relay-(planting|defusing)\.jpg$/.test(path);
-    if (guideImage || /^\/assets\/[A-Za-z0-9_.-]+\.(js|css)$/.test(path)) {
+    const bundle=bundles.get(path);
+    if (bundle) {
+      const acceptsGzip=String(req.headers['accept-encoding'] || '').split(',').some(encoding=>{
+        const [name,quality]=encoding.trim().toLowerCase().split(';');
+        return name==='gzip' && (!quality || Number(quality.trim().slice(2))>0);
+      });
+      res.writeHead(200,{'Content-Type':bundle.type,'Cache-Control':'public, max-age=31536000, immutable',
+        Vary:'Accept-Encoding',...(acceptsGzip?{'Content-Encoding':'gzip'}:{})});
+      res.end(req.method==='HEAD' ? undefined : acceptsGzip ? bundle.gzip : bundle.file);
+      return;
+    }
+    if (/^\/assets\/images\/relay-(planting|defusing)\.jpg$/.test(path)) {
       try {
         const file=await readFile(resolve(root,path.slice(1)));
-        res.writeHead(200,{'Content-Type':types[path.split('.').at(-1)],'Cache-Control':guideImage?'no-cache':'public, max-age=31536000, immutable'});
+        res.writeHead(200,{'Content-Type':types.jpg,'Cache-Control':'no-cache'});
         res.end(req.method==='HEAD' ? undefined : file);
         return;
       } catch {}

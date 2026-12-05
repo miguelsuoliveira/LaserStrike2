@@ -7,13 +7,14 @@ import { width,height,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const backgrounds=new WeakMap();
-function backdropFor(arena) {
-  if (backgrounds.has(arena)) return backgrounds.get(arena);
+function backdropFor(arena,scale=1) {
+  if (scale===1 && backgrounds.has(arena)) return backgrounds.get(arena);
   const {walls,spawn,palette}=arena;
   const backdrop = document.createElement('canvas');
-  backdrop.width=width;
-  backdrop.height=height;
+  backdrop.width=width*scale;
+  backdrop.height=height*scale;
   const art = backdrop.getContext('2d');
+  art.scale(scale,scale);
   art.fillStyle='#302e2c';
   art.fillRect(0,0,width,height);
   for (let y=0;y<height;y+=24) {
@@ -96,7 +97,7 @@ for (const [x,y,w,h] of walls) {
   art.fillRect(x+7,y+3,Math.max(0,w*.45-7),1);
 }
 
-backgrounds.set(arena,backdrop);
+if (scale===1) backgrounds.set(arena,backdrop);
 return backdrop;
 }
 
@@ -378,7 +379,8 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   if (match && !mini && camera && (view.x<0 || view.y<0 || view.x+view.w>width || view.y+view.h>height)) {
     paintSurroundings(c,arena,view);
   }
-  c.drawImage(backdropFor(arena),0,0);
+  const previewScale=!match && preview ? Math.min(1,Math.max(sx,sy)) : 1;
+  c.drawImage(backdropFor(arena,previewScale),0,0,width,height);
   const detail=mini ? null : arenaDetail(quality,arena);
   const enhanced=!mini && quality!=='low';
   const high=enhanced && quality==='high';

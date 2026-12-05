@@ -31,10 +31,11 @@ let lastNotice=0, ending=false, tabPauseRequested=false;
 const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
 const lanSetup=query.get('mode')==='lan';
+const hosted=document.documentElement.hasAttribute('data-online-host');
 const keys=new Set(), pointer={x:600,y:360};
 let mousePoint, beamSeenTime, choosingPower=false;
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
-let inviteBase, internetMode=false;
+let inviteBase, internetMode=hosted, connecting=false;
 let pendingJoin=null, joinTimer;
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
@@ -229,7 +230,8 @@ function display() {
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
   else if (lanSetup) html=panel(title,`<p class="tagline">On the host computer, run <code>npm run lan</code> in the game folder, then open the local server below. Friends on the same Wi‑Fi can join using the room link from the lobby.</p>
     <div class="actions"><a class="lan-link" href="${escape(carryCharacterLook('http://localhost:5188/lan.html'))}">Open local LAN</a><a class="lan-link" href="/">Back</a></div>`);
-  else if (!online) html=panel(title,`<p class="tagline">LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.</p>
+  else if (connecting) html=panel(title,`<p class="tagline" role="status">${hosted?'Connecting to the online server…':'Looking for the LAN server…'}</p><a class="lan-link" href="/">Back</a>`);
+  else if (!online) html=panel(title,`<p class="tagline">${hosted?'The online server couldn’t be reached.':'LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.'}</p>
     <div class="actions">${button('Try again','retry','primary')}<a class="lan-link" href="/">Back</a></div>`);
   else if (customizing) html=customizePanel();
   else if (rejoinOffer && !state) html=panel('Rejoin your match?',`<p class="tagline">Return to room ${escape(rejoinOffer.code)} as ${escape(rejoinOffer.name)}.</p><div class="actions">${button('Rejoin','rejoin','primary')}${button('Not now','skip-rejoin')}</div>`);
@@ -389,7 +391,7 @@ overlay.addEventListener('submit',event=>{
 overlay.addEventListener('click',event=>{
   const action=event.target.closest('button')?.dataset.action;
   if (!action) return;
-  if (action==='retry') location.reload();
+  if (action==='retry') connect();
   if (action==='copy-invite') {
     const field=document.querySelector('#room-invite');
     field.select();
@@ -584,19 +586,32 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-if (!lanSetup) try {
-  ({inviteBase,internetMode}=await api('info'));
-  online=true;
-  await checkRejoin();
-} catch {
+async function connect() {
+  if (connecting) return;
+  connecting=true;
+  display();
   try {
+    for (const delay of hosted ? [0,650,1600] : [0]) {
+      if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
+      try {
+        ({inviteBase,internetMode}=await api('info'));
+        online=true;
+        await checkRejoin();
+        return;
+      } catch {}
+    }
+    if (hosted) return;
     const startLocal=query.get('start')==='local' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
     const response=await fetch('/lan-host',{method:startLocal?'POST':'GET',signal:AbortSignal.timeout(8500)});
-    if (response.ok) {
-      const {url}=await response.json();
-      if (url && new URL(url).origin!==location.origin) location.replace(carryCharacterLook(url));
-    }
+    if (!response.ok) return;
+    const {url}=await response.json();
+    if (url && new URL(url).origin!==location.origin) location.replace(carryCharacterLook(url));
   } catch {}
+  finally {
+    connecting=false;
+    display();
+  }
 }
-display();
+if (lanSetup) display();
+else connect();
 requestAnimationFrame(frame);

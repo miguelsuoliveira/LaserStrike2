@@ -108,7 +108,9 @@ kbd{background:#10191b;border:1px solid #566563;padding:3px 6px;border-radius:4p
 .power-up-stat{color:var(--power-color);text-transform:capitalize;white-space:nowrap}
 .shop{display:grid;gap:6px}
 .shop button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px}
-.shop small{display:block;font-weight:400}
+.shop-item{display:flex;align-items:center;gap:8px;text-align:left}
+.shop-weapon{flex:none;width:50px;height:26px;object-fit:contain}
+.shop-item small{display:block;font-weight:400}
 .topbar,.objective,.bottom{position:absolute;background:linear-gradient(155deg,#345054e9,#152126f3 64%);border:1px solid #719392ad;border-radius:10px;box-shadow:inset 0 1px 0 #b8ece833,0 4px 12px #080f1666;padding:8px 12px;font-size:clamp(.65rem,2vw,.9rem);font-weight:700}
 .topbar,.objective{left:50%;transform:translateX(-50%);width:max-content;max-width:98vw}
 .topbar{top:8px;display:flex;gap:clamp(4px,1.8vw,20px);align-items:center}

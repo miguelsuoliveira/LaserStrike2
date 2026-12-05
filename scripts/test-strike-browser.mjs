@@ -122,6 +122,9 @@ try {
   await finishGuide('Defuse the bomb','Eliminate the Liberals');
   await expect('CL · 10 LIVE');
   const damageLabels = await page.locator('.shop small').allTextContents();
+  const previews=page.locator('.shop .shop-weapon');
+  assert.equal(await previews.count(),8);
+  assert.equal(await previews.evaluateAll(images=>new Set(images.map(image=>image.src)).size),8);
   assert.deepEqual(damageLabels.map(label=>label.split(' · ')[0]),['22 HP per hit','16 HP per hit','16 HP per pellet','34 HP per hit','6 HP per 0.1s','23 HP per hit','30 HP per hit','34 HP per hit']);
   assert.ok(await page.locator('[data-action="item-0"]').isDisabled());
   assert.ok(await page.locator('[data-action="item-1"]').isDisabled());

@@ -6,7 +6,7 @@ import { Match, gear, defaultRounds, magazineCapacity, weaponDamage } from './ma
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { createRoundPreparation,paint } from './arena-art.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus,weaponPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
@@ -62,7 +62,7 @@ function shop() {
   return shell('Equipment',`<p class="tagline">${p.credits.toLocaleString()} credits · One purchase per round</p>
     <div class="shop">${equipmentByPrice.map(({item,index:i})=>{
       const owned=i===p.item, blocked=owned||p.bought||p.credits<item.cost||p.ready;
-      return `<button data-action="item-${i}" ${blocked?'disabled':''}><span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per ${damageUnit(p,item)} · ${item.description}</small></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
+      return `<button data-action="item-${i}" ${blocked?'disabled':''}><span class="shop-item">${weaponPreview(i)}<span><strong>${item.name}</strong><small>${weaponDamage(p,item)} HP per ${damageUnit(p,item)} · ${item.description}</small></span></span><b>${owned?'OWNED':item.cost?item.cost.toLocaleString():'FREE'}</b></button>`;
     }).join('')}</div><div class="actions">${sellWeaponButton(p,p.ready)}${match.readyCountdown?'<strong>Round starting…</strong>':btn('Start','ready',true,!prepared())}</div>`,'PREPARATION · SUPPLY DESK','',match.round===1 ? powerUpPicker(p) : '');
 }
 

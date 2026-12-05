@@ -1,8 +1,23 @@
 import { roundOptions,powerUps,powerUpColors,gear,shotInterval } from './match.js';
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
+import { paintWeapon } from './weapon-art.js';
 
 export const equipmentByPrice=gear.map((item,index)=>({item,index})).sort((a,b)=>a.item.cost-b.item.cost);
+const weaponPreviews=new Map();
+
+export function weaponPreview(item) {
+  if (!weaponPreviews.has(item)) {
+    const canvas=document.createElement('canvas');
+    canvas.width=100;
+    canvas.height=52;
+    const art=canvas.getContext('2d');
+    art.scale(2,2);
+    paintWeapon(art,item,25,12,1,true);
+    weaponPreviews.set(item,canvas.toDataURL());
+  }
+  return `<img class="shop-weapon" src="${weaponPreviews.get(item)}" width="50" height="26" alt="" draggable="false">`;
+}
 
 export function sellWeaponButton(actor,ready,action='sell') {
   const canSell=actor.bought && actor.previousItem!=null && !ready;

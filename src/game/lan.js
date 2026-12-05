@@ -8,7 +8,7 @@ import { width,height,sides,colors,arenaFor } from './arena.js';
 import { createRoundPreparation,paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
-import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus } from './match-controls.js';
+import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus,weaponPreview } from './match-controls.js';
 import { createStrikeAudio } from './strike-audio.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
@@ -194,7 +194,7 @@ function shop() {
   return panel('Equipment',`<p class="tagline">${state.ready} / ${state.players.length} ready</p>${state.seats.map((slot,index)=>{
     const actor=view.actors[slot];
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${equipmentByPrice.map(({item,index:i})=>`
-      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'} · ${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</button>`).join('')}</div>${sellWeaponButton(actor,state.isReady,`sell-${index}`)}`;
+      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}><span class="shop-item">${weaponPreview(i)}<span>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'}<small>${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</small></span></span></button>`).join('')}</div>${sellWeaponButton(actor,state.isReady,`sell-${index}`)}`;
   }).join('')}<div class="actions">${state.isReady?'':button('Start','ready','primary',choosingPower || !prepared())}</div>`,
   view.round===1 ? powerUpPicker(view.player) : '');
 }

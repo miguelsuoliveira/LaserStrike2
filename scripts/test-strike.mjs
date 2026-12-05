@@ -15,6 +15,35 @@ const active=m=>{
 };
 const next=m=>advance(m,m.time);
 
+{
+  const m=make(2);
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  const [player,reinforcement,listener,distant]=m.actors;
+  const site=m.arena.sites[1];
+  const sounds=[];
+  m.onNetworkSound=(name,actor)=>sounds.push({name,actor});
+  Object.assign(player,site);
+  Object.assign(listener,{x:site.x-220,y:site.y});
+  Object.assign(reinforcement,{x:site.x-260,y:site.y});
+  Object.assign(distant,{x:70,y:80});
+  m.objective.carrier=player;
+  m.interact(player,.2);
+  assert.deepEqual(sounds.at(-1),{name:'planting',actor:player});
+  assert.equal(listener.heardObjective.site,site);
+  assert.equal(distant.heardObjective,null);
+  assert.equal(reinforcement.heardObjective,null);
+  m.bot(listener,.02);
+  const destination=listener.path.at(-1);
+  assert.ok(Math.abs(Math.hypot(destination.x-site.x,destination.y-site.y)-110)<1e-8);
+  m.interact(player,4.8);
+  Object.assign(listener,site);
+  m.interact(listener,.2);
+  assert.deepEqual(sounds.at(-1),{name:'defusing',actor:listener});
+  assert.equal(reinforcement.heardObjective.site,site);
+  assert.ok(reinforcement.heardObjective.time>2);
+}
+
 for (const rounds of [10,11]) {
   const m=new Match(2,0,'Standard',()=>.2,[2],rounds);
   const [player,guest]=[m.player,m.actors[2]];

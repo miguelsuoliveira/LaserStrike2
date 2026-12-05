@@ -106,7 +106,7 @@ function snapshot(room, client, compact=false) {
   const feedback=m.actors[slot].feedback;
   const resultAge=m.phase==='results' ? Math.max(0,performance.now()-room.clock)/1000 : 0;
   const personalFeedback={...feedback,killMarker:Math.max(0,feedback.killMarker-resultAge),hurtTime:Math.max(0,feedback.hurtTime-resultAge)};
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (['shot','burst-shot','beam','reload','hit','eliminate','dash'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
+  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (['shot','burst-shot','beam','reload','hit','eliminate','dash','planting','defusing'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;

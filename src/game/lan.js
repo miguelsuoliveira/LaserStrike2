@@ -3,7 +3,7 @@ import './lan.css';
 import { applyCharacterCode,carryCharacterLook,characterFigure,characterSettings,loadCharacterLook,previewLook,saveCharacterLook,watchCharacterLook } from './character-look.js';
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
-import { Match,gear,magazineCapacity,shotInterval,shotPaths,weaponDamage } from './match.js';
+import { Match,gear,magazineCapacity,objectiveHearingRange,shotInterval,shotPaths,weaponDamage } from './match.js';
 import { width,height,sides,colors,arenaFor } from './arena.js';
 import { createRoundPreparation,paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
@@ -147,8 +147,10 @@ function accept(next) {
     if (internetMode && sound.name==='shot' && sound.actor===id) continue;
     const remoteShot=['shot','burst-shot','beam','reload','dash'].includes(sound.name) && sound.actor!==id;
     const remoteImpact=(sound.name==='hit' || sound.name==='eliminate') && sound.actor!==id && sound.source!==id;
-    const gap=remoteShot || remoteImpact ? Math.hypot(sound.x-actors[id].x,sound.y-actors[id].y) : 0;
-    const volume=remoteShot ? Math.max(0,.55-gap/1100) : remoteImpact ? Math.max(0,.65-gap/850) : 1;
+    const remoteObjective=(sound.name==='planting' || sound.name==='defusing') && sound.actor!==id;
+    const gap=remoteShot || remoteImpact || remoteObjective ? Math.hypot(sound.x-actors[id].x,sound.y-actors[id].y) : 0;
+    const volume=remoteObjective ? Math.max(0,1-gap/objectiveHearingRange) :
+      remoteShot ? Math.max(0,.55-gap/1100) : remoteImpact ? Math.max(0,.65-gap/850) : 1;
     audio.play(sound.name==='burst-shot' ? 'shot' : sound.name,{bot:remoteShot && (sound.name==='shot' || sound.name==='beam'),volume,weapon:sound.weapon});
   }
   view=Object.assign(Object.create(Match.prototype),snapshot,{

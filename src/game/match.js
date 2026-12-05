@@ -67,6 +67,7 @@ export const dashCooldown=1.5, dashEffectDuration=.36;
 const dashDistance=88;
 export const roundDuration=90;
 export const relayDuration=15;
+export const objectiveHearingRange=500;
 
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
@@ -233,7 +234,7 @@ export class Match {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0,killMarker:0,hurtTime:0,hurtAngle:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
-        travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null,
+        travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null, heardObjective:null,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
@@ -600,16 +601,33 @@ export class Match {
     return { actor, label:site ? 'Defusing' : 'Planting', remaining:objectiveTime*(1-progress)/speedActionMultiplier(actor) };
   }
 
+  soundObjective(actor,site,planting) {
+    const cue=planting ? 'planting' : 'defusing';
+    const volume=Math.max(0,1-distance(actor,this.player)/objectiveHearingRange);
+    this.onSound?.(cue,{volume});
+    this.onNetworkSound?.(cue,actor);
+    for (const bot of this.actors) {
+      if (!bot.hp || bot.team===actor.team || this.humans.has(bot) || distance(actor,bot)>=objectiveHearingRange) continue;
+      if (bot.heardObjective?.site!==site) bot.plan=0;
+      bot.heardObjective={site,time:2.2};
+    }
+  }
+
   interact(a, dt) {
     const o = this.objective;
     const location = this.canInteract(a);
     if (!location) return;
     const activating = !o.site;
-    if (o.actor!==a) o.progress=0;
+    const starting=o.actor!==a;
+    if (starting) o.progress=0;
+    const previous=o.progress;
     o.engaged = true;
     o.actor = a;
     a.speed=0;
     o.progress += dt * speedActionMultiplier(a) / objectiveTime;
+    if (starting || (o.progress<1 && Math.floor(o.progress*5)>Math.floor(previous*5))) {
+      this.soundObjective(a,location,activating);
+    }
     if (o.progress < 1-1e-9) return;
     o.progress = 0;
     o.actor = null;
@@ -746,13 +764,16 @@ export class Match {
     const onGuardDuty=a===guard?.bot;
     const rally=guard?.rally && a.team===guard.team;
     const support=o.site && defending && a!==handler;
-    const keepOut=bomb && a!==handler && !onGuardDuty && !rally && !support ? (from,to)=>staysOutsideSite(from,to,bomb) : null;
+    if (a.heardObjective && (a.heardObjective.time-=dt)<=0) {a.heardObjective=null;a.plan=0;}
+    const heardSite=a.heardObjective?.site;
+    const keepOut=bomb && a!==handler && !heardSite && !onGuardDuty && !rally && !support ? (from,to)=>staysOutsideSite(from,to,bomb) : null;
     const leaving=Boolean(keepOut && distance(a,bomb)<siteClearance);
     if (leaving!==a.leavingObjective) {
       a.leavingObjective=leaving;
       a.plan=0;
     }
     const duty=carrying ? this.target : a===handler ? bomb :
+      heardSite ? perimeterPost(a,heardSite,this.arena,110) :
       onGuardDuty || rally ? perimeterPost(a,guard.site,this.arena,onGuardDuty ? 105 : 140) :
       support ? perimeterPost(a,o.site,this.arena,125) : null;
     const urgent=duty || chase;

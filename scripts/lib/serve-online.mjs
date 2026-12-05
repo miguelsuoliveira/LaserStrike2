@@ -12,7 +12,7 @@ function hostedPage(html) {
     if (navigation?.type==='navigate' && !fromGame) {
       document.documentElement.inert=true;
       addEventListener('load',()=>{
-        requestAnimationFrame(()=>requestAnimationFrame(()=>location.reload()));
+        setTimeout(()=>location.reload(),1000);
       },{once:true});
     }
   </script>`;

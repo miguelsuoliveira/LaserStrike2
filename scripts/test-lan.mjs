@@ -310,6 +310,15 @@ try {
   delayed.receive({...sample(260,138),actors:[player,{...rival,x:138,powerUp:'speed'}]},270);
   const resumed=delayed.frame(271,1/60,movement).actors[1].x;
   assert.ok(resumed>70 && resumed<138);
+  const firstMatch=createLanMotion();
+  firstMatch.receive({...sample(0,70),phase:'buy'},10);
+  firstMatch.receive({...sample(300,70),phase:'buy'},460);
+  firstMatch.receive(sample(700,70),715);
+  firstMatch.frame(720,1/60,movement);
+  firstMatch.receive(sample(740,74),755);
+  firstMatch.receive(sample(780,78),795);
+  const firstLivePosition=firstMatch.frame(835,1/60,movement).actors[1].x;
+  assert.ok(firstLivePosition>70 && firstLivePosition<78);
   await capacity();
   await lanRoom();
   assert.deepEqual(errors,[]);

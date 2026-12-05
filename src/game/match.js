@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, width, height, visible, route } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, width, height, visible, route, warmNavigation } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -111,7 +111,7 @@ function clearPath(from,to,arena) {
 }
 
 const coverPositions=new WeakMap();
-function firingPosition(bot,target,arena) {
+function coverFor(arena) {
   if (!coverPositions.has(arena)) {
     const spots=[];
     const gap=radius+6;
@@ -127,10 +127,14 @@ function firingPosition(bot,target,arena) {
     }
     coverPositions.set(arena,spots);
   }
+  return coverPositions.get(arena);
+}
+
+function firingPosition(bot,target,arena) {
   const range=weaponRange(bot);
   const reloading=Boolean(bot.reload);
   let best=null, bestScore=Infinity;
-  for (const {point,shelter} of coverPositions.get(arena)) {
+  for (const {point,shelter} of coverFor(arena)) {
     const position=reloading ? shelter : point;
     if (!clear(position.x,position.y,radius,arena)) continue;
     const travel=distance(bot,position);
@@ -188,6 +192,8 @@ export class Match {
     this.level = level;
     this.score = [0,0];
     this.arena=arenaFor(mapId);
+    warmNavigation(this.arena);
+    coverFor(this.arena);
     this.openingLanes=openingLanes(this.arena);
     this.scoutingRoutes=[scoutingRoute(this.arena,0),scoutingRoute(this.arena,1)];
     this.openingRotation=[0,0];

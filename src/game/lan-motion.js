@@ -26,7 +26,8 @@ export function createLanMotion() {
       localSpeed=0;
       timeline=-Infinity;
     }
-    if (buffer) {
+    // Lobby and buy updates arrive less often than live snapshots.
+    if (buffer && view.phase==='active') {
       clockOffset=Math.min(clockOffset,now-view.serverTime);
       const time=view.worldTime ?? view.serverTime;
       if (!history.length || time>history.at(-1).time) {

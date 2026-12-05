@@ -130,6 +130,7 @@ const step = 24;
 const columns = width / step, rows = height / step;
 const nodes = Array.from({length:columns*rows}, (_,i) => ({ x: i%columns*step+12, y: Math.floor(i/columns)*step+12 }));
 const navigation=new WeakMap();
+export function warmNavigation(arena) {neighborsFor(arena);}
 function neighborsFor(arena) {
   if (!navigation.has(arena)) {
     const open=nodes.map(node=>clear(node.x,node.y,radius+2,arena));

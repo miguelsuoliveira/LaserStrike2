@@ -206,6 +206,7 @@ export class Match {
 
   begin() {
     this.attack = Number(this.round > this.roundsBeforeSwitch);
+    const switchingSides=this.round===this.roundsBeforeSwitch+1;
     this.phase = 'buy';
     this.time = 0;
     this.readyCountdown = false;
@@ -224,6 +225,7 @@ export class Match {
     this.target=this.arena.sites[Math.floor(this.random()*this.arena.sites.length)];
     this.openingRotation=this.openingRotation.map(value=>(value+1+Math.floor(this.random()*4))%openingOffsets.length);
     for (const a of this.actors) {
+      if (switchingSides && this.humans.has(a)) a.item=0;
       const spawnSide=Number(a.team!==this.attack);
       const [x,y]=this.arena.spawn[spawnSide];
       const lane=(a.slot+this.openingRotation[a.team])%openingOffsets.length;

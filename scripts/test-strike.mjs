@@ -15,6 +15,26 @@ const active=m=>{
 };
 const next=m=>advance(m,m.time);
 
+for (const rounds of [10,11]) {
+  const m=new Match(2,0,'Standard',()=>.2,[2],rounds);
+  const [player,guest]=[m.player,m.actors[2]];
+  m.round=m.roundsBeforeSwitch;
+  m.begin();
+  Object.assign(player,{item:2,credits:3000});
+  Object.assign(guest,{item:4,credits:2500});
+  m.phase='active';
+  m.finish(0,'Test');
+  const balances=[player.credits,guest.credits];
+  next(m);
+  assert.equal(m.attack,1);
+  assert.deepEqual([player.item,guest.item],[0,0]);
+  assert.deepEqual([player.credits,guest.credits],balances);
+  assert.equal(player.ammo,magazineCapacity(player));
+  assert.equal(m.sell(guest),false);
+  assert.ok(m.buy(guest,1));
+  assert.equal(guest.credits,balances[1]-gear[1].cost);
+}
+
 {
   const m=make(4);
   active(m);

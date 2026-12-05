@@ -38,7 +38,7 @@ const keyboard=[
   ['Aim and shoot','Aim with the mouse and left-click to fire.',['Mouse','Left click']],
   ['Interact','Press E to pick up a nearby weapon. Hold E to plant or defuse.',['E']],
   ['Reload','Press R to reload. The Laser recharges on its own.',['R']],
-  ['Dash',`Press Space while moving to dash in that direction. Check the ${dashCooldown}-second cooldown beside your power-up.`,['Space']],
+  ['Dash',`Press Space while moving to dash in that direction. The default cooldown is ${dashCooldown} seconds.`,['Space']],
   ['Scoreboard','Hold Tab to see the scoreboard.',['Tab']],
   ['Pause','Press Esc to pause or resume the match.',['Esc']],
 ];
@@ -57,7 +57,7 @@ export function matchGuide(team,attack,step,{mobile,tap}) {
     ['Aim and shoot',tap?'Tap the arena in the direction you want to fire.':'Drag the right joystick to aim and fire.',tap?'tap':'aim'],
     ['Interact','Tap Use to pick up a nearby weapon. Hold Plant or Defuse at the bomb site.','use'],
     ['Reload','Tap Reload to reload. The Laser recharges on its own.','reload'],
-    ['Dash',`Hold the movement joystick in a direction and tap Dash. The cooldown is ${dashCooldown} seconds.`,'dash'],
+    ['Dash',`Hold the movement joystick in a direction and tap Dash. The default cooldown is ${dashCooldown} seconds.`,'dash'],
     ['Match menu','Tap Menu for the scoreboard, pause, fullscreen, and audio controls.','menu'],
   ];
   const role=objective(team,attack,mobile);

@@ -3,7 +3,7 @@ import { Match, gear, boostedSpeed, magazineCapacity, shotInterval, weaponDamage
 import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible, width } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
-const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.2,[],rounds);
+const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.19,[],rounds);
 const advance=(m,seconds)=>m.step(seconds,idle);
 const active=m=>{
   const chosen=m.player.powerUp;
@@ -14,6 +14,21 @@ const active=m=>{
   advance(m,1);
 };
 const next=m=>advance(m,m.time);
+
+for (const won of [false,true]) {
+  const m=make(1);
+  const p=m.player;
+  assert.ok(m.setPowerUp(p,'hacker'));
+  active(m);
+  m.arena={...m.arena,walls:[]};
+  Object.assign(p,{x:220,y:360});
+  assert.ok(m.dash(p,1,0));
+  assert.equal(p.x,330);
+  assert.equal(p.dashCooldown,1);
+  const balance=p.credits;
+  m.finish(won ? p.team : 1-p.team,'Test');
+  assert.equal(p.credits-balance,won ? 2250 : 1500);
+}
 
 {
   const m=make(1);

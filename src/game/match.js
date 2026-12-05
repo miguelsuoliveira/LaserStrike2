@@ -24,7 +24,7 @@ export function shotPaths(actor,angle,item,arena) {
   return item.pelletAngles.map(offset=>laserPath(actor.x,actor.y,angle+offset,range,arena));
 }
 
-export const powerUps=['damage','speed','health','tryhard'];
+export const powerUps=['damage','speed','health','tryhard','hacker'];
 const primaryBoost=1.5, secondaryBoost=1.25;
 const speedActionMultiplier=actor=>actor.powerUp==='speed' ? secondaryBoost : 1;
 export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1)*(gear[actor.item]?.name==='Chain' ? .75 : 1);
@@ -64,7 +64,7 @@ function timeToEliminate(attacker,hp) {
 export const hitFlashDuration=.36;
 export const movementSpeed=actor=>boostedSpeed(actor)*(actor.hitSlow>0 ? .5 : 1);
 export const dashCooldown=1.5, dashEffectDuration=.36;
-const dashDistance=88;
+const dashDistance=actor=>88*(actor.powerUp==='hacker' ? secondaryBoost : 1);
 export const roundDuration=90;
 export const relayDuration=15;
 export const objectiveHearingRange=500;
@@ -325,7 +325,7 @@ export class Match {
     this.onSound?.(reason==='Relay disabled' ? 'defuse' : 'round');
     this.onNetworkSound?.(reason==='Relay disabled' ? 'defuse' : 'round');
     for (const a of this.actors) {
-      a.credits += a.team === team ? 1500 : 1000;
+      a.credits += (a.team === team ? 1500 : 1000)*(a.powerUp==='hacker' ? primaryBoost : 1);
       if (!a.hp) a.item = 0;
     }
     if (this.score[team] > this.roundsBeforeSwitch || this.round === this.roundLimit) {
@@ -414,14 +414,14 @@ export class Match {
     if (length<.001) return false;
     const from={x:actor.x,y:actor.y,angle:actor.angle};
     const steps=16;
-    const stride=dashDistance/steps;
+    const stride=dashDistance(actor)/steps;
     for (let i=0;i<steps;i++) {
       const x=actor.x+dx/length*stride, y=actor.y+dy/length*stride;
       if (!clear(x,y,radius,this.arena)) break;
       Object.assign(actor,{x,y});
     }
     if (distance(actor,from)<1) return false;
-    actor.dashCooldown=dashCooldown;
+    actor.dashCooldown=actor.powerUp==='hacker' ? 1 : dashCooldown;
     this.dashes.push({actor:this.actors.indexOf(actor),from,x:actor.x,y:actor.y,life:dashEffectDuration});
     const volume=actor===this.player ? 1 : Math.max(0,.45-distance(actor,this.player)/850);
     this.onSound?.('dash',{volume});
@@ -708,11 +708,12 @@ export class Match {
     if (gap>=weaponRange(threat)+16 || (!lowHealth && !(bot.hitFlash>0 && bot.reload>0))) return false;
     bot.retreatCheck=.24;
     const away=Math.atan2(bot.y-threat.y,bot.x-threat.x);
-    let fallback=null, bestGap=gap+dashDistance*.4;
+    const reach=dashDistance(bot);
+    let fallback=null, bestGap=gap+reach*.4;
     for (const offset of [Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,0]) {
       const angle=away+offset*bot.strafeSide;
       const dx=Math.cos(angle), dy=Math.sin(angle);
-      const end={x:bot.x+dx*dashDistance,y:bot.y+dy*dashDistance};
+      const end={x:bot.x+dx*reach,y:bot.y+dy*reach};
       if ((keepOut && !keepOut(bot,end)) || !clearPath(bot,end,this.arena)) continue;
       if (!visible(end,threat,this.arena)) {
         fallback={dx,dy};
@@ -913,10 +914,11 @@ export class Match {
     }
 
     const travel=point ? distance(a,point) : 0;
+    const dashReach=dashDistance(a);
     if (!leaving && !threat && !a.banking && a.contactTime<=2.5 && !a.travelDashWait &&
-        !a.dashCooldown && travel>dashDistance+22) {
+        !a.dashCooldown && travel>dashReach+22) {
       const dx=(point.x-a.x)/travel, dy=(point.y-a.y)/travel;
-      const end={x:a.x+dx*dashDistance,y:a.y+dy*dashDistance};
+      const end={x:a.x+dx*dashReach,y:a.y+dy*dashReach};
       a.travelDashWait=.4;
       if ((!keepOut || keepOut(a,end)) && clearPath(a,end,this.arena) && this.dash(a,dx,dy)) {
         a.travelDashWait=3.5+a.slot%3*.45;

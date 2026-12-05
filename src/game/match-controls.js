@@ -11,6 +11,7 @@ export function sellWeaponButton(actor,ready,action='sell') {
 
 const powerUpLabels={
   tryhard:{name:'Tryhard',description:'Basic stats (classic)'},
+  hacker:{name:'Hacker',description:'1.5× credits · 1.25× dash · 1s CD'},
   damage:{name:'Destroyer',description:'1.5x dmg · 1.25x firerate'},
   speed:{name:'Speedster',description:'1.5x speed · 1.25x reload+defuse/plant'},
   health:{name:'Tanker',description:'1.5x HP · 1.25x mag size+range'},

@@ -44,7 +44,7 @@ async function finishGuide(page,objective,mobile=false) {
     await page.locator('.guide-phone-dash.guide-highlight').waitFor();
     await button(page,'Skip').click();
   } else {
-    for (let i=0;i<7;i++) await next.click();
+    for (let i=0;i<8;i++) await next.click();
     await button(page,'End').click();
   }
 }
@@ -151,6 +151,15 @@ async function lanRoom() {
   await host.getByText('Rowan <LAN> · Counter Liberals',{exact:true}).waitFor();
   assert.equal(await button(guest,'Start match').count(),0);
   const remaining=await pageAt(url,{hasTouch:true,isMobile:true,viewport:{width:820,height:410}});
+  await remaining.getByText('Touch button layout',{exact:true}).click();
+  await remaining.getByRole('img',{name:'Your character on Port Meridian'}).waitFor();
+  const shoot=remaining.locator('[data-touch-visible=Shoot]');
+  await shoot.check();
+  await remaining.locator('.touch-layout-preview [data-touch-item=Shoot]').waitFor();
+  await shoot.uncheck();
+  await remaining.locator('.touch-layout-preview [data-touch-item=Shoot]').waitFor({state:'hidden'});
+  await remaining.getByRole('slider',{name:'Dash size'}).fill('42');
+  await remaining.getByText('Touch button layout',{exact:true}).click();
   await label(remaining,'Your name').fill('Nova');
   await label(remaining,'Room code').fill(code);
   await button(remaining,'Join room').click();
@@ -191,6 +200,7 @@ async function lanRoom() {
   const mobileDash=button(remaining,'Dash');
   await mobileDash.waitFor();
   const dashBox=await mobileDash.boundingBox();
+  assert.ok(dashBox.height>=42);
   const reloadBox=await button(remaining,'Reload').boundingBox();
   assert.ok(dashBox.y>=reloadBox.y+reloadBox.height);
   const dashPoint={x:dashBox.x+dashBox.width/2,y:dashBox.y+dashBox.height/2,id:2};

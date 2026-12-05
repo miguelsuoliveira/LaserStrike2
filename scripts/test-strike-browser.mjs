@@ -23,7 +23,7 @@ async function finishGuide(objective,rival) {
   await next.click();
   await next.click();
   assert.deepEqual(await page.locator('.guide-keys kbd').allTextContents(),['W','A','S','D']);
-  for (let i=0;i<7;i++) await next.click();
+  for (let i=0;i<8;i++) await next.click();
   await back.click();
   await next.click();
   await page.getByRole('button',{name:'End',exact:true}).click();
@@ -106,6 +106,17 @@ try {
   assert.equal(await page.locator('#arena').getAttribute('width'),'1200');
   await page.waitForFunction(()=>window.testAudioStarts>0);
   const music=page.getByRole('checkbox',{name:'Music',exact:true});
+  await page.getByText('Keyboard and mouse controls',{exact:true}).click();
+  const remap=page.getByRole('button',{name:'Remap Reload'});
+  await remap.click();
+  await page.keyboard.press('KeyT');
+  assert.equal(await remap.textContent(),'T');
+  await remap.click();
+  await remap.click({button:'right'});
+  assert.equal(await remap.textContent(),'Right click');
+  await remap.click();
+  await page.keyboard.press('KeyR');
+  assert.equal(await remap.textContent(),'R');
   const effects=page.getByRole('checkbox',{name:'Sound effects'});
   assert.ok(await music.isChecked());
   assert.ok(await effects.isChecked());
@@ -265,6 +276,17 @@ try {
   await page.keyboard.up('e');
   await expect('Prism · 3 / 6');
   assert.equal(await page.evaluate(()=>window.testCurrentMatch().weaponDrops[0].item),0);
+  const teammates=await page.evaluate(()=>{
+    const m=window.testCurrentMatch();
+    m.player.hp=0;
+    return m.actors.filter(actor=>actor!==m.player && actor.team===m.player.team && actor.hp).slice(0,2).map(actor=>actor.name);
+  });
+  await expect('Spectating '+teammates[0]);
+  await page.locator('#arena.spectating').waitFor();
+  await page.mouse.click(640,400);
+  await expect('Spectating '+teammates[1]);
+  await page.mouse.click(640,400,{button:'right'});
+  await expect('Spectating '+teammates[0]);
   const feedback = await page.evaluate(async () => {
     const [{ Match },{ paint },{ arenas }] = await Promise.all([
       import('/src/game/match.js'), import('/src/game/arena-art.js'), import('/src/game/arena.js'),

@@ -97,11 +97,20 @@ export function promptPowerUp(overlay) {
 
 export function replaceOverlay(overlay,html) {
   const title=panelHeading(overlay);
+  const opened=new Set([...overlay.querySelectorAll('details[data-setting-group][open]')].map(group=>group.dataset.settingGroup));
+  const scroll=overlay.firstElementChild?.scrollTop || 0;
   const oldMap=overlay.querySelector('.map-picker img')?.alt;
   const oldPrompt=powerUpAttention(overlay);
   const previous=oldPrompt?.getAnimations()[0];
   const elapsed=oldPrompt ? (previous?.playState==='running' ? previous.currentTime : undefined) : 0;
   overlay.innerHTML=html;
+  if (title===panelHeading(overlay) && opened.size) {
+    for (const group of overlay.querySelectorAll('details[data-setting-group]')) {
+      group.open=opened.has(group.dataset.settingGroup);
+    }
+    overlay.firstElementChild.scrollTop=scroll;
+  }
+  overlay.dispatchEvent(new Event('overlay-rendered',{bubbles:true}));
   if (reducedUiMotion.matches) return;
   if (typeof elapsed==='number') animatePowerUpAttention(overlay,elapsed);
   const panel=overlay.firstElementChild;

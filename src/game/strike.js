@@ -10,6 +10,8 @@ import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUp
 import { createStrikeAudio } from './strike-audio.js';
 import { winnersStage } from './winners-stage.js';
 import { matchSettings,saveSettings } from './game-settings.js';
+import { createInputBindings } from './input-bindings.js';
+import { createSpectator } from './spectator.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 
 document.documentElement.style.setProperty('--liberals',colors[0]);
@@ -35,6 +37,8 @@ const keys=new Set(), pointer={x:600,y:360};
 let mousePoint;
 let look=loadCharacterLook();
 let match, paused=false, fire=false;
+const spectator=createSpectator(canvas);
+const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(match) && !paused);
 let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
 let paintedMatch,paintedView='';
@@ -78,6 +82,7 @@ function display() {
   if (screen==='settings') html=shell('Settings',`<label class="settings-row">Bot difficulty<select id="difficulty">${['Relaxed','Standard','Expert'].map(x=>`<option ${level===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="settings-row">Graphics<select id="graphics">${Object.entries(graphicsPresets).map(([key,preset])=>`<option value="${key}" ${graphics===key?'selected':''}>${preset.label}</option>`).join('')}</select></label>
 ${touch.settingsMarkup()}
+    ${inputBindings.markup()}
     <label class="settings-row">Music<input type="checkbox" id="music" ${audioToggles.enabled('music')?'checked':''}></label>
     <label class="settings-row">Sound effects<input type="checkbox" id="effects" ${audioToggles.enabled('effects')?'checked':''}></label>${btn('Back','settings-back',true)}`);
   if (screen==='match') {
@@ -109,16 +114,17 @@ ${touch.settingsMarkup()}
 function drawHud() {
   hud.hidden=map.hidden=screen!=='match' || guideStep!==null || match.phase==='results';
   if (hud.hidden) return;
-  const p=match.player,o=match.objective,alive=match.alive(),item=gear[p.item];
+  const watching=spectator.target(match);
+  const p=watching || match.player,o=match.objective,alive=match.alive(),item=gear[p.item];
   const time=Math.ceil(o.site && match.phase==='active'?o.clock:match.time);
-  const objective=o.site?`Relay active at ${o.site.name}`:o.dropped?'Relay dropped':o.carrier===p?'You carry the relay':`${sides[match.attack]} carry the relay`;
-  const canInteract=p.hp && match.phase==='active';
+  const objective=o.site?`Relay active at ${o.site.name}`:o.dropped?'Relay dropped':o.carrier===match.player?'You carry the relay':`${sides[match.attack]} carry the relay`;
+  const canInteract=!watching && p.hp && match.phase==='active';
   const relayHint=canInteract && match.relaySite(p);
   const drop=!relayHint && canInteract && match.nearbyWeapon(p);
   const hint=relayHint ? 'Hold E' : drop ? `E · Pick up ${gear[drop.item].name}` : '';
   const html=`<div class="topbar"><span class="a">LIB · ${alive[0]} LIVE</span><strong>${score()}</strong><span class="b">CL · ${alive[1]} LIVE</span><span>ROUND ${match.round} / ${match.roundLimit}</span>${match.phase==='buy'?'':`<span>${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}</span>`}<span>${match.phase.toUpperCase()}</span></div>
   <div class="objective">${objective}${hint?' · '+hint:''}${o.actor===p? `<progress value="${o.progress}" max="1"></progress>`:''}</div>
-  <div class="bottom"><b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b><span class="ability-status">${powerUpStatus(p)}${dashStatus(p)}</span></div>`;
+  <div class="bottom">${watching && p!==match.player ? `<b>Spectating ${p.name}</b>` : ''}<b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b><span class="ability-status">${powerUpStatus(p)}${dashStatus(p)}</span></div>`;
   if (html!==lastHud) { hud.innerHTML=html; lastHud=html; }
 }
 
@@ -196,25 +202,32 @@ overlay.addEventListener('change',event=>{
   if (event.target.id==='music') audioToggles.set('music',event.target.checked);
   if (event.target.id==='effects') audioToggles.set('effects',event.target.checked);
 });
-const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space','Tab','Escape'];
+const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space','Tab','Escape','Shoot'];
 const movementInput=()=>({
   dx:touch.move.x || Number(keys.has('KeyD'))-Number(keys.has('KeyA')),
   dy:touch.move.y || Number(keys.has('KeyS'))-Number(keys.has('KeyW')),
 });
 window.addEventListener('keydown',event=>{
-  if (screen!=='match' || match.phase==='results' || !moveKeys.includes(event.code)) return;
-  if ((event.code==='Tab' && paused) || (event.code==='Space' && (paused || match.phase!=='active'))) return;
+  const code=inputBindings.key(event);
+  if (screen!=='match' || match.phase==='results') return;
+  if (spectator.active(match) && !paused && (code==='SpectateNext' || code==='SpectatePrevious')) {
+    event.preventDefault();
+    if (!event.repeat) spectator.cycle(match,code==='SpectateNext'?1:-1);
+    return;
+  }
+  if (!moveKeys.includes(code) || (code==='Tab' && paused) || (code==='Space' && (paused || match.phase!=='active'))) return;
   event.preventDefault();
-  keys.add(event.code);
+  keys.add(code);
   if (event.repeat) return;
-  if (event.code==='Escape') { paused=!paused; clearInput(); }
-  if (event.code==='KeyE' && !paused && match.phase==='active') pickupPressed=true;
-  if (event.code==='Space') {
+  if (code==='Shoot' && !paused && match.player.hp) fire=true;
+  if (code==='Escape') { paused=!paused; clearInput(); }
+  if (code==='KeyE' && !paused && match.phase==='active') pickupPressed=true;
+  if (code==='Space') {
     const direction=movementInput();
     if (direction.dx || direction.dy) dashRequest=direction;
   }
 });
-window.addEventListener('keyup',event=>keys.delete(event.code));
+window.addEventListener('keyup',event=>{const code=inputBindings.key(event);keys.delete(code);if (code==='Shoot') fire=false;});
 function clearInput() {
   keys.clear();
   fire=false;
@@ -234,8 +247,6 @@ document.addEventListener('visibilitychange',()=>{
 canvas.addEventListener('pointermove',event=>{
   if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });
-canvas.addEventListener('pointerdown',event=>{if (event.button===0 && event.pointerType!=='touch') fire=true;});
-window.addEventListener('pointerup',()=>{fire=false;});
 
 const touch=mountTouchControls(canvas,undefined,audioToggles.panel);
 let camera=null;
@@ -245,7 +256,7 @@ function frame(now) {
   const dt=Math.min(.05,(now-last)/1000);
   last=now;
   audio.update(screen==='match' && match.phase==='active' && match.objective.site ? match.objective.clock : null,paused,match?.arena.id);
-  touch.show(screen==='match' && !paused && match?.phase==='active');
+  touch.show(screen==='match' && !paused && match?.phase==='active' && match.player.hp);
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
   if (match && screen==='match' && !paused) {
@@ -256,14 +267,16 @@ function frame(now) {
   }
   if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
   audio.footsteps(screen==='match' && !paused && match?.phase==='active' ? match.player : null);
-  camera=touch.camera(canvas,match?.player,match?.objective,match?.phase);
+  const watching=screen==='match' ? spectator.target(match) : null;
+  spectator.update(match,screen==='match' && !paused,inputBindings,drawHud);
+  camera=touch.camera(canvas,watching || match?.player,match?.objective,match?.phase,Boolean(watching));
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
   const scene=screen==='match'?match:null;
   const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0 || scene.feedback.hurtTime>0);
   const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
   if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView)) {
-    paint(context,scene,scene && !paused?pointer:null,false,graphics,camera);
+    paint(context,scene,scene && !paused && !watching?pointer:null,false,graphics,camera);
     if (scene) paint(minimap,scene,null,true);
     paintedMatch=scene;
     paintedView=viewKey;

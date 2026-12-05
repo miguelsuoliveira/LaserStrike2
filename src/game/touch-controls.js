@@ -1,5 +1,15 @@
 import './touch-controls.css';
 import { desktopCamera,mobileCamera,offscreenObjective,mapPointer } from './mobile-camera.js';
+import { readSettings,saveSettings } from './game-settings.js';
+import { arenaFor } from './arena.js';
+import { paint } from './arena-art.js';
+import { paintTacticalCharacter } from './tactical-art.js';
+import { loadCharacterLook } from './character-look.js';
+
+const buttonLayout=[
+  ['Menu','Menu',true],['KeyE','Use',true],['KeyR','Reload',true],['Space','Dash',true],
+  ['Shoot','Shoot',false],['Tab','Score',false],['Escape','Pause',false],
+];
 
 export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const preference=new URLSearchParams(location.search).get('mobile');
@@ -7,6 +17,16 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   const mobileLayout=()=>preference==='1' || preference!=='0' && coarse.matches;
   const touchCapable=matchMedia('(any-pointer: coarse)');
   const aimPreference='laser-strike-mobile-aim';
+  const savedLayout=readSettings('touch-layout');
+  const layout=Object.fromEntries(buttonLayout.map(([code,,shown])=>{
+    const saved=savedLayout[code];
+    return [code,{shown:typeof saved?.shown==='boolean'?saved.shown:shown,
+      size:Number.isFinite(saved?.size)?Math.max(28,Math.min(64,saved.size)):34}];
+  }));
+  const controlButtons=(preview=false)=>buttonLayout.map(([code,label,defaultShown])=>{
+    const {shown,size}=preview ? {shown:defaultShown,size:34} : layout[code];
+    return `<button type="button" data-touch-item="${code}" ${preview?'tabindex="-1"':code==='Menu'?'class="touch-menu" aria-expanded="false"':`data-key="${code}"`} ${shown?'':'hidden'} style="--touch-button-size:${size}px">${label}</button>`;
+  }).join('');
   let aimMode='joystick';
   try {if (localStorage.getItem(aimPreference)==='tap') aimMode='tap';} catch {}
   const root=document.createElement('div');
@@ -15,9 +35,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   root.innerHTML=`<div class="touch-stick touch-move" role="group" aria-label="Move joystick"><span>Move</span></div>
     <div class="touch-stick touch-aim" role="group" aria-label="Aim and fire joystick"><span>Aim + fire</span></div>
     <div class="touch-actions">
-      <button type="button" class="touch-menu" aria-expanded="false">Menu</button>
-      <button type="button" data-key="KeyE">Use</button><button type="button" data-key="KeyR">Reload</button>
-      <button type="button" data-key="Space">Dash</button>
+      ${controlButtons()}
       <div class="touch-popover" hidden>
         <button type="button" data-key="Tab">Score</button><button type="button" data-key="Escape">Pause</button>
         <button type="button" class="touch-fullscreen" hidden>Fullscreen</button>
@@ -53,6 +71,43 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
   let activeMatch=false, desktopTouch=false, mobileVisible=false;
   const actions=new Map();
   const useButton=root.querySelector('[data-key=KeyE]');
+  let preview,previewLook;
+  function layoutPreview() {
+    const look=loadCharacterLook();
+    const key=JSON.stringify(look);
+    if (key===previewLook) return preview;
+    const canvas=document.createElement('canvas');
+    canvas.width=360;canvas.height=216;
+    const art=canvas.getContext('2d');
+    paint(art,null,null,false,'low',null,arenaFor('harbor'));
+    art.setTransform(1.45,0,0,1.45,canvas.width/2,canvas.height/2);
+    paintTacticalCharacter(art,{x:180,y:108,angle:-.45,item:0,hp:100,team:0,look});
+    previewLook=key;
+    return preview=canvas.toDataURL();
+  }
+  document.addEventListener('input',event=>{
+    const code=event.target.dataset.touchSize || event.target.dataset.touchVisible;
+    if (!Object.hasOwn(layout,code)) return;
+    const item=layout[code];
+    if (event.target.dataset.touchSize) item.size=Number(event.target.value);
+    else item.shown=event.target.checked;
+    saveSettings('touch-layout',layout);
+    for (const button of document.querySelectorAll(`[data-touch-item="${code}"]`)) {
+      button.hidden=!item.shown;
+      button.style.setProperty('--touch-button-size',item.size+'px');
+    }
+  });
+  document.addEventListener('overlay-rendered',event=>{
+    const editor=event.target.querySelector('[data-setting-group=touch]');
+    if (!editor) return;
+    for (const [code,item] of Object.entries(layout)) {
+      editor.querySelector(`[data-touch-visible="${code}"]`).checked=item.shown;
+      editor.querySelector(`[data-touch-size="${code}"]`).value=item.size;
+      const button=editor.querySelector(`[data-touch-item="${code}"]`);
+      button.hidden=!item.shown;
+      button.style.setProperty('--touch-button-size',item.size+'px');
+    }
+  });
   function key(code,down) {window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,cancelable:true}));}
 
   function stick(element,vector,onChange) {
@@ -123,7 +178,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     if (type==='pointercancel') fireTap=false;
     wake();
   });
-  root.querySelector('[data-key="Escape"]').addEventListener('click',()=>{key('Escape',true);key('Escape',false);});
+  for (const pause of root.querySelectorAll('[data-key="Escape"]')) pause.addEventListener('click',()=>{key('Escape',true);key('Escape',false);});
   for (const button of root.querySelectorAll('[data-key]:not([data-key="Escape"])')) {
     const code=button.dataset.key;
     button.addEventListener('pointerdown',event=>{
@@ -185,7 +240,11 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
     mobileVisible:()=>mobileVisible,
     guideLayout:()=>({mobile:mobileLayout() || desktopTouch,tap:aimMode==='tap'}),
     settingsMarkup() {
-      return (mobileLayout() || touchCapable.matches || desktopTouch) ? `<label class="settings-row">Shooting controls <select id="mobile-aim"><option value="joystick" ${aimMode==='joystick'?'selected':''}>Joystick</option><option value="tap" ${aimMode==='tap'?'selected':''}>Tap to shoot</option></select></label>` : '';
+      return (mobileLayout() || touchCapable.matches || desktopTouch) ? `<label class="settings-row">Shooting controls <select id="mobile-aim"><option value="joystick" ${aimMode==='joystick'?'selected':''}>Joystick</option><option value="tap" ${aimMode==='tap'?'selected':''}>Tap to shoot</option></select></label>
+      <details class="binding-settings" data-setting-group="touch"><summary>Touch button layout</summary>
+        <div class="touch-layout-preview"><img src="${layoutPreview()}" alt="Your character on Port Meridian"><div>${controlButtons(true)}</div></div>
+        ${buttonLayout.map(([code,text,shown])=>`<div class="settings-row"><label><input type="checkbox" data-touch-visible="${code}" ${shown?'checked':''}>${text}</label><input type="range" min="28" max="64" value="34" data-touch-size="${code}" aria-label="${text} size"></div>`).join('')}
+      </details>` : '';
     },
     setAimMode(mode) {
       if (mode!=='joystick' && mode!=='tap') return;
@@ -194,10 +253,10 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
       aimStick.hidden=mode!=='joystick';
       try {localStorage.setItem(aimPreference,mode);} catch {}
     },
-    camera(canvas,player,objective,phase) {
+    camera(canvas,player,objective,phase,spectating=false) {
       const desktop=Boolean(player && !mobileLayout());
       canvas.classList.toggle('desktop-arena',desktop);
-      const zoomed=Boolean(mobileVisible && player?.hp>0);
+      const zoomed=Boolean((mobileVisible || spectating && mobileLayout()) && (player?.hp>0 || spectating));
       canvas.classList.toggle('mobile-zoomed',zoomed);
       const screenWidth=canvas.clientWidth, screenHeight=canvas.clientHeight;
       const aspect=screenWidth/Math.max(1,screenHeight);
@@ -210,7 +269,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
         indicator.style.top=direction.y*100+'%';
         arrow.style.transform=`rotate(${direction.angle}rad)`;
       }
-      return desktop && aspect>0 ? desktopCamera(phase==='active' && player.hp ? player : null,aspect) : camera;
+      return desktop && aspect>0 ? desktopCamera(phase==='active' && (player.hp || spectating) ? player : null,aspect) : camera;
     },
     aimAt(pointer,camera,actor) {
       if (visible && aimMode==='joystick' && actor && (lastAim.x || lastAim.y)) {

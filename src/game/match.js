@@ -25,6 +25,7 @@ export function shotPaths(actor,angle,item,arena) {
 }
 
 export const powerUps=['damage','speed','health','tryhard','hacker'];
+export const powerUpColors={damage:'#ff8b89',speed:'#83efa9',health:'#82c4ff',tryhard:'#edf1f0',hacker:'#dfabff'};
 const primaryBoost=1.5, secondaryBoost=1.25;
 const speedActionMultiplier=actor=>actor.powerUp==='speed' ? secondaryBoost : 1;
 export const boostedSpeed=actor=>runSpeed*(actor.powerUp==='speed' ? primaryBoost : 1)*(gear[actor.item]?.name==='Chain' ? .75 : 1);

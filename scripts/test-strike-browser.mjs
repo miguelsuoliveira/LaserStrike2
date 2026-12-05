@@ -290,6 +290,11 @@ try {
     });
     paint(ctx,demo,{x:325,y:350});
     const redX=Array.from(ctx.getImageData(320,345,1,1).data);
+    const armor=ctx.getImageData(demo.player.x-18,demo.player.y-17,36,34).data;
+    let speedsterOutline=false;
+    for (let i=0;i<armor.length;i+=4) {
+      if (armor[i]>=95 && armor[i]<165 && armor[i+1]>215 && armor[i+2]>140) speedsterOutline=true;
+    }
     const site={x:894,y:147};
     Object.assign(demo.player,site);
     demo.interact(demo.player,1);
@@ -324,7 +329,7 @@ try {
     ctx.ellipse=(...args)=>{if (ctx.strokeStyle==='#85c9ff') booms.push(args.slice(0,2));ellipse(...args);};
     pierce.traces=[{points:[{x:100,y:100},{x:200,y:100},{x:200,y:200}],weapon:7,life:.12}];
     paint(ctx,pierce,null);
-    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail,hitDirection,booms};
+    return {labels,redX,killCorners,nearLabel,farLabel,presets,trail,hitDirection,booms,speedsterOutline};
   });
   assert.ok(feedback.labels.includes('−44 HP'));
   assert.ok(feedback.labels.includes('Planting · 3.0s'));
@@ -335,6 +340,7 @@ try {
   assert.equal(new Set(feedback.presets).size,3);
   assert.ok(feedback.labels.includes('Vale'));
   assert.deepEqual(feedback.redX,[255,70,79,255]);
+  assert.ok(feedback.speedsterOutline);
   assert.deepEqual(feedback.killCorners,Array.from({length:4},()=>[255,48,61,255]));
   assert.deepEqual(feedback.hitDirection,[255,66,78,255]);
   assert.deepEqual(feedback.booms,[[106,100],[101,100],[200,106],[200,101]]);

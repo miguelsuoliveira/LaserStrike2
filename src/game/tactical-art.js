@@ -1,5 +1,5 @@
 import { paintHeldAction } from './weapon-motion.js';
-import { hitFlashDuration } from './match.js';
+import { hitFlashDuration,powerUpColors } from './match.js';
 import { actorLook,characterLook,uniformColor } from './character-look.js';
 
 const size = 56;
@@ -137,6 +137,7 @@ function makeSprite(team, stride, brightness, pattern) {
 const sprites=new Map();
 const motion=new WeakMap();
 const hitSprites=new WeakMap(), spawnSprites=new WeakMap(), dashSprites=new WeakMap();
+const outlines=new WeakMap();
 
 function spriteFor(actor,pose) {
   const {brightness,pattern}=characterLook(actorLook(actor));
@@ -148,8 +149,31 @@ function spriteFor(actor,pose) {
   return sprites.get(key);
 }
 
+function outlineFor(sprite,color) {
+  if (!outlines.has(sprite)) outlines.set(sprite,new Map());
+  const cached=outlines.get(sprite);
+  if (cached.has(color)) return cached.get(color);
+  const outline=document.createElement('canvas');
+  outline.width=outline.height=sprite.width;
+  const c=outline.getContext('2d');
+  for (const [x,y] of [[-3,0],[3,0],[0,-3],[0,3],[-2,-2],[-2,2],[2,-2],[2,2]]) {
+    c.drawImage(sprite,x,y);
+  }
+  c.globalCompositeOperation='source-in';
+  c.fillStyle=color;
+  c.fillRect(0,0,outline.width,outline.height);
+  c.globalCompositeOperation='destination-out';
+  c.drawImage(sprite,0,0);
+  cached.set(color,outline);
+  return outline;
+}
+
 export function warmCharacter(actor) {
-  for (let pose=0;pose<3;pose++) spriteFor(actor,pose);
+  const color=powerUpColors[actor.powerUp];
+  for (let pose=0;pose<3;pose++) {
+    const sprite=spriteFor(actor,pose);
+    if (color) outlineFor(sprite,color);
+  }
 }
 
 export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false, hologram=false) {
@@ -161,6 +185,8 @@ export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0,
   context.rotate(actor.angle);
   const sprite=spriteFor(actor,pose);
   if (actor.hp && !hologram) {
+    const color=powerUpColors[actor.powerUp];
+    if (color) context.drawImage(outlineFor(sprite,color),-size/2,-size/2,size,size);
     context.drawImage(sprite,-size/2,-size/2,size,size);
     paintHeldAction(context,actor,shot,uniforms[actor.team].cloth);
   }

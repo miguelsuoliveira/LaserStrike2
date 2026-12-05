@@ -1,4 +1,4 @@
-import { roundOptions,powerUps,gear,shotInterval } from './match.js';
+import { roundOptions,powerUps,powerUpColors,gear,shotInterval } from './match.js';
 import { paint } from './arena-art.js';
 import { arenas,sides } from './arena.js';
 
@@ -19,7 +19,7 @@ const powerUpLabels={
 
 export function powerUpStatus(actor) {
   if (!powerUps.includes(actor.powerUp)) return '';
-  return `<b class="power-up-stat power-up-${actor.powerUp}">${powerUpLabels[actor.powerUp].name}</b>`;
+  return `<b class="power-up-stat" style="--power-color:${powerUpColors[actor.powerUp]}">${powerUpLabels[actor.powerUp].name}</b>`;
 }
 
 export function dashStatus(actor) {
@@ -40,7 +40,7 @@ const choosePowerUpLabel='Choose a power-up';
 
 export function powerUpPicker(actor) {
   return `<section class="power-up-picker" aria-label="Power-ups"><h2><span>Power</span> <span>ups</span></h2>
-    <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" class="power-up-${powerUp}" data-action="power-${powerUp}"
+    <div class="power-up-options">${powerUps.map(powerUp=>`<button type="button" style="--power-color:${powerUpColors[powerUp]}" data-action="power-${powerUp}"
       aria-pressed="${actor.powerUp===powerUp}" ${actor.ready?'disabled':''}>
       <strong>${powerUpLabels[powerUp].name}</strong><small>${powerUpLabels[powerUp].description}</small></button>`).join('')}</div>${actor.powerUp?'':`
       <p class="power-up-alert" role="status">${choosePowerUpLabel}</p>

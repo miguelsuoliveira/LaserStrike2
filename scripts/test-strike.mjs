@@ -260,9 +260,9 @@ for(let n=1;n<=10;n++) for(const side of [0,1]) {
     for (const s of sites) assert.ok(route(a,s).length);
   }
 }
-const wall={x:166,y:150};
+const wall={x:239,y:200};
 move(wall,8,0);
-assert.equal(wall.x,166);
+assert.equal(wall.x,239);
 assert.ok(!clear(-1,150));
 assert.ok(route({x:spawn[0][0],y:360},sites[0]).length);
 
@@ -514,6 +514,7 @@ for(let n=1;n<=10;n++) {
 {
   const m=make(1);
   active(m);
+  m.arena={...m.arena,walls:[[181,140,4,20]]};
   Object.assign(m.player,{x:168,y:150});
   m.weaponDrops.push({x:188,y:150,item:4,ammo:9});
   assert.equal(m.nearbyWeapon(m.player),null);
@@ -614,7 +615,7 @@ for(let n=1;n<=10;n++) {
 for (const arena of arenas) {
   for (const site of arena.sites) {
     assert.ok(clear(site.x,site.y,undefined,arena));
-    assert.ok(arena.details.some(([x,y,w,h])=>
+    assert.ok(arena.siteCover.some(([x,y,w,h])=>
       Math.hypot(site.x-Math.max(x,Math.min(x+w,site.x)),site.y-Math.max(y,Math.min(y+h,site.y)))<53));
     for (const [x,y] of arena.spawn) assert.ok(route({x,y},site,arena).length);
     const points=[];
@@ -633,6 +634,7 @@ for (const arena of arenas) {
     const counts=new Map();
     m.actors.forEach((actor,index)=>{
       const {x,y}=actor.opening;
+      assert.ok(clear(actor.x,actor.y,undefined,arena),`${arena.name} spawn slot ${actor.slot} is clear`);
       assert.ok(clear(x,y,undefined,arena));
       assert.ok(route(actor,actor.opening,arena).length);
       assert.notDeepEqual(actor.opening,previous[index]);

@@ -11,10 +11,11 @@ function backdropFor(arena,scale=1) {
   if (scale===1 && backgrounds.has(arena)) return backgrounds.get(arena);
   const {walls,spawn,palette}=arena;
   const backdrop = document.createElement('canvas');
-  backdrop.width=width*scale;
-  backdrop.height=height*scale;
+  const rasterScale=Math.min(scale,1/mapScale);
+  backdrop.width=Math.round(width*rasterScale);
+  backdrop.height=Math.round(height*rasterScale);
   const art = backdrop.getContext('2d');
-  art.scale(scale,scale);
+  art.scale(rasterScale,rasterScale);
   art.fillStyle='#302e2c';
   art.fillRect(0,0,width,height);
   for (let y=0;y<height;y+=24) {
@@ -71,9 +72,13 @@ for (const [x,y] of (arena===arenas[0] ? [[247*mapScale,360*mapScale],[888*mapSc
   }
   art.restore();
 }
+art.save();
+art.globalAlpha=.38;
+for (const [x,y,w,h] of arena.scenery) paintCover(art,arena.kind,x,y,w,h);
+art.restore();
 for (const box of walls) {
   const [x,y,w,h]=box;
-  if (arena.details?.includes(box)) {
+  if (arena.siteCover.includes(box)) {
     paintCover(art,arena.kind,x,y,w,h);
     continue;
   }

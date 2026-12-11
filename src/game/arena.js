@@ -27,16 +27,15 @@ const point=([x,y])=>[x*mapScale,y*mapScale];
 const rectangle=box=>box.map(value=>value*mapScale);
 function makeMap(id,name,palette,positions,structures,starts) {
   const {kind,cover}=decorations[id];
-  const props=[...cover];
-  for (const [x,y] of positions) {
-    props.push([x-56,y-28,28,14],[x+29,y+14,38,16]);
-  }
-  const usable=props.filter(([x,y,w,h])=>![...positions,...starts].some(([px,py])=>
-    px>x-24 && px<x+w+24 && py>y-24 && py<y+h+24));
-  const details=usable.map(rectangle);
+  const scenery=cover.map(rectangle);
+  // Keep the main lanes clear and leave a full two-player gap around site cover.
+  const siteCover=positions.flatMap(([x,y])=>[[x-56,y-28,28,14],[x+29,y+14,38,16]])
+    .filter(([x,y,w,h])=>!structures.some(([sx,sy,sw,sh])=>
+      x<sx+sw+38 && x+w>sx-38 && y<sy+sh+38 && y+h>sy-38))
+    .map(rectangle);
   return {
-    id,name,palette,kind,details,
-    walls:[...structures.map(rectangle),...details],
+    id,name,palette,kind,scenery,siteCover,
+    walls:[...structures.map(rectangle),...siteCover],
     spawn:starts.map(point),
     sites:positions.map(([x,y],i)=>({x:x*mapScale,y:y*mapScale,name:i?'B':'A'})),
     patrol:routes[id].map(coords=>{const [x,y]=point(coords);return {x,y};}),
@@ -179,12 +178,17 @@ function neighborsFor(arena) {
   return navigation.get(arena);
 }
 function nearest(point,neighbors,arena,canConnect) {
+  const col=Math.max(0,Math.min(columns-1,Math.floor(point.x/step)));
+  const row=Math.max(0,Math.min(rows-1,Math.floor(point.y/step)));
+  const closest=row*columns+col;
+  const connects=node=>(!canConnect || canConnect(node)) && visible(point,node,arena);
+  if (neighbors[closest].length && connects(nodes[closest])) return closest;
   let best = Infinity, index = -1;
   for (let i=0;i<nodes.length;i++) {
     if (!neighbors[i].length) continue;
     const dx=point.x-nodes[i].x, dy=point.y-nodes[i].y;
     const d=dx*dx+dy*dy;
-    if (d >= best || (canConnect && !canConnect(nodes[i])) || !visible(point,nodes[i],arena)) continue;
+    if (d >= best || !connects(nodes[i])) continue;
     best = d;
     index = i;
   }

@@ -251,6 +251,7 @@ canvas.addEventListener('pointermove',event=>{
 const touch=mountTouchControls(canvas,undefined,audioToggles.panel);
 let camera=null;
 let last=performance.now();
+let nextMiniAt=0;
 function frame(now) {
   preparation.tick(match?.arena || arenaFor(mapId),graphics,match,match?.actors);
   const dt=Math.min(.05,(now-last)/1000);
@@ -277,7 +278,10 @@ function frame(now) {
   const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
   if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView)) {
     paint(context,scene,scene && !paused && !watching?pointer:null,false,graphics,camera);
-    if (scene) paint(minimap,scene,null,true);
+    if (scene && !map.hidden && (scene!==paintedMatch || viewKey!==paintedView || now>=nextMiniAt)) {
+      paint(minimap,scene,null,true);
+      nextMiniAt=now+80;
+    }
     paintedMatch=scene;
     paintedView=viewKey;
   }

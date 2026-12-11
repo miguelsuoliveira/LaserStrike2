@@ -3,7 +3,7 @@ import { applyCharacterCode,characterSettings,loadCharacterLook,previewLook,save
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match, gear, magazineCapacity, weaponDamage } from './match.js';
-import { width,height,mapScale,sides,colors,arenaFor } from './arena.js';
+import { width,mapScale,sides,colors,arenaFor,warmNavigation } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { createRoundPreparation,paint } from './arena-art.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus,weaponPreview } from './match-controls.js';
@@ -13,6 +13,7 @@ import { matchSettings,saveSettings } from './game-settings.js';
 import { createInputBindings } from './input-bindings.js';
 import { createSpectator } from './spectator.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
+import { createDisplayPerformance } from './display-performance.js';
 
 document.documentElement.style.setProperty('--liberals',colors[0]);
 document.documentElement.style.setProperty('--counter-liberals',colors[1]);
@@ -23,13 +24,14 @@ const context=canvas.getContext('2d'), minimap=map.getContext('2d');
 const audio=createStrikeAudio();
 const audioToggles=mountAudioToggles(audio);
 const preparation=createRoundPreparation();
+const performanceSettings=createDisplayPerformance(overlay);
+let starting=true;
 let {graphics,size,rounds,level,mapId}=matchSettings('solo');
 const saveSoloSettings=()=>saveSettings('solo',{graphics,size,rounds,level,mapId});
 
 function resizeArena() {
   const {scale}=graphicsPresets[graphics];
-  canvas.width=Math.round(width/mapScale*scale);
-  canvas.height=Math.round(height/mapScale*scale);
+  performanceSettings.resize(canvas,Math.round(width/mapScale*scale));
 }
 
 resizeArena();
@@ -73,6 +75,7 @@ function shop() {
 }
 
 function display() {
+  if (starting) return;
   menuPreview(screen!=='match'?arenaFor(mapId):null);
   audioToggles.show(screen==='match' || screen==='menu');
   let html='';
@@ -81,7 +84,7 @@ function display() {
   if (screen==='teams') html=shell('Choose your crew',`<p class="tagline">Your crew stays together when roles switch.</p><div class="teams">${sides.map((side,i)=>`<button class="crew ${i?'b':'a'}" data-action="team-${i}"><i></i><strong>${side}</strong><small>${i?'Round 1 · Defend':'Round 1 · Activate'}</small></button>`).join('')}</div>${btn('Back','menu')}`);
   if (screen==='settings') html=shell('Settings',`<label class="settings-row">Bot difficulty<select id="difficulty">${['Relaxed','Standard','Expert'].map(x=>`<option ${level===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="settings-row">Graphics<select id="graphics">${Object.entries(graphicsPresets).map(([key,preset])=>`<option value="${key}" ${graphics===key?'selected':''}>${preset.label}</option>`).join('')}</select></label>
-${touch.settingsMarkup()}
+${performanceSettings.markup()}${touch.settingsMarkup()}
     ${inputBindings.markup()}
     <label class="settings-row">Music<input type="checkbox" id="music" ${audioToggles.enabled('music')?'checked':''}></label>
     <label class="settings-row">Sound effects<input type="checkbox" id="effects" ${audioToggles.enabled('effects')?'checked':''}></label>${btn('Back','settings-back',true)}`);
@@ -201,6 +204,10 @@ overlay.addEventListener('change',event=>{
   }
   if (event.target.id==='music') audioToggles.set('music',event.target.checked);
   if (event.target.id==='effects') audioToggles.set('effects',event.target.checked);
+  if (performanceSettings.change(event.target) && event.target.id==='render-resolution') {
+    resizeArena();
+    paintedView='';
+  }
 });
 const moveKeys=['KeyW','KeyA','KeyS','KeyD','KeyR','KeyE','Space','Tab','Escape','Shoot'];
 const movementInput=()=>({
@@ -254,6 +261,16 @@ let last=performance.now();
 let nextMiniAt=0;
 function frame(now) {
   preparation.tick(match?.arena || arenaFor(mapId),graphics,match,match?.actors);
+  if (starting) {
+    if (performanceSettings.boot(now,prepared())) {
+      warmNavigation(arenaFor(mapId));
+      starting=false;
+      last=now;
+      display();
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt=Math.min(.05,(now-last)/1000);
   last=now;
   audio.update(screen==='match' && match.phase==='active' && match.objective.site ? match.objective.clock : null,paused,match?.arena.id);
@@ -276,7 +293,7 @@ function frame(now) {
   const scene=screen==='match'?match:null;
   const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0 || scene.feedback.hurtTime>0);
   const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
-  if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView)) {
+  if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView) && performanceSettings.canPaint(now)) {
     paint(context,scene,scene && !paused && !watching?pointer:null,false,graphics,camera);
     if (scene && !map.hidden && (scene!==paintedMatch || viewKey!==paintedView || now>=nextMiniAt)) {
       paint(minimap,scene,null,true);

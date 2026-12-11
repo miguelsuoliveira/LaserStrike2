@@ -4,7 +4,7 @@ import { applyCharacterCode,carryCharacterLook,characterFigure,characterSettings
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match,gear,magazineCapacity,objectiveHearingRange,shotInterval,shotPaths,weaponDamage } from './match.js';
-import { width,height,sides,colors,arenaFor } from './arena.js';
+import { width,height,mapScale,sides,colors,arenaFor } from './arena.js';
 import { createRoundPreparation,paint } from './arena-art.js';
 import { unpackActors } from './lan-wire.js';
 import { createLanMotion } from './lan-motion.js';
@@ -14,6 +14,7 @@ import { matchSettings,saveSettings } from './game-settings.js';
 import { createInputBindings } from './input-bindings.js';
 import { createSpectator } from './spectator.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
+import { createDisplayPerformance } from './display-performance.js';
 
 const canvas=document.querySelector('#arena'), context=canvas.getContext('2d');
 const mini=document.querySelector('#map'), miniContext=mini.getContext('2d');
@@ -29,6 +30,10 @@ let lastSound=0, shotSequence=0, nextShotAt=0, localBeam;
 const pendingShots=new Map();
 const motion=createLanMotion();
 const preparation=createRoundPreparation();
+const performanceSettings=createDisplayPerformance(overlay);
+const resizeArena=()=>performanceSettings.resize(canvas,Math.round(width/mapScale));
+resizeArena();
+let starting=true;
 let needsPaint=true, lastFrame=performance.now(), pollTimer;
 let nextMiniAt=0;
 let lastPollStartedAt=-Infinity;
@@ -42,7 +47,7 @@ let mousePoint, beamSeenTime, choosingPower=false;
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 const spectator=createSpectator(canvas);
 const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(view) && !state?.pausedBy && !ending);
-const controlSettings=()=>touch.settingsMarkup()+inputBindings.markup();
+const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+inputBindings.markup();
 let inviteBase, internetMode=hosted, connecting=false;
 let pendingJoin=null, joinTimer;
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
@@ -233,6 +238,7 @@ function customizePanel() {
 }
 
 function display() {
+  if (starting) return;
   menuPreview(!view?arenaFor(state?.mapId):null);
   displayScoreboard();
   audioToggles.show(!ending && !lanSetup);
@@ -392,6 +398,10 @@ overlay.addEventListener('input',event=>{
   }
 });
 overlay.addEventListener('change',event=>{
+  if (performanceSettings.change(event.target)) {
+    if (event.target.id==='render-resolution') {resizeArena();needsPaint=true;}
+    return;
+  }
   if (event.target.id==='player-name') saveLobbySettings();
   if (event.target.id==='mobile-aim') {touch.setAimMode(event.target.value);display();return;}
   if (event.target.id==='look-pattern') {
@@ -585,6 +595,15 @@ function predictShot(now, pose, seenTime) {
 function frame(now) {
   const wasPrepared=prepared();
   preparation.tick(view?.arena || arenaFor(state?.mapId),'low',view?.id,view?.actors);
+  if (starting) {
+    if (performanceSettings.boot(now,prepared())) {
+      starting=false;
+      lastFrame=now;
+      display();
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
   if (!wasPrepared && prepared()) {needsPaint=true;display();}
   const dt=Math.min(.05,(now-lastFrame)/1000);
   lastFrame=now;
@@ -613,12 +632,14 @@ function frame(now) {
     camera=touch.camera(canvas,watching || scene?.player,scene?.objective,scene?.phase,Boolean(watching));
     if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
     touch.aimAt(pointer,camera,scene?.player);
-    paint(context,scene,!watching && (active || scene?.feedback.killMarker>0) ? pointer : null,false,'low',camera);
+    if (performanceSettings.canPaint(now)) {
+      paint(context,scene,!watching && (active || scene?.feedback.killMarker>0) ? pointer : null,false,'low',camera);
+      needsPaint=false;
+    }
     if (!mini.hidden && now>=nextMiniAt) {
       paint(miniContext,scene,null,true);
       nextMiniAt=now+80;
     }
-    needsPaint=false;
   }
   requestAnimationFrame(frame);
 }

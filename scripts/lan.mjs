@@ -8,6 +8,7 @@ import { serveOnline } from './lib/serve-online.mjs';
 const compress=promisify(gzip);
 const internetMode=process.argv.includes('--online');
 const port=internetMode ? Number(process.env.PORT || 8080) : lanPort;
+const tickRate=internetMode && process.env.ONLINE_TICK_RATE==='240' ? 240 : 30;
 const publicOrigin=internetMode ? new URL(process.env.ONLINE_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).origin : null;
 import { arenas,width,height } from '../src/game/arena.js';
 import { characterLook } from '../src/game/character-look.js';
@@ -416,12 +417,12 @@ const tick=setInterval(()=>{
     }
     m.step(dt,commands.get(m.player),commands);
     room.clock=time;
-    if (internetMode && m.phase==='active') {
+    if (internetMode && m.phase==='active' && time-(room.history.at(-1)?.time ?? -Infinity)>=32) {
       room.history.push({time,round:m.round,actors:m.actors.map(({x,y})=>({x,y}))});
       if (room.history.length>14) room.history.shift();
     }
   }
-},1000/30);
+},1000/tickRate);
 tick.unref();
 
 if (internetMode) {

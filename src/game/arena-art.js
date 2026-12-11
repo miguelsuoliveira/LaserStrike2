@@ -372,6 +372,8 @@ export function createRoundPreparation() {
 
 export function paint(c, match, pointer, mini=false, quality='low', camera=null, preview=null) {
   const view=camera || {x:0,y:0,w:width,h:height};
+  const inView=actor=>actor.x>=view.x-120 && actor.x<=view.x+view.w+120 &&
+    actor.y>=view.y-60 && actor.y<=view.y+view.h+60;
   const sx=c.canvas.width/view.w, sy=c.canvas.height/view.h;
   c.setTransform(sx,0,0,sy,-view.x*sx,-view.y*sy);
   const arena=match?.arena || preview || (match ? arenas[0] : null);
@@ -446,7 +448,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     (reducedMotion.matches ? .45 : .85*Math.cos(sinceStart*Math.PI/.7)**2)*Math.min(1,(spawnFlashDuration-sinceStart)/.4) : 0;
   for (const [index,a] of match.actors.entries()) {
     const flash=!mini && match.phase!=='results' ? a.hitFlash : 0;
-    if (!a.hp && !flash) continue;
+    if ((!a.hp && !flash) || (!mini && !inView(a))) continue;
     c.save(); c.translate(a.x,a.y);
     if (mini) {
       c.fillStyle=colors[a.team]; circle(c,0,0,a===match.player?19:12); c.fill();
@@ -480,7 +482,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.strokeStyle='#152124';
     const labels=[];
     for (const a of match.actors) {
-      if (!a.hp || a===match.player) continue;
+      if (!a.hp || a===match.player || !inView(a)) continue;
       const y=a.y<36 ? a.y+27 : a.y-25;
       let halfWidth=labelWidths.get(a);
       if (halfWidth===undefined) {

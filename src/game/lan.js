@@ -30,6 +30,8 @@ const pendingShots=new Map();
 const motion=createLanMotion();
 const preparation=createRoundPreparation();
 let needsPaint=true, lastFrame=performance.now(), pollTimer;
+let nextMiniAt=0;
+let lastPollStartedAt=-Infinity;
 let lastNotice=0, ending=false, tabPauseRequested=false;
 const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
@@ -296,6 +298,7 @@ function controlsNow() {
 
 function schedulePoll(delay) {
   clearTimeout(pollTimer);
+  if (internetMode && view?.phase==='active') delay=Math.max(delay,33-(performance.now()-lastPollStartedAt));
   if (session) pollTimer=setTimeout(poll,delay);
 }
 
@@ -303,13 +306,14 @@ async function poll() {
   if (!session || requestInFlight) return;
   const current=session;
   const startedAt=performance.now();
+  lastPollStartedAt=startedAt;
   requestInFlight=true;
   try {
     const commands=!document.hidden && view?.phase==='active' && !state.pausedBy ? [controlsNow()] : [];
     pickupPressed=false;
     dashRequest=null;
     if (!internetMode || gear[view?.player.item]?.beam) {firePressed=false;touch.consumeFire();}
-    const next=await api('sync',{commands,compact:internetMode});
+    const next=await api('sync',{commands,compact:internetMode,soundAfter:lastSound});
     if (session===current) {
       accept(next);
       display();
@@ -568,7 +572,7 @@ function predictShot(now, pose, seenTime) {
   localBeam={paths:shotPaths(pose,angle,item,view.arena),team:pose.team,weapon:actor.item,until:now+120,pellet:item.pelletAngles.length>1};
   audio.play('shot',{weapon:actor.item});
   const current=session;
-  api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime,compact:true}).then(next=>{
+  api('fire',{sequence,round:view.round,x:pointer.x,y:pointer.y,seenTime,compact:true,soundAfter:lastSound}).then(next=>{
     if (session===current && next.code) accept(next);
   }).catch(()=>{
     if (session!==current) return;
@@ -610,7 +614,10 @@ function frame(now) {
     if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
     touch.aimAt(pointer,camera,scene?.player);
     paint(context,scene,!watching && (active || scene?.feedback.killMarker>0) ? pointer : null,false,'low',camera);
-    if (!mini.hidden) paint(miniContext,scene,null,true);
+    if (!mini.hidden && now>=nextMiniAt) {
+      paint(miniContext,scene,null,true);
+      nextMiniAt=now+80;
+    }
     needsPaint=false;
   }
   requestAnimationFrame(frame);

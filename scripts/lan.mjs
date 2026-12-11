@@ -91,7 +91,7 @@ function start(room) {
   room.clock=performance.now();
 }
 
-function snapshot(room, client, compact=false) {
+function snapshot(room, client, compact=false, soundAfter=0) {
   const clients=[...room.clients.values()];
   const base={code:room.code,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,mapId:room.mapId,
     requests:room.hostToken===client.token ? [...room.requests.values()].filter(request=>!request.outcome && !request.client).map(({id,name})=>({id,name})) : [],
@@ -106,7 +106,9 @@ function snapshot(room, client, compact=false) {
   const feedback=m.actors[slot].feedback;
   const resultAge=m.phase==='results' ? Math.max(0,performance.now()-room.clock)/1000 : 0;
   const personalFeedback={...feedback,killMarker:Math.max(0,feedback.killMarker-resultAge),hurtTime:Math.max(0,feedback.hurtTime-resultAge)};
-  base.sounds=room.sounds.filter(sound=>Date.now()-sound.at<650 && (['shot','burst-shot','beam','reload','hit','eliminate','dash','planting','defusing'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
+  const oldestSound=Date.now()-650;
+  const acknowledgedSound=Number.isSafeInteger(soundAfter) ? soundAfter : 0;
+  base.sounds=room.sounds.filter(sound=>sound.id>acknowledgedSound && sound.at>oldestSound && (['shot','burst-shot','beam','reload','hit','eliminate','dash','planting','defusing'].includes(sound.name) || sound.actor<0 || sound.actor===slot));
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
@@ -262,7 +264,7 @@ function api(path, data) {
       client.shots.sort((a,b)=>a.sequence-b.sequence);
     }
     processShots(room,client);
-    return sequence<=client.shotAck ? snapshot(room,client,data.compact===true) : {};
+    return sequence<=client.shotAck ? snapshot(room,client,data.compact===true,data.soundAfter) : {};
   } else if (path==='sync') {
     client.commands=client.seats.map((_,i)=>{
       const next=command(data.commands?.[i]);
@@ -289,7 +291,7 @@ function api(path, data) {
       room.match.buy(actor,data.item);
     }
   } else fail('Unknown room action.',404);
-  return snapshot(room,client,path==='sync' && data.compact===true);
+  return snapshot(room,client,path==='sync' && data.compact===true,path==='sync' ? data.soundAfter : 0);
 }
 
 async function roomRequest(req,res) {

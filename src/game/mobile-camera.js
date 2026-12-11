@@ -1,4 +1,4 @@
-import { width,height,radius } from './arena.js';
+import { width,height,radius,mapScale } from './arena.js';
 
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const edgeReveal=155;
@@ -20,7 +20,7 @@ export function mobileCamera(player, aspect, shortSide=390) {
 }
 
 export function desktopCamera(player,aspect=width/height) {
-  const zoom=player ? .74 : 1;
+  const zoom=player ? .74/mapScale : 1;
   const w=Math.max(width*zoom,height*zoom*aspect), h=w/aspect;
   const follow=(position,arenaSize,viewSize)=>{
     const center=(arenaSize-viewSize)/2;

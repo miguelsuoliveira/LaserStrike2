@@ -288,7 +288,7 @@ try {
   await page.mouse.click(640,400,{button:'right'});
   await expect('Spectating '+teammates[0]);
   const feedback = await page.evaluate(async () => {
-    const [{ Match },{ paint },{ arenas }] = await Promise.all([
+    const [{ Match },{ paint },{ arenas,width,height }] = await Promise.all([
       import('/src/game/match.js'), import('/src/game/arena-art.js'), import('/src/game/arena.js'),
     ]);
     const demo=new Match(1,0,'Standard',()=>0);
@@ -301,8 +301,8 @@ try {
     demo.player.cooldown=0;
     demo.fire(demo.player,0);
     const preview=document.createElement('canvas');
-    preview.width=1200;
-    preview.height=720;
+    preview.width=width;
+    preview.height=height;
     Object.assign(preview.style,{position:'fixed',inset:'0',margin:'auto',zIndex:'10',maxWidth:'100vw'});
     document.body.append(preview);
     const ctx=preview.getContext('2d');
@@ -311,7 +311,9 @@ try {
     ctx.fillText=(text,...args)=>{labels.push(text); drawText(text,...args);};
     const presets=['low','medium','high'].map(quality=>{
       paint(ctx,null,null,false,quality,null,arenas[0]);
-      return Array.from(ctx.getImageData(200,118,1,1).data).join(',');
+      const {x,y}=arenas[0].sites[0];
+      return Array.from(ctx.getImageData(x-58,y-58,116,116).data).reduce((total,channel,index)=>
+        (total+channel*(index%13+1))>>>0,0);
     });
     paint(ctx,demo,{x:325,y:350});
     const redX=Array.from(ctx.getImageData(320,345,1,1).data);
@@ -325,7 +327,7 @@ try {
     for (let i=0;i<armor.length;i+=4) {
       if (armor[i+1]-plainArmor[i+1]>25 && armor[i+1]-armor[i]>28) speedsterOutline=true;
     }
-    const site={x:894,y:147};
+    const site=demo.arena.sites[0];
     Object.assign(demo.player,site);
     demo.interact(demo.player,1);
     paint(ctx,demo,null);

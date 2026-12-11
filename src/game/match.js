@@ -74,10 +74,6 @@ export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
 
 const difficulty = { Relaxed:[.72,.36,1.8], Standard:[.48,.23,2.4], Expert:[.3,.15,3.1] };
-const patrols = [
-  [{x:250,y:355},{x:330,y:86},{x:556,y:133},{x:720,y:350},{x:550,y:594},{x:325,y:642}],
-  [{x:1086,y:369},{x:980,y:120},{x:832,y:223},{x:735,y:353},{x:815,y:501},{x:1000,y:592}],
-];
 const openingOffsets=[-144,-112,-80,-48,-16,16,48,80,112,144];
 function scoutingRoute(arena,spawnSide) {
   const east=arena.spawn[spawnSide][0]<width/2;
@@ -94,9 +90,9 @@ function scoutingRoute(arena,spawnSide) {
   return points;
 }
 const openingLanes=arena=>arena.spawn.map(([x,y],side)=>openingOffsets.map(offset=>{
-  const targetY=Math.max(24,Math.min(696,y+offset));
+  const targetY=Math.max(24,Math.min(height-24,y+offset));
   const direction=side ? -1 : 1;
-  const targetX=[112,98,86,62,38,14,0,-30,-57].map(gap=>x+direction*gap)
+  const targetX=[112,98,86,62,38,14,0,-30,-57,-82,-108].map(gap=>x+direction*gap)
     .find(candidate=>clear(candidate,targetY,20,arena));
   return {x:targetX ?? x,y:targetY};
 }));
@@ -151,7 +147,7 @@ function firingPosition(bot,target,arena) {
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
 const objectiveTime = 5, defuseCoverRange = 110;
-const guardRadii=[height/2,height*.42,height/3], siteClearance=95;
+const guardRadii=[360,302.4,240], siteClearance=95;
 const guardPosts=12;
 
 function perimeterPost(actor,site,arena,spacing=105) {
@@ -164,8 +160,7 @@ function perimeterPost(actor,site,arena,spacing=105) {
 }
 
 function patrolRoute(arena,side,slot,round) {
-  const stops=arena.id==='harbor' ? patrols[side] :
-    [...arena.sites,...[...arena.spawn].reverse().map(([x,y])=>({x,y}))];
+  const stops=side ? [...arena.patrol].reverse() : arena.patrol;
   return stops.map((stop,index)=>{
     for (let i=0;i<guardPosts;i++) {
       const angle=(slot+index*3+round+i)*2*Math.PI/guardPosts;
@@ -240,12 +235,12 @@ export class Match {
       Object.assign(a, {
         x:x+(a.slot%2)*31, y:y+Math.floor(a.slot/2)*30-60, hp:maxHealth(a),maxHp:maxHealth(a),
         bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0,killMarker:0,hurtTime:0,hurtAngle:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
-        angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], plan:0, reaction:0,
+        angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], routeGoal:null, routeSite:null, plan:0, reaction:0,
         travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null, heardObjective:null,
         enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
-        patrol:(a.slot+this.round)%patrols[0].length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
+        patrol:(a.slot+this.round)%this.arena.patrol.length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
         patrolRoute:patrolRoute(this.arena,spawnSide,a.slot,this.round),
       });
     }
@@ -855,8 +850,15 @@ export class Match {
       const destination=a.plantDuel ? (approach ? threat : null) :
         (closingIn && !duty ? cover : urgent) || (a.banking ? null : cover || (approach ? threat : null) ||
           (threat || keepOut ? null : search || a.opening || scoutPost || loot || stops[a.patrol]));
-      const pathTo=point=>clearPath(a,point,this.arena) && (!keepOut || keepOut(a,point)) ?
-        [point] : route(a,point,this.arena,keepOut);
+      const pathTo=point=>{
+        const restrictedSite=keepOut ? bomb : null;
+        if (a.path.length && a.routeGoal && distance(point,a.routeGoal)<8 && a.routeSite===restrictedSite &&
+            clearPath(a,a.path[0],this.arena) && (!keepOut || keepOut(a,a.path[0]))) return a.path;
+        const path=clearPath(a,point,this.arena) && (!keepOut || keepOut(a,point)) ?
+          [point] : route(a,point,this.arena,keepOut);
+        if (path.length) {a.routeGoal={x:point.x,y:point.y};a.routeSite=restrictedSite;}
+        return path;
+      };
       a.path=!leaving && destination && distance(a,destination)>8 ? pathTo(destination) : [];
       if (keepOut && !a.path.length && (leaving || (!a.plantDuel && !closingIn && !a.banking))) {
         for (const range of guardRadii) {

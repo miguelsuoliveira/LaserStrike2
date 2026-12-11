@@ -3,7 +3,7 @@ import { applyCharacterCode,characterSettings,loadCharacterLook,previewLook,save
 import { mapPointer } from './mobile-camera.js';
 import { mountTouchControls } from './touch-controls.js';
 import { Match, gear, magazineCapacity, weaponDamage } from './match.js';
-import { width,height,sides,colors,arenaFor } from './arena.js';
+import { width,height,mapScale,sides,colors,arenaFor } from './arena.js';
 import { graphicsPresets } from './arena-quality.js';
 import { createRoundPreparation,paint } from './arena-art.js';
 import { mountAudioToggles,beamChargeText,equipmentByPrice,powerUpPicker,powerUpStatus,promptPowerUp,replaceOverlay,roundStepper,damageUnit,scoreboardTable,mapPicker,nextMap,menuPreview,sellWeaponButton,dashStatus,weaponPreview } from './match-controls.js';
@@ -28,8 +28,8 @@ const saveSoloSettings=()=>saveSettings('solo',{graphics,size,rounds,level,mapId
 
 function resizeArena() {
   const {scale}=graphicsPresets[graphics];
-  canvas.width=width*scale;
-  canvas.height=height*scale;
+  canvas.width=Math.round(width/mapScale*scale);
+  canvas.height=Math.round(height/mapScale*scale);
 }
 
 resizeArena();

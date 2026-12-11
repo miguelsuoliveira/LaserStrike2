@@ -1,21 +1,49 @@
-export const width = 1200, height = 720, radius = 13;
+export const mapScale=1.4;
+export const width = 1680, height = 1008, radius = 13;
 export const runSpeed = 175;
 export const sides = ['Liberals', 'Counter Liberals'];
 export const colors = ['#ffa465', '#6db6ff'];
-export const sites = [{ x: 894, y: 147, name: 'A' }, { x: 894, y: 569, name: 'B' }];
-export const walls = [
+const harborWalls = [
   [180,115,180,115], [180,490,180,115], [405,0,130,105], [405,615,130,105],
   [385,270,130,180], [600,165,105,115], [600,440,105,115], [557,326,90,68],
   [770,0,300,65], [770,655,300,65], [800,280,180,160], [1020,196,180,65],
   [1020,459,180,65], [740,115,47,52], [740,553,47,52],
 ];
-export const spawn = [[64, 360], [1082, 360]];
-const makeMap=(id,name,palette,positions,walls,spawn)=>({
-  id,name,palette,walls,spawn,
-  sites:positions.map(([x,y],i)=>({x,y,name:i?'B':'A'})),
-});
+const decorations={
+  harbor:{kind:'tyres',cover:[[110,88,45,24],[102,408,52,29],[333,248,53,24],[320,471,52,26],[539,157,24,61],[692,350,55,28],[692,350,25,48],[552,574,32,28],[971,103,50,24],[991,595,54,24],[1120,327,26,52]]},
+  glass:{kind:'glass',cover:[[111,120,24,57],[139,320,58,18],[328,376,25,62],[491,176,35,20],[590,17,55,23],[697,344,22,55],[864,281,61,23],[980,420,59,23],[894,612,22,58],[1126,548,19,66],[333,580,46,22]]},
+  canal:{kind:'trees',cover:[[119,187,29,25],[114,384,32,31],[215,489,48,22],[350,209,22,54],[426,422,24,50],[588,242,58,22],[637,564,25,34],[713,420,29,25],[859,333,28,30],[923,179,25,33],[1095,650,32,23]]},
+  observatory:{kind:'equipment',cover:[[123,211,45,23],[125,430,23,50],[279,305,65,21],[358,626,27,42],[485,405,23,60],[616,273,48,22],[732,497,38,25],[847,93,26,56],[1061,94,58,23],[934,605,27,36],[1095,435,35,25]]},
+  depot:{kind:'scrap',cover:[[103,120,40,28],[97,503,34,32],[283,298,58,26],[315,661,69,21],[455,280,31,25],[541,415,73,28],[731,583,44,31],[786,227,29,49],[843,321,58,24],[977,322,26,54],[1128,310,21,50]]},
+};
+const routes={
+  harbor:[[100,310],[252,355],[330,85],[562,137],[720,347],[559,593],[323,642],[922,631],[1095,359],[925,222]],
+  glass:[[120,370],[316,280],[481,334],[690,303],[716,475],[938,467],[1060,464],[897,387],[747,90],[514,111]],
+  canal:[[112,481],[207,223],[305,148],[421,226],[589,432],[717,515],[886,563],[977,379],[932,252],[634,192]],
+  observatory:[[126,325],[260,464],[418,553],[643,596],[775,577],[980,538],[925,340],[980,144],[746,171],[487,180]],
+  depot:[[119,356],[226,343],[331,492],[353,586],[530,487],[689,413],[797,331],[1075,355],[808,134],[600,130]],
+};
+const point=([x,y])=>[x*mapScale,y*mapScale];
+const rectangle=box=>box.map(value=>value*mapScale);
+function makeMap(id,name,palette,positions,structures,starts) {
+  const {kind,cover}=decorations[id];
+  const props=[...cover];
+  for (const [x,y] of positions) {
+    props.push([x-56,y-28,28,14],[x+29,y+14,38,16]);
+  }
+  const usable=props.filter(([x,y,w,h])=>![...positions,...starts].some(([px,py])=>
+    px>x-24 && px<x+w+24 && py>y-24 && py<y+h+24));
+  const details=usable.map(rectangle);
+  return {
+    id,name,palette,kind,details,
+    walls:[...structures.map(rectangle),...details],
+    spawn:starts.map(point),
+    sites:positions.map(([x,y],i)=>({x:x*mapScale,y:y*mapScale,name:i?'B':'A'})),
+    patrol:routes[id].map(coords=>{const [x,y]=point(coords);return {x,y};}),
+  };
+}
 export const arenas=[
-  {id:'harbor',name:'Port Meridian',palette:[89,71,54],sites,walls,spawn},
+  makeMap('harbor','Port Meridian',[89,71,54],[[894,147],[894,569]],harborWalls,[[64,360],[1082,360]]),
   makeMap('glass','Glassworks',[65,82,88],[[570,105],[940,470]],[
     [178,176,141,116],[178,447,150,92],[394,62,92,190],[399,447,94,192],
     [540,258,118,167],[765,142,150,75],[780,517,168,86],[1000,265,101,124],
@@ -33,6 +61,7 @@ export const arenas=[
     [562,248,204,67],[592,510,87,110],[812,393,144,99],[910,170,173,86],[1015,489,120,83],
   ],[[64,360],[1082,360]]),
 ];
+export const {sites,walls,spawn}=arenas[0];
 export const arenaFor=id=>arenas.find(arena=>arena.id===id) || arenas[0];
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function clear(x, y, r = radius, arena=arenas[0]) {
@@ -49,11 +78,12 @@ function castWalls(x,y,dx,dy,max,arena) {
   let limit = max, reflectX=false, reflectY=false;
   for (const [a,b,w,h] of arena.walls) {
     if ((!dx && (x < a || x > a+w)) || (!dy && (y < b || y > b+h))) continue;
-    const tx = dx ? [(a-x)/dx, (a+w-x)/dx] : [-Infinity,Infinity];
-    const ty = dy ? [(b-y)/dy, (b+h-y)/dy] : [-Infinity,Infinity];
-    const enterX=Math.min(...tx), enterY=Math.min(...ty);
+    const enterX=dx ? ((dx>0 ? a : a+w)-x)/dx : -Infinity;
+    const exitX=dx ? ((dx>0 ? a+w : a)-x)/dx : Infinity;
+    const enterY=dy ? ((dy>0 ? b : b+h)-y)/dy : -Infinity;
+    const exitY=dy ? ((dy>0 ? b+h : b)-y)/dy : Infinity;
     const start=Math.max(enterX,enterY,0);
-    if (start>limit || start>Math.min(Math.max(...tx),Math.max(...ty))) continue;
+    if (start>limit || start>Math.min(exitX,exitY)) continue;
     if (start<limit) {reflectX=false;reflectY=false;}
     limit=start;
     reflectX ||= enterX>=enterY-1e-9;
@@ -143,7 +173,8 @@ function neighborsFor(arena) {
   if (!navigation.has(arena)) {
     const open=nodes.map(node=>clear(node.x,node.y,radius+2,arena));
     navigation.set(arena,nodes.map((_,i)=>open[i] ?
-      [i%columns ? i-1 : -1, i%columns<columns-1 ? i+1 : -1, i-columns,i+columns].filter(j=>open[j]) : []));
+      [i%columns ? i-1 : -1, i%columns<columns-1 ? i+1 : -1, i-columns,i+columns].filter(j=>
+        open[j] && clear((nodes[i].x+nodes[j].x)/2,(nodes[i].y+nodes[j].y)/2,radius+2,arena)) : []));
   }
   return navigation.get(arena);
 }

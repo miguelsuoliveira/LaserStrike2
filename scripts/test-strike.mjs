@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear, boostedSpeed, magazineCapacity, shotInterval, weaponDamage, weaponRange } from '../src/game/match.js';
-import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible, width } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route, laserPath, bankShot, runSpeed, visible, width } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.19,[],rounds);
@@ -523,6 +523,7 @@ for(let n=1;n<=10;n++) {
 {
   const m=make(4);
   const p=m.player, ally=m.actors[1], rivals=m.actors.slice(4);
+  m.arena={...m.arena,walls:[[180,115,180,115]]};
   Object.assign(p,{x:50,y:150,item:4});
   Object.assign(ally,{x:80,y:150});
   Object.assign(rivals[0],{x:100,y:150});
@@ -611,6 +612,19 @@ for(let n=1;n<=10;n++) {
   assert.equal(p.reload,0);
 }
 for (const arena of arenas) {
+  for (const site of arena.sites) {
+    assert.ok(clear(site.x,site.y,undefined,arena));
+    assert.ok(arena.details.some(([x,y,w,h])=>
+      Math.hypot(site.x-Math.max(x,Math.min(x+w,site.x)),site.y-Math.max(y,Math.min(y+h,site.y)))<53));
+    for (const [x,y] of arena.spawn) assert.ok(route({x,y},site,arena).length);
+    const points=[];
+    for (let dx=-144;dx<=144;dx+=36) for (let dy=-144;dy<=144;dy+=36) {
+      const point={x:site.x+dx,y:site.y+dy};
+      if (clear(point.x,point.y,undefined,arena)) points.push(point);
+    }
+    assert.ok(points.some(from=>points.some(to=>!visible(from,to,arena) && bankShot(from,to,315,arena)!==null)),
+      `${arena.name} site ${site.name} has an indirect bank shot`);
+  }
   const m=new Match(10,0,'Standard',()=>.2,[],11,arena.id);
   let previous=[];
   for(let round=1;round<=m.roundLimit;round++) {
@@ -975,7 +989,7 @@ for (const planted of [false,true]) {
     assert.equal(scouts.length,1);
     assert.ok(!m.humans.has(scouts[0]));
     const otherHalf=m.scoutingRoutes[team][scouts[0].scoutIndex];
-    assert.equal(otherHalf.x>600,team===0);
+    assert.equal(otherHalf.x>width/2,team===0);
   }
   assert.ok(make(2).actors.every(actor=>actor.scoutIndex<0));
 }

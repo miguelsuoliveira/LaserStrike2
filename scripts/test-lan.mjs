@@ -294,7 +294,7 @@ async function lanRoom() {
 try {
   const motion=createLanMotion();
   const player={x:160,y:150,angle:0,hp:100}, rival={x:70,y:350,angle:0,hp:100};
-  const match={round:1,phase:'active',player,actors:[player,rival],objective:{}};
+  const match={round:1,phase:'active',player,actors:[player,rival],objective:{},arena:{walls:[]}};
   const movement={dx:1,dy:0,x:130,y:220};
   motion.receive(match,0);
   const first=motion.frame(16,1/60,movement);

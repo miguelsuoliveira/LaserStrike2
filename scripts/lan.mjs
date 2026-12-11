@@ -9,7 +9,7 @@ const compress=promisify(gzip);
 const internetMode=process.argv.includes('--online');
 const port=internetMode ? Number(process.env.PORT || 8080) : lanPort;
 const publicOrigin=internetMode ? new URL(process.env.ONLINE_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).origin : null;
-import { arenas } from '../src/game/arena.js';
+import { arenas,width,height } from '../src/game/arena.js';
 import { characterLook } from '../src/game/character-look.js';
 import { Match,defaultRounds,roundOptions,gear } from '../src/game/match.js';
 
@@ -24,7 +24,7 @@ const actionFields = ['fire','reload','use','pickup'];
 function command(raw) {
   return {
     dx:safeNumber(raw?.dx,-1,1),dy:safeNumber(raw?.dy,-1,1),
-    x:safeNumber(raw?.x,-1200,2400),y:safeNumber(raw?.y,-720,1440),
+    x:safeNumber(raw?.x,-width,width*2),y:safeNumber(raw?.y,-height,height*2),
     dash:raw?.dash ? {dx:safeNumber(raw.dash.dx,-1,1),dy:safeNumber(raw.dash.dy,-1,1)} : null,
     ...Object.fromEntries(actionFields.map(key=>[key,raw?.[key]===true])),
   };
@@ -259,7 +259,7 @@ function api(path, data) {
     if (sequence>(client.shotAck || 0) && !client.shots.some(shot=>shot.sequence===sequence)) {
       if (client.shots.length>=8) fail('Too many pending shots.',429);
       const now=performance.now();
-      client.shots.push({sequence,round,x:safeNumber(x,-1200,2400),y:safeNumber(y,-720,1440),
+      client.shots.push({sequence,round,x:safeNumber(x,-width,width*2),y:safeNumber(y,-height,height*2),
         seenTime:Number.isFinite(seenTime) ? Math.max(now-300,Math.min(now,seenTime)) : null,at:now});
       client.shots.sort((a,b)=>a.sequence-b.sequence);
     }

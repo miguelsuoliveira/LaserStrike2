@@ -1,4 +1,4 @@
-import { width,height,arenas } from './arena.js';
+import { width,height,mapScale,arenas } from './arena.js';
 
 export const graphicsPresets = {
   low:{label:'Low',scale:1},
@@ -13,7 +13,7 @@ export function arenaDetail(quality,arena=arenas[0]) {
   const key=arena.id+':'+quality;
   if (layers.has(key)) return layers.get(key);
   const {walls}=arena;
-  const {scale}=graphicsPresets[quality];
+  const scale=graphicsPresets[quality].scale/mapScale;
   const high=quality==='high';
   const layer=document.createElement('canvas');
   layer.width=width*scale;

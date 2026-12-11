@@ -3,7 +3,7 @@ import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
 import { dashEffectDuration,gear,roundDuration } from './match.js';
-import { width,height,arenas,colors } from './arena.js';
+import { width,height,mapScale,arenas,colors } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const backgrounds=new WeakMap();
@@ -45,7 +45,8 @@ for (const [x,y] of spawn) {
   art.strokeStyle='#6a8b83';
   art.strokeRect(x-45,y-85,124,170);
 }
-for (const [x,y,label] of (arena===arenas[0] ? [[495,155,'NORTH ARCADE'],[495,574,'SOUTH ARCADE'],[243,360,'QUAY PLAZA'],[1100,360,'BASTION']] : [])) {
+for (const [originalX,originalY,label] of (arena===arenas[0] ? [[495,155,'NORTH ARCADE'],[495,574,'SOUTH ARCADE'],[243,360,'QUAY PLAZA'],[1100,360,'BASTION']] : [])) {
+  const x=originalX*mapScale,y=originalY*mapScale;
   art.fillStyle='#d4b79490';
   art.font='bold 14px system-ui';
   art.textAlign='center';
@@ -54,7 +55,7 @@ for (const [x,y,label] of (arena===arenas[0] ? [[495,155,'NORTH ARCADE'],[495,57
   art.lineWidth=2;
   art.strokeRect(x-54,y-49,108,98);
 }
-for (const [x,y] of (arena===arenas[0] ? [[247,360],[888,360]] : arena.sites.map(site=>[site.x,site.y]))) {
+for (const [x,y] of (arena===arenas[0] ? [[247*mapScale,360*mapScale],[888*mapScale,360*mapScale]] : arena.sites.map(site=>[site.x,site.y]))) {
   art.save();
   art.translate(x,y);
   for (let i=0;i<8;i++) {
@@ -70,7 +71,12 @@ for (const [x,y] of (arena===arenas[0] ? [[247,360],[888,360]] : arena.sites.map
   }
   art.restore();
 }
-for (const [x,y,w,h] of walls) {
+for (const box of walls) {
+  const [x,y,w,h]=box;
+  if (arena.details?.includes(box)) {
+    paintCover(art,arena.kind,x,y,w,h);
+    continue;
+  }
   art.fillStyle='#1f2224';
   art.fillRect(x+3,y+5,w,h);
   art.fillStyle='#bc9168';
@@ -99,6 +105,40 @@ for (const [x,y,w,h] of walls) {
 
 if (scale===1) backgrounds.set(arena,backdrop);
 return backdrop;
+}
+
+function paintCover(c,kind,x,y,w,h) {
+  c.fillStyle='#11192497';
+  c.fillRect(x+4,y+5,w,h);
+  c.fillStyle=kind==='trees'?'#79664e':kind==='glass'?'#75b3bf':'#7b6958';
+  c.fillRect(x,y,w,h);
+  c.fillStyle='#212c31';
+  c.fillRect(x+2,y+2,w-4,h-4);
+  const horizontal=w>=h;
+  const count=Math.max(2,Math.floor(Math.max(w,h)/Math.max(14,Math.min(w,h)*.8)));
+  const pitch=(horizontal?w:h)/count;
+  for (let i=0;i<count;i++) {
+    const cx=x+(horizontal ? pitch*(i+.5) : w/2);
+    const cy=y+(horizontal ? h/2 : pitch*(i+.5));
+    const r=Math.min(w,h,pitch)*.39;
+    if (kind==='trees' || kind==='tyres') {
+      c.fillStyle=kind==='trees'?'#345941':'#494953';
+      circle(c,cx,cy,r);
+      c.fill();
+      c.fillStyle=kind==='trees'?'#75a866':'#181a20';
+      circle(c,cx-r*.18,cy-r*.14,r*.57);
+      c.fill();
+    } else {
+      c.save();
+      c.translate(cx,cy);
+      c.rotate(kind==='scrap' ? (i%2?.28:-.24) : 0);
+      c.fillStyle=kind==='glass'?'#468797':kind==='scrap'?'#a4674d':'#666eb1';
+      c.fillRect(-r,-r,r*2,r*2);
+      c.fillStyle=kind==='glass'?'#a8e4ed':'#e4be95';
+      c.fillRect(-r,-r,r*1.6,2);
+      c.restore();
+    }
+  }
 }
 
 let armedGlow;

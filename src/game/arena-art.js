@@ -21,15 +21,15 @@ function backdropFor(arena,scale=1) {
   for (let y=0;y<height;y+=24) {
     for (let x=y%48 ? 0 : -16;x<width;x+=32) {
       const shade = Math.abs(x*23+y*31)%11;
-      art.fillStyle=`rgb(${palette[0]+shade},${palette[1]+shade},${palette[2]+shade})`;
+      art.fillStyle=`rgb(${palette[0]+24+shade},${palette[1]+24+shade},${palette[2]+24+shade})`;
       art.fillRect(x,y,31,23);
     }
   }
   const exposure=art.createLinearGradient(0,0,width,height);
-  exposure.addColorStop(0,'#090d1c9c');
-  exposure.addColorStop(.42,'#0e1a2924');
-  exposure.addColorStop(.66,'#10192908');
-  exposure.addColorStop(1,'#090d1ca6');
+  exposure.addColorStop(0,'#8bd6ef29');
+  exposure.addColorStop(.42,'#ffdea139');
+  exposure.addColorStop(.66,'#fff0c51f');
+  exposure.addColorStop(1,'#535dac36');
   art.fillStyle=exposure;
   art.fillRect(0,0,width,height);
   for (const {x,y} of arena.sites) {
@@ -72,76 +72,59 @@ for (const [x,y] of (arena===arenas[0] ? [[247*mapScale,360*mapScale],[888*mapSc
   }
   art.restore();
 }
-art.save();
-art.globalAlpha=.38;
-for (const [x,y,w,h] of arena.scenery) paintCover(art,arena.kind,x,y,w,h);
-art.restore();
-for (const box of walls) {
-  const [x,y,w,h]=box;
-  if (arena.siteCover.includes(box)) {
-    paintCover(art,arena.kind,x,y,w,h);
-    continue;
-  }
-  art.fillStyle='#1f2224';
-  art.fillRect(x+3,y+5,w,h);
-  art.fillStyle='#bc9168';
-  art.fillRect(x,y,w,h);
-  art.fillStyle='#743f38';
-  art.fillRect(x+5,y+5,w-10,h-10);
-  for (let i=8;i<w-6;i+=10) {
-    art.fillStyle=i%3?'#9c5545':'#b06451';
-    art.fillRect(x+i,y+8,5,h-16);
-  }
-  art.fillStyle='#51322d';
-  art.fillRect(x+4,y+h-5,w-8,2);
-  art.strokeStyle='#e0b180';
-  art.strokeRect(x+1,y+1,w-2,h-2);
-  const finish=art.createLinearGradient(x,y,x+w*.22,y+h);
-  finish.addColorStop(0,'#11152282');
-  finish.addColorStop(.26,'#10152310');
-  finish.addColorStop(.36,'#ffe9c35c');
-  finish.addColorStop(.43,'#ffecce12');
-  finish.addColorStop(1,'#0c0f1b94');
-  art.fillStyle=finish;
-  art.fillRect(x+2,y+2,w-4,h-4);
-  art.fillStyle='#ffebd384';
-  art.fillRect(x+7,y+3,Math.max(0,w*.45-7),1);
-}
-
+for (const box of walls) paintObstacle(art,box);
 if (scale===1) backgrounds.set(arena,backdrop);
 return backdrop;
 }
 
-function paintCover(c,kind,x,y,w,h) {
-  c.fillStyle='#11192497';
-  c.fillRect(x+4,y+5,w,h);
-  c.fillStyle=kind==='trees'?'#79664e':kind==='glass'?'#75b3bf':'#7b6958';
+function paintObstacle(c,[x,y,w,h,material]) {
+  const tones={
+    brick:['#ad5e49','#ffbe95'], glass:['#55dce147','#bafafa'], pillar:['#69619c','#c9bcff'],
+    tree:['#38825b','#98efa8'], stall:['#b15b55','#ffdc9b'], dish:['#4f65a5','#aebcfc'],
+    equipment:['#465b8c','#9dc6ff'], scrap:['#74584b','#ffb17a'],
+  };
+  const [base,highlight]=tones[material];
+  const round=material==='pillar' || material==='tree' || material==='dish';
+  c.fillStyle='#19294065';
+  c.strokeStyle=highlight;
+  c.lineWidth=2;
+  if (round) {
+    circle(c,x+w/2+4,y+h/2+5,w/2); c.fill();
+    c.fillStyle=base;
+    circle(c,x+w/2,y+h/2,w/2); c.fill(); c.stroke();
+    c.globalAlpha=.55;
+    circle(c,x+w*.44,y+h*.42,w*.25); c.stroke();
+    c.globalAlpha=1;
+    return;
+  }
+  c.fillRect(x+3,y+5,w,h);
+  c.fillStyle=base;
   c.fillRect(x,y,w,h);
-  c.fillStyle='#212c31';
-  c.fillRect(x+2,y+2,w-4,h-4);
-  const horizontal=w>=h;
-  const count=Math.max(2,Math.floor(Math.max(w,h)/Math.max(14,Math.min(w,h)*.8)));
-  const pitch=(horizontal?w:h)/count;
-  for (let i=0;i<count;i++) {
-    const cx=x+(horizontal ? pitch*(i+.5) : w/2);
-    const cy=y+(horizontal ? h/2 : pitch*(i+.5));
-    const r=Math.min(w,h,pitch)*.39;
-    if (kind==='trees' || kind==='tyres') {
-      c.fillStyle=kind==='trees'?'#345941':'#494953';
-      circle(c,cx,cy,r);
-      c.fill();
-      c.fillStyle=kind==='trees'?'#75a866':'#181a20';
-      circle(c,cx-r*.18,cy-r*.14,r*.57);
-      c.fill();
-    } else {
-      c.save();
-      c.translate(cx,cy);
-      c.rotate(kind==='scrap' ? (i%2?.28:-.24) : 0);
-      c.fillStyle=kind==='glass'?'#468797':kind==='scrap'?'#a4674d':'#666eb1';
-      c.fillRect(-r,-r,r*2,r*2);
-      c.fillStyle=kind==='glass'?'#a8e4ed':'#e4be95';
-      c.fillRect(-r,-r,r*1.6,2);
-      c.restore();
+  c.strokeRect(x+1,y+1,w-2,h-2);
+  if (material==='glass') {
+    c.beginPath();
+    c.moveTo(x+4,y+h-4);
+    c.lineTo(x+w-4,y+4);
+    c.stroke();
+    return;
+  }
+  c.strokeStyle='#291e2e65';
+  if (material==='brick') {
+    for (let row=0; row*8<h-5; row++) {
+      const top=y+row*8+3, bottom=Math.min(y+h-3,top+8);
+      c.beginPath();
+      c.moveTo(x+3,bottom);
+      c.lineTo(x+w-3,bottom);
+      for (let seam=x+8+(row%2)*8;seam<x+w-4;seam+=16) {
+        c.moveTo(seam,top);c.lineTo(seam,bottom);
+      }
+      c.stroke();
+    }
+  } else {
+    c.strokeRect(x+5,y+5,w-10,h-10);
+    c.fillStyle=highlight;
+    for (let i=10;i<Math.max(w,h)-7;i+=15) {
+      c.fillRect(w>=h?x+i:x+5,w>=h?y+5:y+i,4,4);
     }
   }
 }

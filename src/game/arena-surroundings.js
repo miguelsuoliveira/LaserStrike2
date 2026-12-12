@@ -110,7 +110,7 @@ function district(arena) {
     }
     c.restore();
   }
-  c.fillStyle='#0c152278';
+  c.fillStyle='#17223845';
   c.fillRect(-padding,-padding,districtWidth,districtHeight);
   surroundings.set(arena,texture);
   return texture;

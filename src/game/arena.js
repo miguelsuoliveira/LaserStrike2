@@ -3,69 +3,62 @@ export const width = 1680, height = 1008, radius = 13;
 export const runSpeed = 175;
 export const sides = ['Liberals', 'Counter Liberals'];
 export const colors = ['#ffa465', '#6db6ff'];
-const harborWalls = [
-  [180,115,180,115], [180,490,180,115], [405,0,130,105], [405,615,130,105],
-  [385,270,130,180], [600,165,105,115], [600,440,105,115], [557,326,90,68],
-  [770,0,300,65], [770,655,300,65], [800,280,180,160], [1020,196,180,65],
-  [1020,459,180,65], [740,115,47,52], [740,553,47,52],
-];
-const decorations={
-  harbor:{kind:'tyres',cover:[[110,88,45,24],[102,408,52,29],[333,248,53,24],[320,471,52,26],[539,157,24,61],[692,350,55,28],[692,350,25,48],[552,574,32,28],[971,103,50,24],[991,595,54,24],[1120,327,26,52]]},
-  glass:{kind:'glass',cover:[[111,120,24,57],[139,320,58,18],[328,376,25,62],[491,176,35,20],[590,17,55,23],[697,344,22,55],[864,281,61,23],[980,420,59,23],[894,612,22,58],[1126,548,19,66],[333,580,46,22]]},
-  canal:{kind:'trees',cover:[[119,187,29,25],[114,384,32,31],[215,489,48,22],[350,209,22,54],[426,422,24,50],[588,242,58,22],[637,564,25,34],[713,420,29,25],[859,333,28,30],[923,179,25,33],[1095,650,32,23]]},
-  observatory:{kind:'equipment',cover:[[123,211,45,23],[125,430,23,50],[279,305,65,21],[358,626,27,42],[485,405,23,60],[616,273,48,22],[732,497,38,25],[847,93,26,56],[1061,94,58,23],[934,605,27,36],[1095,435,35,25]]},
-  depot:{kind:'scrap',cover:[[103,120,40,28],[97,503,34,32],[283,298,58,26],[315,661,69,21],[455,280,31,25],[541,415,73,28],[731,583,44,31],[786,227,29,49],[843,321,58,24],[977,322,26,54],[1128,310,21,50]]},
-};
-const routes={
-  harbor:[[100,310],[252,355],[330,85],[562,137],[720,347],[559,593],[323,642],[922,631],[1095,359],[925,222]],
-  glass:[[120,370],[316,280],[481,334],[690,303],[716,475],[938,467],[1060,464],[897,387],[747,90],[514,111]],
-  canal:[[112,481],[207,223],[305,148],[421,226],[589,432],[717,515],[886,563],[977,379],[932,252],[634,192]],
-  observatory:[[126,325],[260,464],[418,553],[643,596],[775,577],[980,538],[925,340],[980,144],[746,171],[487,180]],
-  depot:[[119,356],[226,343],[331,492],[353,586],[530,487],[689,413],[797,331],[1075,355],[808,134],[600,130]],
-};
-const point=([x,y])=>[x*mapScale,y*mapScale];
-const rectangle=box=>box.map(value=>value*mapScale);
-function makeMap(id,name,palette,positions,structures,starts) {
-  const {kind,cover}=decorations[id];
-  const scenery=cover.map(rectangle);
-  // Keep the main lanes clear and leave a full two-player gap around site cover.
-  const siteCover=positions.flatMap(([x,y])=>[[x-56,y-28,28,14],[x+29,y+14,38,16]])
-    .filter(([x,y,w,h])=>!structures.some(([sx,sy,sw,sh])=>
-      x<sx+sw+38 && x+w>sx-38 && y<sy+sh+38 && y+h>sy-38))
-    .map(rectangle);
-  return {
-    id,name,palette,kind,scenery,siteCover,
-    walls:[...structures.map(rectangle),...siteCover],
-    spawn:starts.map(point),
-    sites:positions.map(([x,y],i)=>({x:x*mapScale,y:y*mapScale,name:i?'B':'A'})),
-    patrol:routes[id].map(coords=>{const [x,y]=point(coords);return {x,y};}),
+// Layout coordinates are in world units. Round structures use center and radius.
+const rectangles=(material,boxes)=>boxes.map(box=>[...box,material]);
+const circles=(material,posts)=>posts.map(([x,y,r=22])=>[x-r,y-r,2*r,2*r,material]);
+const brick=boxes=>rectangles('brick',boxes);
+const glass=boxes=>rectangles('glass',boxes);
+const pillars=posts=>circles('pillar',posts);
+function makeMap(id,name,palette,positions,walls,spawn,patrol) {
+  return {id,name,palette,walls,spawn,
+    sites:positions.map(([x,y],i)=>({x,y,name:i?'B':'A'})),
+    patrol:patrol.map(([x,y])=>({x,y})),
   };
 }
+
 export const arenas=[
-  makeMap('harbor','Port Meridian',[89,71,54],[[894,147],[894,569]],harborWalls,[[64,360],[1082,360]]),
-  makeMap('glass','Glassworks',[65,82,88],[[570,105],[940,470]],[
-    [178,176,141,116],[178,447,150,92],[394,62,92,190],[399,447,94,192],
-    [540,258,118,167],[765,142,150,75],[780,517,168,86],[1000,265,101,124],
-  ],[[64,360],[1082,545]]),
-  makeMap('canal','Canal Bazaar',[86,77,54],[[295,150],[880,567]],[
-    [160,272,200,65],[274,426,105,127],[454,74,95,129],[462,511,105,121],
-    [475,319,205,78],[746,120,93,213],[772,412,153,65],[992,150,102,98],[974,538,119,91],
-  ],[[64,470],[1082,348]]),
-  makeMap('observatory','Night Observatory',[60,63,88],[[650,592],[975,148]],[
-    [168,102,154,110],[181,515,159,97],[379,253,121,218],[554,84,136,82],
-    [589,369,137,113],[773,208,149,98],[817,458,125,117],[985,332,112,102],
-  ],[[64,320],[1082,530]]),
-  makeMap('depot','Ash Depot',[93,66,57],[[350,582],[735,128]],[
-    [173,158,159,95],[170,413,98,136],[385,82,129,137],[393,327,108,147],
-    [562,248,204,67],[592,510,87,110],[812,393,144,99],[910,170,173,86],[1015,489,120,83],
-  ],[[64,360],[1082,360]]),
+  makeMap('harbor','Port Meridian',[89,71,54],[[1252,206],[840,690]],[
+    ...brick([[240,130,165,25],[290,750,142,24],[533,275,29,144],[495,610,137,24],[725,475,130,25],
+      [965,361,140,28],[959,685,29,149],[1280,325,128,26],[1350,616,25,142],[1460,153,132,22],[1430,849,138,26]]),
+    ...glass([[365,412,115,16],[661,163,120,16],[722,767,18,115],[1077,527,125,17],[1180,889,115,17],[1380,481,105,17]]),
+    ...pillars([[252,334],[229,611],[435,530],[612,499],[645,920],[859,260],[896,603],[1006,139],[1185,411],[1217,701],[1528,723]]),
+  ],[[90,504],[1515,504]],[[150,436],[370,205],[451,874],[655,370],[640,705],[820,580],[1080,760],[1150,265],[1290,536],[1460,831]]),
+  makeMap('glass','Glassworks',[65,82,88],[[795,160],[1316,657]],[
+    ...glass([[237,216,185,18],[335,493,18,160],[501,741,185,20],[610,262,18,183],[697,116,43,17],
+      [828,418,180,22],[984,606,20,145],[1118,238,165,18],[1240,549,142,20],[1400,378,18,112]]),
+    ...pillars([[270,385],[459,570],[505,320],[790,535],[800,819],[966,180],[1160,456],[1165,803],[1450,620]]),
+    ...brick([[227,795,148,31],[529,501,121,35],[902,872,187,27],[1396,795,27,118]]),
+  ],[[90,504],[1515,763]],[[160,390],[332,307],[434,704],[555,634],[713,355],[782,654],[1071,368],[1131,643],[1274,870],[1490,552]]),
+  makeMap('canal','Canal Bazaar',[86,77,54],[[413,210],[1232,795]],[
+    ...circles('tree',[[270,205,28],[349,317,27],[479,155,25],[487,552,32],[601,744,32],[772,310,28],
+      [906,538,32],[1060,155,26],[1113,651,30],[1280,268,28],[1382,818,29],[1493,365,31]]),
+    ...rectangles('stall',[[252,510,132,35],[305,770,123,40],[545,326,144,36],[706,541,40,120],
+      [864,765,162,36],[1080,370,135,38],[1308,467,39,131],[1190,882,132,34],[1454,630,111,36]]),
+    ...brick([[550,115,159,27],[801,896,190,25],[999,232,25,114],[1390,170,135,26]]),
+  ],[[90,658],[1515,487]],[[166,570],[288,605],[396,132],[505,685],[653,445],[828,662],[966,425],[1110,829],[1221,329],[1410,709]]),
+  makeMap('observatory','Night Observatory',[60,63,88],[[910,828],[1365,207]],[
+    ...circles('dish',[[308,266,35],[571,164,43],[686,601,37],[833,315,38],[1044,554,38],[1240,793,37],[1505,377,33]]),
+    ...rectangles('equipment',[[230,564,160,29],[435,428,32,151],[502,756,170,34],[695,447,159,32],
+      [827,741,155,26],[1001,173,189,33],[1148,396,32,139],[1308,279,145,27],[1253,593,126,33]]),
+    ...glass([[320,770,17,115],[539,296,145,17],[979,660,113,18],[1428,503,17,115]]),
+  ],[[90,448],[1515,742]],[[169,605],[333,382],[438,705],[625,512],[755,194],[810,850],[947,435],[1098,766],[1280,181],[1460,826]]),
+  makeMap('depot','Ash Depot',[93,66,57],[[490,815],[1029,179]],[
+    ...rectangles('scrap',[[230,323,152,34],[370,551,34,144],[442,731,121,30],[563,399,165,31],
+      [632,856,164,38],[787,596,36,140],[866,323,138,34],[959,240,136,28],[1118,459,181,34],
+      [1253,759,34,130],[1393,295,160,37]]),
+    ...brick([[237,741,38,116],[466,149,186,27],[709,257,31,104],[1153,140,184,26],[1420,731,151,31]]),
+    ...pillars([[304,462,29],[467,306,25],[565,618,25],[904,805,32],[1000,582,24],[1200,634,29],[1467,617,23]]),
+  ],[[90,504],[1515,504]],[[169,408],[299,624],[399,830],[550,545],[618,241],[855,452],[975,736],[1134,320],[1359,580],[1450,837]]),
 ];
 export const {sites,walls,spawn}=arenas[0];
 export const arenaFor=id=>arenas.find(arena=>arena.id===id) || arenas[0];
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const roundObstacle=material=>material==='pillar' || material==='tree' || material==='dish';
 export function clear(x, y, r = radius, arena=arenas[0]) {
   return x >= r && x <= width-r && y >= r && y <= height-r &&
-    arena.walls.every(([a,b,w,h]) => x+r <= a || x-r >= a+w || y+r <= b || y-r >= b+h);
+    arena.walls.every(([a,b,w,h,material]) => roundObstacle(material) ?
+      Math.hypot(x-a-w/2,y-b-h/2)>=r+w/2 :
+      x+r <= a || x-r >= a+w || y+r <= b || y-r >= b+h);
 }
 
 export function move(actor, dx, dy, arena) {
@@ -74,8 +67,21 @@ export function move(actor, dx, dy, arena) {
 }
 
 function castWalls(x,y,dx,dy,max,arena) {
-  let limit = max, reflectX=false, reflectY=false;
-  for (const [a,b,w,h] of arena.walls) {
+  let limit = max, reflectX=false, reflectY=false, absorbs=false;
+  for (const [a,b,w,h,material] of arena.walls) {
+    if (roundObstacle(material)) {
+      const ox=x-a-w/2, oy=y-b-h/2;
+      const along=ox*dx+oy*dy;
+      const discriminant=along*along-ox*ox-oy*oy+w*w/4;
+      if (discriminant<0) continue;
+      const root=Math.sqrt(discriminant);
+      const start=Math.max(0,-along-root);
+      if (start>limit || -along+root<0) continue;
+      limit=start;
+      absorbs=true;
+      reflectX=reflectY=false;
+      continue;
+    }
     if ((!dx && (x < a || x > a+w)) || (!dy && (y < b || y > b+h))) continue;
     const enterX=dx ? ((dx>0 ? a : a+w)-x)/dx : -Infinity;
     const exitX=dx ? ((dx>0 ? a+w : a)-x)/dx : Infinity;
@@ -83,12 +89,13 @@ function castWalls(x,y,dx,dy,max,arena) {
     const exitY=dy ? ((dy>0 ? b+h : b)-y)/dy : Infinity;
     const start=Math.max(enterX,enterY,0);
     if (start>limit || start>Math.min(exitX,exitY)) continue;
-    if (start<limit) {reflectX=false;reflectY=false;}
+    if (start<limit) {reflectX=false;reflectY=false;absorbs=false;}
     limit=start;
+    absorbs ||= Boolean(material);
     reflectX ||= enterX>=enterY-1e-9;
     reflectY ||= enterY>=enterX-1e-9;
   }
-  return {limit,reflectX,reflectY};
+  return {limit,reflectX,reflectY,absorbs};
 }
 
 export function wallDistance(x,y,dx,dy,max,arena=arenas[0]) {
@@ -104,12 +111,12 @@ export function laserPath(x,y,angle,range,arena=arenas[0]) {
   for (let remaining=range; remaining>epsilon && points.length<=segmentLimit;) {
     const edgeX=dx>0 ? (width-x)/dx : dx<0 ? -x/dx : Infinity;
     const edgeY=dy>0 ? (height-y)/dy : dy<0 ? -y/dy : Infinity;
-    const {limit,reflectX,reflectY}=castWalls(x,y,dx,dy,Math.min(remaining,edgeX,edgeY),arena);
+    const {limit,reflectX,reflectY,absorbs}=castWalls(x,y,dx,dy,Math.min(remaining,edgeX,edgeY),arena);
     x+=dx*limit;
     y+=dy*limit;
     points.push({x,y});
     remaining-=limit;
-    if (remaining<=epsilon) break;
+    if (absorbs || remaining<=epsilon) break;
     if (reflectX || Math.abs(limit-edgeX)<epsilon) dx=-dx;
     if (reflectY || Math.abs(limit-edgeY)<epsilon) dy=-dy;
     // Step clear of the contact surface before tracing the reflected ray.
@@ -126,7 +133,8 @@ function reflectionFaces(arena) {
   if (cached?.walls===arena.walls) return cached.faces;
   const faces=[[0,0,height,false,1],[width,0,height,false,-1],
     [0,0,width,true,1],[height,0,width,true,-1]];
-  for (const [x,y,w,h] of arena.walls) {
+  for (const [x,y,w,h,material] of arena.walls) {
+    if (material) continue;
     faces.push([x,y,y+h,false,-1],[x+w,y,y+h,false,1],
       [y,x,x+w,true,-1],[y+h,x,x+w,true,1]);
   }

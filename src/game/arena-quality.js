@@ -32,8 +32,15 @@ export function arenaDetail(quality,arena=arenas[0]) {
     }
   }
 
-  for (const [x,y,w,h] of walls) {
-    c.fillStyle=high?'#17161966':'#24202055';
+  for (const [x,y,w,h,material] of walls) {
+    if (material==='glass') continue;
+    c.fillStyle=high?'#22263b40':'#22263b2e';
+    if (material==='pillar' || material==='tree' || material==='dish') {
+      c.beginPath();
+      c.ellipse(x+w*.63,y+h*.68,w*.5,h*.48,0,0,Math.PI*2);
+      c.fill();
+      continue;
+    }
     c.beginPath();
     c.moveTo(x+w,y+3);
     c.lineTo(x+w+(high?27:14),y+14);

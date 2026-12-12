@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Match, gear, boostedSpeed, magazineCapacity, shotInterval, weaponDamage, weaponRange } from '../src/game/match.js';
-import { arenas, spawn, sites, clear, move, route, laserPath, bankShot, runSpeed, visible, width } from '../src/game/arena.js';
+import { arenas, spawn, sites, clear, move, route, laserPath, runSpeed, visible, width } from '../src/game/arena.js';
 
 const idle={dx:0,dy:0,x:0,y:0};
 const make=(size=5,side=0,rounds)=>new Match(size,side,'Standard',()=>.19,[],rounds);
@@ -260,9 +260,9 @@ for(let n=1;n<=10;n++) for(const side of [0,1]) {
     for (const s of sites) assert.ok(route(a,s).length);
   }
 }
-const wall={x:239,y:200};
+const wall={x:227,y:142};
 move(wall,8,0);
-assert.equal(wall.x,239);
+assert.equal(wall.x,227);
 assert.ok(!clear(-1,150));
 assert.ok(route({x:spawn[0][0],y:360},sites[0]).length);
 
@@ -381,6 +381,7 @@ for(const draw of [false,true]) {
   active(m);
   const p=m.player, bot=m.actors[1];
   Object.assign(p,{x:200,y:350});
+  m.arena={...m.arena,walls:[]};
   Object.assign(bot,{x:260,y:350});
   m.fire(p,0);
   assert.equal(m.feedback.damage,22);
@@ -404,6 +405,7 @@ for(const draw of [false,true]) {
   for (let i=0;i<300;i++) m.bot(bot,1/60);
   assert.ok(Math.hypot(bot.x-start.x,bot.y-start.y)>40);
   assert.notEqual(bot.patrol,firstStop);
+  m.arena={...m.arena,walls:[]};
   Object.assign(bot,{x:200,y:350,angle:0,plan:1,reaction:0,enemy:m.player});
   Object.assign(m.player,{x:325,y:350});
   let angle;
@@ -456,6 +458,7 @@ for (const opponentIsBot of [false,true]) {
   const cues=[];
   m.onSound=name=>cues.push(name);
   active(m);
+  m.arena={...m.arena,walls:[]};
   Object.assign(m.player,{x:200,y:350});
   Object.assign(m.actors[1],{x:325,y:350});
   m.fire(m.player,0);
@@ -570,6 +573,7 @@ for(let n=1;n<=10;n++) {
   active(m);
   assert.equal(m.phase,'active');
   const p=m.player, enemy=m.actors[1];
+  m.arena={...m.arena,walls:[]};
   Object.assign(p,{x:50,y:350});
   Object.assign(enemy,{x:250,y:390});
   m.fire(p,0,[p,{x:250,y:350}]);
@@ -613,18 +617,20 @@ for(let n=1;n<=10;n++) {
   assert.equal(p.reload,0);
 }
 for (const arena of arenas) {
+  for (const [x,y] of arena.spawn) for (const stop of arena.patrol) {
+    assert.ok(clear(stop.x,stop.y,undefined,arena));
+    assert.ok(route({x,y},stop,arena).length);
+  }
   for (const site of arena.sites) {
     assert.ok(clear(site.x,site.y,undefined,arena));
-    assert.ok(arena.siteCover.some(([x,y,w,h])=>
-      Math.hypot(site.x-Math.max(x,Math.min(x+w,site.x)),site.y-Math.max(y,Math.min(y+h,site.y)))<53));
     for (const [x,y] of arena.spawn) assert.ok(route({x,y},site,arena).length);
-    const points=[];
-    for (let dx=-144;dx<=144;dx+=36) for (let dy=-144;dy<=144;dy+=36) {
-      const point={x:site.x+dx,y:site.y+dy};
-      if (clear(point.x,point.y,undefined,arena)) points.push(point);
-    }
-    assert.ok(points.some(from=>points.some(to=>!visible(from,to,arena) && bankShot(from,to,315,arena)!==null)),
-      `${arena.name} site ${site.name} has an indirect bank shot`);
+  }
+  for (const wall of arena.walls) {
+    const [x,y,w,h]=wall;
+    assert.ok(!clear(x+w/2,y+h/2,undefined,{walls:[wall]}));
+    const path=laserPath(x-40,y+h/2,0,w+80,{walls:[wall]});
+    assert.equal(path.length,2);
+    assert.equal(path[1].x,x);
   }
   const m=new Match(10,0,'Standard',()=>.2,[],11,arena.id);
   let previous=[];

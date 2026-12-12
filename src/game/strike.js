@@ -20,7 +20,7 @@ document.documentElement.style.setProperty('--counter-liberals',colors[1]);
 
 const $ = id => document.getElementById(id);
 const canvas=$('arena'), hud=$('hud'), map=$('map'), overlay=$('overlay'), board=$('board');
-const context=canvas.getContext('2d'), minimap=map.getContext('2d');
+const context=canvas.getContext('2d',{alpha:false}), minimap=map.getContext('2d');
 const audio=createStrikeAudio();
 const audioToggles=mountAudioToggles(audio);
 const preparation=createRoundPreparation();

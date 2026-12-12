@@ -1,7 +1,7 @@
 import { paintWeapon,weaponGlow } from './weapon-art.js';
 import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
-import { arenaDetail } from './arena-quality.js';
+import { litArena } from './arena-quality.js';
 import { dashEffectDuration,gear,roundDuration } from './match.js';
 import { width,height,mapScale,arenas,colors,roundObstacle } from './arena.js';
 
@@ -383,7 +383,7 @@ export function createRoundPreparation() {
         jobs=[
           ...(mapChanged || jobs.length ? [
             ()=>backdropFor(arena),
-            ()=>arenaDetail(quality,arena),
+            ()=>litArena(quality,backdropFor(arena),arena),
             ()=>paintSurroundings(context,arena,{x:0,y:0,w:2,h:2}),
             ()=>paintBarricades(context),
             ()=>{if (quality==='high') relayGlow();},
@@ -409,11 +409,10 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     paintSurroundings(c,arena,view);
   }
   const previewScale=!match && preview ? Math.min(1,Math.max(sx,sy)) : 1;
-  c.drawImage(backdropFor(arena,previewScale),0,0,width,height);
-  const detail=mini ? null : arenaDetail(quality,arena);
   const enhanced=!mini && quality!=='low';
   const high=enhanced && quality==='high';
-  if (detail) c.drawImage(detail,0,0,width,height);
+  const backdrop=backdropFor(arena,previewScale);
+  c.drawImage(enhanced ? litArena(quality,backdrop,arena) : backdrop,0,0,width,height);
   if (match && !mini) paintBarricades(c);
   const o=match?.objective;
   for (const site of arena.sites) {

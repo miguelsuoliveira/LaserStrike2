@@ -8,7 +8,7 @@ export const graphicsPresets = {
 
 const layers=new Map();
 
-export function arenaDetail(quality,arena=arenas[0]) {
+export function litArena(quality,backdrop,arena=arenas[0]) {
   if (quality==='low') return null;
   const key=arena.id+':'+quality;
   if (layers.has(key)) return layers.get(key);
@@ -18,8 +18,9 @@ export function arenaDetail(quality,arena=arenas[0]) {
   const layer=document.createElement('canvas');
   layer.width=width*scale;
   layer.height=height*scale;
-  const c=layer.getContext('2d');
+  const c=layer.getContext('2d',{alpha:false});
   c.scale(scale,scale);
+  c.drawImage(backdrop,0,0,width,height);
 
   c.fillStyle='#ffe7ab20';
   for (let y=0;y<height;y+=24) {

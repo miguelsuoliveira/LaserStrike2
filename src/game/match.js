@@ -158,6 +158,19 @@ function firingPosition(bot,target,arena) {
   return best;
 }
 
+function plannedBankShot(bot,target,arena) {
+  const range=weaponRange(bot);
+  const cached=bot.bankAim;
+  if (cached?.target===target && cached.arena===arena && cached.range===range) {
+    const movement=Math.abs(bot.x-cached.x)+Math.abs(bot.y-cached.y)+
+      Math.abs(target.x-cached.targetX)+Math.abs(target.y-cached.targetY);
+    if (!movement || (cached.time>0 && movement<8)) return cached.angle;
+  }
+  const angle=bankShot(bot,target,range,arena);
+  bot.bankAim={target,arena,range,angle,time:.1,x:bot.x,y:bot.y,targetX:target.x,targetY:target.y};
+  return angle;
+}
+
 const streakNames = {2:'DOUBLE KILL',3:'RAMPAGE',5:'ABSOLUTE GODLIKE'};
 const pickupRange = 38, lootSearchRange = 130;
 const objectiveTime = 5, defuseCoverRange = 110;
@@ -251,7 +264,7 @@ export class Match {
         bought:false, previousItem:null, ready:false, feedback:{damage:0,time:0,marker:0,killMarker:0,hurtTime:0,hurtAngle:0}, ammo:magazineCapacity(a), reload:0, cooldown:0, hitFlash:0, hitSlow:0, beamTime:0, beamSound:0, beamFired:false, beamRest:false, beamSweep:0,
         angle:a.team===this.attack?0:Math.PI, speed:0, dashCooldown:0, path:[], routeGoal:null, routeSite:null, plan:0, reaction:0,
         travelDashWait:.8+a.slot*.24+this.round%3*.15, retreatTime:0, retreatCheck:0, chainFollowup:null, heardObjective:null,
-        enemy:null, banking:false, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
+        enemy:null, banking:false, bankAim:null, lastContact:null, contactTime:0, plantDuel:null, hits:new Map(), opening:this.openingLanes[spawnSide][lane], openingTime:3,
         strafeSide:a.slot%2 ? 1 : -1, strafeTime:.35+a.slot*.04,
         sitePatrol:(a.slot*5)%guardPosts, leavingObjective:false, scoutIndex:-1,
         patrol:(a.slot+this.round)%this.arena.patrol.length, patrolStep:(a.slot+this.round)%2 ? -1 : 1,
@@ -751,6 +764,7 @@ export class Match {
     a.travelDashWait=Math.max(0,a.travelDashWait-dt);
     a.retreatTime=Math.max(0,a.retreatTime-dt);
     a.retreatCheck=Math.max(0,a.retreatCheck-dt);
+    if (a.bankAim) a.bankAim.time-=dt;
     const carrying = o.carrier===a;
     const defending = a.team!==this.attack;
     const watch=this.loneWatch[1-a.team];
@@ -758,7 +772,7 @@ export class Match {
     const canReach = (from,to) => distance(from,to)<weaponRange(from);
     const duel=a.plantDuel;
     const duelVisible=duel?.hp && visible(a,duel,this.arena);
-    const duelBank=duel?.hp && !duelVisible ? bankShot(a,duel,weaponRange(a),this.arena) : null;
+    const duelBank=duel?.hp && !duelVisible ? plannedBankShot(a,duel,this.arena) : null;
     if (duel && (!duel.hp || (duelBank===null &&
         (!duelVisible || (!canReach(a,duel) && !canReach(duel,a)))))) {
       a.plantDuel=null;
@@ -839,7 +853,7 @@ export class Match {
         const rivals=this.actors.filter(b=>b.hp && b.team!==a.team && canReach(a,b))
           .sort((left,right)=>distance(a,left)-distance(a,right));
         for (const rival of rivals) {
-          bank=bankShot(a,rival,weaponRange(a),this.arena);
+          bank=plannedBankShot(a,rival,this.arena);
           if (bank===null) continue;
           threat=rival;
           break;
@@ -895,7 +909,7 @@ export class Match {
     const enemy=a.enemy?.hp ? a.enemy : null;
     const threat=enemy && visible(a,enemy,this.arena) ? enemy : null;
     const bank=a.banking && enemy && !threat ?
-      (enemy===duel ? duelBank : bankShot(a,enemy,weaponRange(a),this.arena)) : null;
+      (enemy===duel ? duelBank : plannedBankShot(a,enemy,this.arena)) : null;
     const inRange=bank!==null || (threat && canReach(a,threat));
     if (!leaving && threat && !a.dashCooldown && this.retreatDash(a,threat,keepOut)) return;
     const look=threat || point;

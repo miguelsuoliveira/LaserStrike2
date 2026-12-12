@@ -68,7 +68,11 @@ export function move(actor, dx, dy, arena) {
 
 function castWalls(x,y,dx,dy,max,arena) {
   let limit = max, reflectX=false, reflectY=false, normal=null;
+  const endX=x+dx*max, endY=y+dy*max;
+  const minX=Math.min(x,endX)-1e-8, maxX=Math.max(x,endX)+1e-8;
+  const minY=Math.min(y,endY)-1e-8, maxY=Math.max(y,endY)+1e-8;
   for (const [a,b,w,h,material] of arena.walls) {
+    if (a>maxX || a+w<minX || b>maxY || b+h<minY) continue;
     if (roundObstacle(material)) {
       const ox=x-a-w/2, oy=y-b-h/2;
       const along=ox*dx+oy*dy;

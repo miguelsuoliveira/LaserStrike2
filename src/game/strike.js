@@ -97,7 +97,8 @@ function display() {
 ${performanceSettings.markup()}${touch.settingsMarkup()}
     ${inputBindings.markup()}
     <label class="settings-row">Music<input type="checkbox" id="music" ${audioToggles.enabled('music')?'checked':''}></label>
-    <label class="settings-row">Sound effects<input type="checkbox" id="effects" ${audioToggles.enabled('effects')?'checked':''}></label>${btn('Back','settings-back',true)}`);
+    <label class="settings-row">Sound effects<input type="checkbox" id="effects" ${audioToggles.enabled('effects')?'checked':''}></label>
+    ${settingsFrom==='menu'?developer.settingsMarkup():''}${btn('Back','settings-back',true)}`);
   if (screen==='match') {
     if (paused) html=shell('Paused',`<div class="actions grid">${btn('Resume','resume',true)}${btn('Restart match','restart')}${btn('Settings','settings')}${btn('Main menu','menu')}</div>`);
     else if (guideStep!==null) {
@@ -151,6 +152,11 @@ function start(side) {
   paused=false; keys.clear(); fire=false; screen='match';
 }
 let settingsFrom='menu';
+overlay.addEventListener('submit',event=>{
+  if (event.target.id!=='developer-access' || screen!=='settings' || settingsFrom!=='menu') return;
+  event.preventDefault();
+  developer.submitCode(event.target);
+});
 overlay.addEventListener('click',event=>{
   const action=event.target.closest('button')?.dataset.action;
   if (!action) return;

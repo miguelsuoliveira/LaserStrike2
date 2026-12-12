@@ -78,15 +78,20 @@ export function createDeveloperSandbox(onEnter,onModal) {
     weapons();
   }
 
-  dialog.addEventListener('submit',event=>{
-    const field=event.target.elements.namedItem('access-code');
-    if (!field) return;
-    event.preventDefault();
+  function submitCode(form) {
+    const field=form.elements.namedItem('access-code');
     if (field.value.trim()==='210521') start();
     else {
-      dialog.querySelector('[role=alert]').textContent='Incorrect code.';
+      form.querySelector('[role=alert]').textContent='Incorrect code.';
       field.select();
     }
+  }
+
+  const codeField=autofocus=>`<label class="settings-row">Access code<input name="access-code" type="password" inputmode="numeric" autocomplete="off" required ${autofocus?'autofocus':''}></label>`;
+  dialog.addEventListener('submit',event=>{
+    if (!event.target.elements.namedItem('access-code')) return;
+    event.preventDefault();
+    submitCode(event.target);
   });
   dialog.addEventListener('click',event=>{
     const button=event.target.closest('[data-weapon]');
@@ -108,13 +113,18 @@ export function createDeveloperSandbox(onEnter,onModal) {
   return {
     get modalOpen() {return dialog.open;},
     dismiss() {dialog.close();},
+    settingsMarkup:()=>`<form id="developer-access" class="developer-access">
+      <h2>Developer Sandbox</h2>${codeField(false)}<p role="alert"></p>
+      <button type="submit">Open sandbox</button>
+    </form>`,
+    submitCode,
     update() {
       const player=match.player;
       const ammo=`${gear[player.item].name} · ${player.reload ? 'Reloading' : Math.ceil(player.ammo)+' / '+magazineCapacity(player)}`;
       if (weaponStatus.textContent!==ammo) weaponStatus.textContent=ammo;
     },
     unlock() {
-      show('Developer mode',`<form><label class="settings-row">Access code<input name="access-code" type="password" inputmode="numeric" autocomplete="off" required autofocus></label>
+      show('Developer mode',`<form>${codeField(true)}
         <p role="alert"></p><div class="actions"><button class="primary">Open sandbox</button><button formmethod="dialog" type="submit" formnovalidate data-cancel>Cancel</button></div></form>`);
       dialog.querySelector('[data-cancel]').addEventListener('click',event=>{event.preventDefault();dialog.close();});
     },

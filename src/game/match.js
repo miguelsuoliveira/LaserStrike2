@@ -391,6 +391,10 @@ export class Match {
       feedback.marker=.18;
       if (!target.hp) feedback.killMarker=.35;
     }
+    if (target.practiceDummy) {
+      if (!target.hp) target.respawnIn=.75;
+      return;
+    }
     target.hits.set(from, (target.hits.get(from) || 0) + dealt);
     if (target.hp) {
       const o=this.objective;
@@ -988,6 +992,10 @@ export class Match {
   step(dt, command, extraCommands = new Map()) {
     for (const actor of this.actors) {
       actor.hitFlash=Math.max(0,actor.hitFlash-dt);
+      if (actor.practiceDummy) {
+        if (!actor.hp && (actor.respawnIn-=dt)<=0) actor.hp=actor.maxHp;
+        continue;
+      }
       actor.hitSlow=Math.max(0,actor.hitSlow-dt);
     }
     this.announcement.time = Math.max(0,this.announcement.time-dt);
@@ -1012,9 +1020,11 @@ export class Match {
       return;
     }
     const o = this.objective;
-    this.watchLonePlayers(dt);
-    this.updateSightings(dt);
-    this.updateSiteGuard();
+    if (!this.sandbox) {
+      this.watchLonePlayers(dt);
+      this.updateSightings(dt);
+      this.updateSiteGuard();
+    }
     o.engaged = false;
     const operator=o.actor;
     if (operator && (!operator.hp || (this.humans.has(operator) &&
@@ -1027,7 +1037,7 @@ export class Match {
     for (const dash of this.dashes) dash.life-=dt;
     this.dashes=this.dashes.filter(dash=>dash.life>0);
     for (const a of this.actors) {
-      if (!a.hp || this.phase!=='active') continue;
+      if (!a.hp || a.practiceDummy || this.phase!=='active') continue;
       a.cooldown = Math.max(0,a.cooldown-dt);
       if (a.chainFollowup && (a.chainFollowup.time-=dt)<=1e-8) {
         const {angle}=a.chainFollowup;

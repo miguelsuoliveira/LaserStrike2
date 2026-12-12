@@ -15,6 +15,24 @@ const active=m=>{
 };
 const next=m=>advance(m,m.time);
 
+{
+  const arena={...arenas[0],walls:[[220,300,30,100,'brick']]};
+  const m=new Match(1,0,'Standard',()=>.2,[],undefined,undefined,arena);
+  const p=m.player;
+  Object.assign(p,{x:100,y:350});
+  const dummy={x:50,y:350,team:1,hp:22,maxHp:100,hitFlash:0,practiceDummy:true};
+  m.actors.push(dummy);
+  m.phase='active';
+  m.fire(p,0);
+  assert.equal(dummy.hp,0);
+  assert.equal(p.feedback.damage,22);
+  assert.equal(m.weaponDrops.length,0);
+  advance(m,.75);
+  assert.equal(dummy.hp,100);
+  assert.equal(dummy.x,50);
+  assert.equal(m.phase,'active');
+}
+
 for (const won of [false,true]) {
   const m=make(1);
   const p=m.player;

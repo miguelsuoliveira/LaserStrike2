@@ -5,6 +5,7 @@ const structures=[
   {label:'Brick wall',material:'brick',width:144,height:24},
   {label:'Glass panel',material:'glass',width:120,height:18},
   {label:'Pillar',material:'pillar',width:44,height:44},
+  {label:'Target dummy',material:'dummy'},
 ];
 
 export function createDeveloperSandbox(onEnter,onModal) {
@@ -36,7 +37,7 @@ export function createDeveloperSandbox(onEnter,onModal) {
       </div>
       <div class="developer-keys">
         <span>WASD Move</span><span>Mouse Aim</span><span>Left click Fire</span>
-        <span>R Reload</span><span>E Plant</span><span>Space Dash</span><span>0 Test</span><span>1–3 Place with left click</span>
+        <span>R Reload</span><span>E Plant</span><span>Space Dash</span><span>0 Test</span><span>1–4 Place with left click</span>
         <span>T Build menu</span><span>Q Rotate</span><span>Right click Remove</span><span>B Weapons</span><span>Esc Menu</span>
       </div><div class="developer-message" role="status">${message}</div><div class="developer-ammo"></div>`;
     weaponStatus=toolbar.querySelector('.developer-ammo');
@@ -131,8 +132,8 @@ export function createDeveloperSandbox(onEnter,onModal) {
     shortcut(code) {
       if (code==='KeyB') weapons();
       else if (code==='KeyT') toggleBuild();
-      else if (/^Digit[0-3]$/.test(code)) chooseTool(Number(code.at(-1))-1);
-      else if (code==='KeyQ' && tool>=0) {
+      else if (/^Digit[0-4]$/.test(code)) chooseTool(Number(code.at(-1))-1);
+      else if (code==='KeyQ' && structures[tool]?.width) {
         rotated=!rotated;
         toolbarMarkup(rotated ? 'Rotated 90°.' : 'Default orientation.');
       } else return false;
@@ -142,23 +143,39 @@ export function createDeveloperSandbox(onEnter,onModal) {
       if (!building || (button===0 && tool<0) || (button!==0 && button!==2)) return false;
       const {x,y}=point;
       const arena=match.arena;
+      const dummies=match.actors.filter(actor=>actor.practiceDummy);
       if (button===2) {
+        const dummy=dummies.find(actor=>Math.hypot(x-actor.x,y-actor.y)<=radius);
+        if (dummy) {
+          match.actors.splice(match.actors.indexOf(dummy),1);
+          toolbarMarkup('Target dummy removed.');
+          return true;
+        }
         const index=arena.walls.findIndex(([left,top,w,h,material])=>material==='pillar' ?
           Math.hypot(x-left-w/2,y-top-h/2)<=w/2 : x>=left && x<=left+w && y>=top && y<=top+h);
         if (index!==-1) match.arena={...arena,walls:arena.walls.filter((_,i)=>i!==index)};
-        toolbarMarkup(index===-1?'Point at a structure to remove it.':'Structure removed.');
+        toolbarMarkup(index===-1?'Point at a structure or dummy to remove it.':'Structure removed.');
         return true;
       }
       const shape=structures[tool];
+      if (shape.material==='dummy') {
+        if (!clear(x,y,radius,arena) || match.actors.some(actor=>Math.hypot(x-actor.x,y-actor.y)<2*radius)) {
+          toolbarMarkup('Place the dummy in an open spot.');
+          return true;
+        }
+        match.actors.push({x,y,name:'Target dummy',team:1,hp:100,maxHp:100,hitFlash:0,practiceDummy:true});
+        toolbarMarkup('Target dummy placed.');
+        return true;
+      }
       const [w,h]=rotated?[shape.height,shape.width]:[shape.width,shape.height];
       const left=Math.round(x-w/2),top=Math.round(y-h/2);
       const box=[left,top,w,h,shape.material];
       const footprint={walls:[box]};
       const overlaps=arena.walls.some(([a,b,aw,ah])=>left<a+aw && left+w>a && top<b+ah && top+h>b);
       if (left<8 || top<8 || left+w>width-8 || top+h>height-8 || overlaps ||
-          !clear(match.player.x,match.player.y,radius,footprint) ||
+          match.actors.some(actor=>!clear(actor.x,actor.y,radius,footprint)) ||
           arena.sites.some(site=>!clear(site.x,site.y,53,footprint))) {
-        toolbarMarkup('Keep structures clear of the player, sites, and other structures.');
+        toolbarMarkup('Keep structures clear of players, targets, sites, and other structures.');
         return true;
       }
       match.arena={...arena,walls:[...arena.walls,box]};

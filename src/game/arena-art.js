@@ -3,7 +3,7 @@ import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { litArena } from './arena-quality.js';
 import { dashEffectDuration,gear,roundDuration } from './match.js';
-import { width,height,mapScale,arenas,colors,roundObstacle } from './arena.js';
+import { width,height,mapScale,arenas,colors,radius,roundObstacle } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const backgrounds=new WeakMap();
@@ -480,8 +480,16 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       c.fillStyle=colors[a.team]; circle(c,0,0,a===match.player?19:12); c.fill();
       c.restore(); continue;
     }
-    const shot=firing.get(index);
-    paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player);
+    if (a.practiceDummy) {
+      c.fillStyle=flash?'#ff646f':'#e9b568';
+      circle(c,0,0,radius);c.fill();
+      c.strokeStyle='#422a35';c.lineWidth=2;
+      circle(c,0,0,9);c.stroke();
+      circle(c,0,0,4);c.stroke();
+    } else {
+      const shot=firing.get(index);
+      paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player);
+    }
     c.restore();
     if (!a.hp) continue;
     if (a===match.player || a===o.carrier) {

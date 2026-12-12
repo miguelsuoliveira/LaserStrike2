@@ -53,7 +53,7 @@ export const arenas=[
 export const {sites,walls,spawn}=arenas[0];
 export const arenaFor=id=>arenas.find(arena=>arena.id===id) || arenas[0];
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const roundObstacle=material=>material==='pillar' || material==='tree' || material==='dish';
+export const roundObstacle=material=>material==='pillar' || material==='tree' || material==='dish';
 export function clear(x, y, r = radius, arena=arenas[0]) {
   return x >= r && x <= width-r && y >= r && y <= height-r &&
     arena.walls.every(([a,b,w,h,material]) => roundObstacle(material) ?
@@ -67,7 +67,7 @@ export function move(actor, dx, dy, arena) {
 }
 
 function castWalls(x,y,dx,dy,max,arena) {
-  let limit = max, reflectX=false, reflectY=false, absorbs=false;
+  let limit = max, reflectX=false, reflectY=false, normal=null;
   for (const [a,b,w,h,material] of arena.walls) {
     if (roundObstacle(material)) {
       const ox=x-a-w/2, oy=y-b-h/2;
@@ -75,10 +75,10 @@ function castWalls(x,y,dx,dy,max,arena) {
       const discriminant=along*along-ox*ox-oy*oy+w*w/4;
       if (discriminant<0) continue;
       const root=Math.sqrt(discriminant);
-      const start=Math.max(0,-along-root);
-      if (start>limit || -along+root<0) continue;
+      const start=-along-root;
+      if (start<0 || start>limit) continue;
       limit=start;
-      absorbs=true;
+      normal={x:(ox+dx*start)/(w/2),y:(oy+dy*start)/(w/2)};
       reflectX=reflectY=false;
       continue;
     }
@@ -89,13 +89,12 @@ function castWalls(x,y,dx,dy,max,arena) {
     const exitY=dy ? ((dy>0 ? b+h : b)-y)/dy : Infinity;
     const start=Math.max(enterX,enterY,0);
     if (start>limit || start>Math.min(exitX,exitY)) continue;
-    if (start<limit) {reflectX=false;reflectY=false;absorbs=false;}
+    if (start<limit) {reflectX=false;reflectY=false;normal=null;}
     limit=start;
-    absorbs ||= Boolean(material);
     reflectX ||= enterX>=enterY-1e-9;
     reflectY ||= enterY>=enterX-1e-9;
   }
-  return {limit,reflectX,reflectY,absorbs};
+  return {limit,reflectX,reflectY,normal};
 }
 
 export function wallDistance(x,y,dx,dy,max,arena=arenas[0]) {
@@ -111,12 +110,17 @@ export function laserPath(x,y,angle,range,arena=arenas[0]) {
   for (let remaining=range; remaining>epsilon && points.length<=segmentLimit;) {
     const edgeX=dx>0 ? (width-x)/dx : dx<0 ? -x/dx : Infinity;
     const edgeY=dy>0 ? (height-y)/dy : dy<0 ? -y/dy : Infinity;
-    const {limit,reflectX,reflectY,absorbs}=castWalls(x,y,dx,dy,Math.min(remaining,edgeX,edgeY),arena);
+    const {limit,reflectX,reflectY,normal}=castWalls(x,y,dx,dy,Math.min(remaining,edgeX,edgeY),arena);
     x+=dx*limit;
     y+=dy*limit;
     points.push({x,y});
     remaining-=limit;
-    if (absorbs || remaining<=epsilon) break;
+    if (remaining<=epsilon) break;
+    if (normal) {
+      const projection=2*(dx*normal.x+dy*normal.y);
+      dx-=projection*normal.x;
+      dy-=projection*normal.y;
+    }
     if (reflectX || Math.abs(limit-edgeX)<epsilon) dx=-dx;
     if (reflectY || Math.abs(limit-edgeY)<epsilon) dy=-dy;
     // Step clear of the contact surface before tracing the reflected ray.
@@ -134,7 +138,7 @@ function reflectionFaces(arena) {
   const faces=[[0,0,height,false,1],[width,0,height,false,-1],
     [0,0,width,true,1],[height,0,width,true,-1]];
   for (const [x,y,w,h,material] of arena.walls) {
-    if (material) continue;
+    if (roundObstacle(material)) continue;
     faces.push([x,y,y+h,false,-1],[x+w,y,y+h,false,1],
       [y,x,x+w,true,-1],[y+h,x,x+w,true,1]);
   }

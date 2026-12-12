@@ -3,7 +3,7 @@ import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { arenaDetail } from './arena-quality.js';
 import { dashEffectDuration,gear,roundDuration } from './match.js';
-import { width,height,mapScale,arenas,colors } from './arena.js';
+import { width,height,mapScale,arenas,colors,roundObstacle } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const backgrounds=new WeakMap();
@@ -84,11 +84,10 @@ function paintObstacle(c,[x,y,w,h,material]) {
     equipment:['#465b8c','#9dc6ff'], scrap:['#74584b','#ffb17a'],
   };
   const [base,highlight]=tones[material];
-  const round=material==='pillar' || material==='tree' || material==='dish';
   c.fillStyle='#19294065';
   c.strokeStyle=highlight;
   c.lineWidth=2;
-  if (round) {
+  if (roundObstacle(material)) {
     circle(c,x+w/2+4,y+h/2+5,w/2); c.fill();
     c.fillStyle=base;
     circle(c,x+w/2,y+h/2,w/2); c.fill(); c.stroke();

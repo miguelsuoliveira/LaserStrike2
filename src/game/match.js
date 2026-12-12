@@ -1,4 +1,4 @@
-import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, width, height, visible, route, warmNavigation } from './arena.js';
+import { arenaFor, clear, move, distance, laserPath, bankShot, radius, runSpeed, width, height, visible, route, warmNavigation, roundObstacle } from './arena.js';
 
 export const gear = [
   ['Spark',0,22,9,.36,315,'Reliable short-range pulse'],
@@ -8,7 +8,7 @@ export const gear = [
   ['Nova',4000,30,12,.32,405,'Heavy, versatile pulses'],
   ['Shotgun',1500,16,5,.72,228,'Five pellets in a short-range spread',[-.24,-.12,0,.12,.24]],
   ['Laser',2500,6,5,.1,420,'Ricocheting beam with a self-recharging five-second charge',[0],true],
-  ['Chain',5500,34,5,.5,width,'Two-pulse burst · arena-edge bounces zap nearby enemies for 16 HP',[0],false,16],
+  ['Chain',5500,34,5,.5,width,'Two-pulse burst · bounces zap nearby enemies for 16 HP',[0],false,16],
 ].map(([name,cost,damage,capacity,interval,range,description,pelletAngles=[0],beam=false,zapDamage=0]) =>
   ({name,cost,damage,capacity,interval,range,description,pelletAngles,beam,zapDamage}));
 
@@ -111,7 +111,21 @@ function coverFor(arena) {
   if (!coverPositions.has(arena)) {
     const spots=[];
     const gap=radius+6;
-    for (const [x,y,w,h] of arena.walls) {
+    for (const [x,y,w,h,material] of arena.walls) {
+      if (roundObstacle(material)) {
+        const reach=w/2+gap;
+        const perimeter=Array.from({length:8},(_,i)=>{
+          const angle=i*Math.PI/4;
+          return {x:x+w/2+Math.cos(angle)*reach,y:y+h/2+Math.sin(angle)*reach};
+        });
+        for (const [i,point] of perimeter.entries()) {
+          const shelter=perimeter[(i+2)%perimeter.length];
+          if (clear(point.x,point.y,radius,arena) && clear(shelter.x,shelter.y,radius,arena)) {
+            spots.push({point,shelter},{point:shelter,shelter:point});
+          }
+        }
+        continue;
+      }
       for (const sx of [-1,1]) for (const sy of [-1,1]) {
         const cx=sx<0 ? x : x+w, cy=sy<0 ? y : y+h;
         const aroundX={x:cx+sx*gap,y:cy-sy*gap};

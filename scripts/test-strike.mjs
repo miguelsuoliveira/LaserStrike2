@@ -628,9 +628,10 @@ for (const arena of arenas) {
   for (const wall of arena.walls) {
     const [x,y,w,h]=wall;
     assert.ok(!clear(x+w/2,y+h/2,undefined,{walls:[wall]}));
-    const path=laserPath(x-40,y+h/2,0,w+80,{walls:[wall]});
-    assert.equal(path.length,2);
+    const path=laserPath(x-40,y+h/2,0,70,{walls:[wall]});
+    assert.equal(path.length,3);
     assert.equal(path[1].x,x);
+    assert.ok(Math.abs(path[2].x-(x-30))<1e-5);
   }
   const m=new Match(10,0,'Standard',()=>.2,[],11,arena.id);
   let previous=[];
@@ -651,6 +652,11 @@ for (const arena of arenas) {
     assert.ok([...counts.values()].every(count=>count<=2));
     previous=m.actors.map(actor=>actor.opening);
   }
+}
+{
+  const [,contact,end]=laserPath(50,94,0,100,{walls:[[90,90,20,20,'pillar']]});
+  assert.equal(contact.x,92);
+  assert.ok(Math.abs(end.x-75.76)<1e-5 && Math.abs(end.y-38.32)<1e-5);
 }
 
 
@@ -722,7 +728,7 @@ for (const item of [0,gear.findIndex(weapon=>weapon.beam)]) {
   const m=make(1);
   active(m);
   const [target,bot]=m.actors;
-  m.arena={...m.arena,walls:[[170,70,20,80]]};
+  m.arena={...m.arena,walls:[[170,70,20,80,'glass']]};
   Object.assign(bot,{x:100,y:100,angle:-Math.atan2(200,150),plan:0,item});
   bot.ammo=magazineCapacity(bot);
   Object.assign(target,{x:250,y:100});

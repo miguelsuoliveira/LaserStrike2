@@ -13,7 +13,7 @@ export function createInputBindings(overlay,canvas,isSpectating) {
   const saved=readSettings('bindings');
   const bindings={...defaultBindings};
   for (const [action] of actions) {
-    if (typeof saved[action]==='string' && /^[A-Za-z0-9]+$/.test(saved[action])) bindings[action]=saved[action];
+    if (typeof saved[action]==='string' && saved[action]!=='Backslash' && /^[A-Za-z0-9]+$/.test(saved[action])) bindings[action]=saved[action];
   }
   let editing,suppressClick=false;
   const boundMouse=new Map();
@@ -30,6 +30,7 @@ export function createInputBindings(overlay,canvas,isSpectating) {
   }
   function capture(input) {
     if (!editing) return false;
+    if (input==='Backslash') return true;
     const field=editing;
     editing=null;
     if (!field.isConnected) return false;

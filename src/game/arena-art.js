@@ -40,7 +40,7 @@ function backdropFor(arena,scale=1) {
     art.fillStyle=sheen;
     art.fillRect(x-120,y-174,300,300);
   }
-for (const [x,y] of spawn) {
+for (const [x,y] of arena.id==='developer' ? [] : spawn) {
   art.fillStyle='#263b3a';
   art.fillRect(x-45,y-85,124,170);
   art.strokeStyle='#6a8b83';

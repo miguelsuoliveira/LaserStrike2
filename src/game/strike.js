@@ -14,6 +14,7 @@ import { createInputBindings } from './input-bindings.js';
 import { createSpectator } from './spectator.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 import { createDisplayPerformance } from './display-performance.js';
+import { createDeveloperSandbox } from './developer-sandbox.js';
 
 document.documentElement.style.setProperty('--liberals',colors[0]);
 document.documentElement.style.setProperty('--counter-liberals',colors[1]);
@@ -41,6 +42,15 @@ let look=loadCharacterLook();
 let match, paused=false, fire=false;
 const spectator=createSpectator(canvas);
 const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(match) && !paused);
+const developer=createDeveloperSandbox(sandbox=>{
+  match=sandbox;
+  match.player.look=look;
+  match.onSound=audio.play;
+  screen='developer';
+  document.body.classList.add('developer-mode');
+  audio.unlock();
+  display();
+},clearInput);
 let pickupPressed=false, dashRequest=null;
 let screen='menu', lastOverlay='', lastHud='', lastBoard='';
 let paintedMatch,paintedView='';
@@ -76,7 +86,7 @@ function shop() {
 
 function display() {
   if (starting) return;
-  menuPreview(screen!=='match'?arenaFor(mapId):null);
+  menuPreview(screen!=='match' && screen!=='developer'?arenaFor(mapId):null);
   audioToggles.show(screen==='match' || screen==='menu');
   let html='';
   if (screen==='menu') html=menu();
@@ -215,8 +225,36 @@ const movementInput=()=>({
   dy:touch.move.y || Number(keys.has('KeyS'))-Number(keys.has('KeyW')),
 });
 window.addEventListener('keydown',event=>{
-  const code=inputBindings.key(event);
-  if (screen!=='match' || match.phase==='results') return;
+  if (event.code==='Backslash') {
+    if (!starting && screen==='menu' && !developer.modalOpen && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      developer.unlock();
+    }
+    return;
+  }
+  if (developer.modalOpen) {
+    if (screen==='developer' && event.code==='KeyB' && !event.repeat) {
+      event.preventDefault();
+      developer.dismiss();
+    }
+    return;
+  }
+  const sandbox=screen==='developer';
+  const code=sandbox ? event.code : inputBindings.key(event);
+  if (sandbox && !event.repeat && developer.shortcut(code)) {event.preventDefault();return;}
+  if (sandbox && code==='Escape') {
+    event.preventDefault();
+    if (!event.repeat) {
+      developer.close();
+      clearInput();
+      screen='menu';
+      match=null;
+      document.body.classList.remove('developer-mode');
+      display();
+    }
+    return;
+  }
+  if (sandbox ? code==='Tab' : screen!=='match' || match.phase==='results') return;
   if (spectator.active(match) && !paused && (code==='SpectateNext' || code==='SpectatePrevious')) {
     event.preventDefault();
     if (!event.repeat) spectator.cycle(match,code==='SpectateNext'?1:-1);
@@ -234,7 +272,7 @@ window.addEventListener('keydown',event=>{
     if (direction.dx || direction.dy) dashRequest=direction;
   }
 });
-window.addEventListener('keyup',event=>{const code=inputBindings.key(event);keys.delete(code);if (code==='Shoot') fire=false;});
+window.addEventListener('keyup',event=>{const code=screen==='developer'?event.code:inputBindings.key(event);keys.delete(code);if (code==='Shoot') fire=false;});
 function clearInput() {
   keys.clear();
   fire=false;
@@ -254,13 +292,23 @@ document.addEventListener('visibilitychange',()=>{
 canvas.addEventListener('pointermove',event=>{
   if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });
+canvas.addEventListener('pointerdown',event=>{
+  if (screen!=='developer' || developer.modalOpen) return;
+  event.preventDefault();
+  mousePoint={clientX:event.clientX,clientY:event.clientY};
+  if (!developer.edit(mapPointer(canvas,event,null),event.button) && event.button===0) fire=true;
+},true);
+window.addEventListener('pointerup',event=>{
+  if (screen==='developer' && event.button===0) fire=false;
+});
 
 const touch=mountTouchControls(canvas,undefined,audioToggles.panel);
 let camera=null;
 let last=performance.now();
 let nextMiniAt=0;
 function frame(now) {
-  preparation.tick(match?.arena || arenaFor(mapId),graphics,match,match?.actors);
+  const sandbox=screen==='developer';
+  if (!sandbox) preparation.tick(match?.arena || arenaFor(mapId),graphics,match,match?.actors);
   if (starting) {
     if (performanceSettings.boot(now,prepared())) {
       warmNavigation(arenaFor(mapId));
@@ -277,20 +325,21 @@ function frame(now) {
   touch.show(screen==='match' && !paused && match?.phase==='active' && match.player.hp);
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
-  if (match && screen==='match' && !paused) {
+  if (sandbox && !developer.modalOpen || match && screen==='match' && !paused) {
     match.step(dt,{...pointer,...movementInput(),fire:fire||touch.firing(),reload:keys.has('KeyR'),use:keys.has('KeyE'),pickup:pickupPressed,dash:dashRequest});
     pickupPressed=false;
     dashRequest=null;
     touch.consumeFire();
   }
+  if (sandbox) developer.update();
   if (touch.visible()) touch.setUseLabel(match.useLabel(match.player));
   audio.footsteps(screen==='match' && !paused && match?.phase==='active' ? match.player : null);
   const watching=screen==='match' ? spectator.target(match) : null;
   spectator.update(match,screen==='match' && !paused,inputBindings,drawHud);
-  camera=touch.camera(canvas,watching || match?.player,match?.objective,match?.phase,Boolean(watching));
+  camera=sandbox ? null : touch.camera(canvas,watching || match?.player,match?.objective,match?.phase,Boolean(watching));
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);
-  const scene=screen==='match'?match:null;
+  const scene=screen==='match' || sandbox ? match : null;
   const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0 || scene.feedback.hurtTime>0);
   const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
   if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView) && performanceSettings.canPaint(now)) {

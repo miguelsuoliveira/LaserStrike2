@@ -6,12 +6,13 @@ export const graphicsPresets = {
   high:{label:'High',scale:1.5},
 };
 
-const layers=new Map();
+const layers=new WeakMap();
 
 export function litArena(quality,backdrop,arena=arenas[0]) {
   if (quality==='low') return null;
-  const key=arena.id+':'+quality;
-  if (layers.has(key)) return layers.get(key);
+  if (!layers.has(arena)) layers.set(arena,new Map());
+  const presets=layers.get(arena);
+  if (presets.has(quality)) return presets.get(quality);
   const {walls}=arena;
   const scale=graphicsPresets[quality].scale/mapScale;
   const high=quality==='high';
@@ -102,6 +103,6 @@ export function litArena(quality,backdrop,arena=arenas[0]) {
     c.fillStyle=light;
     c.fillRect(0,0,width,height);
   }
-  layers.set(key,layer);
+  presets.set(quality,layer);
   return layer;
 }

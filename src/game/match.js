@@ -209,11 +209,12 @@ const angleDelta = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-from));
 const names = ['Iris','Atlas','Mica','Aster','Vale','Dune','Cove','Echo','Sol','Reef'];
 
 export class Match {
-  constructor(size, side, level, random = Math.random, humanSlots = [], rounds = defaultRounds, mapId='harbor') {
+  constructor(size, side, level, random = Math.random, humanSlots = [], rounds = defaultRounds, mapId='harbor',sandboxArena=null) {
     this.random = random;
     this.level = level;
     this.score = [0,0];
-    this.arena=arenaFor(mapId);
+    this.sandbox=Boolean(sandboxArena);
+    this.arena=sandboxArena || arenaFor(mapId);
     warmNavigation(this.arena);
     coverFor(this.arena);
     this.openingLanes=openingLanes(this.arena);
@@ -223,7 +224,7 @@ export class Match {
     this.roundLimit = rounds;
     this.roundsBeforeSwitch = Math.floor(rounds / 2);
     this.traces = [];
-    this.actors = Array.from({length:2*size}, (_,i) => ({
+    this.actors = Array.from({length:this.sandbox ? 1 : 2*size}, (_,i) => ({
       team:Number(i>=size), slot:i%size, name:names[(i+(i>=size?3:0))%10],
       credits:0, item:0, kills:0, deaths:0, assists:0, damage:0, hp:100, powerUp:null,
       weaponPreference:weaponPreferences[i%weaponPreferences.length],
@@ -1070,9 +1071,12 @@ export class Match {
     if (!o.engaged) { o.actor = null; o.progress = 0; }
     if (o.site) {
       o.clock = Math.max(0,o.clock-dt);
-      if (!o.clock) this.finish(this.attack,'Relay transmitted');
-    } else if (!this.time) this.finish(1-this.attack,'Time expired');
-    this.checkElimination();
+      if (!o.clock) {
+        if (this.sandbox) {o.site=null;o.carrier=this.player;}
+        else this.finish(this.attack,'Relay transmitted');
+      }
+    } else if (!this.time && !this.sandbox) this.finish(1-this.attack,'Time expired');
+    if (!this.sandbox) this.checkElimination();
   }
 
   checkElimination() {

@@ -5,6 +5,18 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
 #arena{display:block;width:min(100vw,166.6667dvh);height:auto;max-height:100dvh;cursor:crosshair}
 #arena.desktop-arena{width:100vw;height:100dvh;max-height:none}
 #arena.spectating{cursor:auto}
+body.developer-mode{align-content:start}
+body.developer-mode #arena{width:min(100vw,136dvh);height:auto;max-height:82dvh}
+.developer-dialog::backdrop{background:#091013b3}
+.developer-dialog h1{font-size:clamp(1.7rem,5vw,2.7rem)}
+.developer-dialog .shop{margin:14px 0}
+.developer-toolbar{position:fixed;inset:auto 0 0;z-index:6;padding:7px 12px;background:#121b22ed;border-top:1px solid #58737b;text-align:center}
+.developer-tools,.developer-keys{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;margin-bottom:4px}
+.developer-tools button{padding:4px 8px;font-size:.78rem}
+.developer-tools button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.developer-keys,.developer-message,.developer-ammo{font-size:.75rem}
+.developer-message{color:#c3dfda}
+.developer-ammo{color:#f4dfab}
 .spectate-guide{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:5;display:flex;flex-direction:column;gap:4px}
 .spectate-guide button{display:flex;align-items:center;gap:7px;padding:4px 7px;font-size:.7rem;text-align:left}
 .spectate-mouse{position:relative;width:12px;height:16px;margin:0;border:1px solid currentColor;border-radius:6px;background:transparent}

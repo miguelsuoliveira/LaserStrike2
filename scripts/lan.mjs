@@ -140,6 +140,7 @@ function snapshot(room, client, compact=false, soundAfter=0) {
         dashCooldown:index===client.seats[0].slot ? Math.ceil(dashCooldown*10)/10 : undefined})),
     traces:m.traces, dashes:m.dashes, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
+  base.match.killFeed=m.killFeed.filter(entry=>entry.expiresAt>base.match.serverTime);
   if (compact && m.phase==='active') {
     base.match.actorRows=packActors(base.match.actors);
     delete base.match.actors;

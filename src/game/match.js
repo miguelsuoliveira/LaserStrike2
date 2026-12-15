@@ -221,6 +221,8 @@ export class Match {
     this.scoutingRoutes=[scoutingRoute(this.arena,0),scoutingRoute(this.arena,1)];
     this.openingRotation=[0,0];
     this.round = 1;
+    this.killFeed=[];
+    this.killId=0;
     this.roundLimit = rounds;
     this.roundsBeforeSwitch = Math.floor(rounds / 2);
     this.traces = [];
@@ -415,6 +417,8 @@ export class Match {
     this.weaponDrops.push(this.droppedWeapon(target));
     target.deaths++;
     from.kills++;
+    this.killFeed.push({id:++this.killId,killer:from.name,victim:target.name,expiresAt:performance.now()+5000});
+    if (this.killFeed.length>5) this.killFeed.shift();
     this.roundEliminations++;
     if (from===this.player) {
       this.playerRoundEliminations++;

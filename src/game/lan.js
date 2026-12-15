@@ -13,6 +13,7 @@ import { createStrikeAudio } from './strike-audio.js';
 import { matchSettings,saveSettings } from './game-settings.js';
 import { createInputBindings } from './input-bindings.js';
 import { createSpectator } from './spectator.js';
+import { createKillFeed } from './kill-feed.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 import { createDisplayPerformance } from './display-performance.js';
 
@@ -46,6 +47,7 @@ const keys=new Set(), pointer={x:600,y:360};
 let mousePoint, beamSeenTime, choosingPower=false;
 let session, state, view, requestInFlight=false, online=false, held=false, firePressed=false, error='';
 const spectator=createSpectator(canvas);
+const updateKillFeed=createKillFeed();
 const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(view) && !state?.pausedBy && !ending);
 const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+inputBindings.markup();
 let inviteBase, internetMode=hosted, connecting=false;
@@ -188,10 +190,12 @@ function accept(next) {
       remoteShot ? Math.max(0,.55-gap/1100) : remoteImpact ? Math.max(0,.65-gap/850) : 1;
     audio.play(sound.name==='burst-shot' ? 'shot' : sound.name,{bot:remoteShot && (sound.name==='shot' || sound.name==='beam'),volume,weapon:sound.weapon});
   }
+  const clockOffset=performance.now()-snapshot.serverTime;
   view=Object.assign(Object.create(Match.prototype),snapshot,{
     arena:arenaFor(next.mapId),player:actors[id],localNetwork:!internetMode,
     traces:snapshot.traces.filter(trace=>trace.shooter!==id || trace.burstFollowup || trace.zapOnly),
     feedback:snapshot.feedback,announcement:{time:0},
+    killFeed:(snapshot.killFeed || []).map(entry=>({...entry,expiresAt:entry.expiresAt+clockOffset})),
     objective:{...objective,actor:actors[objective.actor],carrier:actors[objective.carrier]},
   });
   motion.receive(view);
@@ -336,7 +340,7 @@ function display() {
     const watching=spectator.target(view);
     const players=(watching ? [watching] : state.seats.map(id=>view.actors[id])).map(a=>{
       const drop=!watching && a.hp && view.nearbyWeapon(a);
-      return `<b>${watching && a!==view.player?'Spectating ':''}${escape(a.name)} · <span class="${a.hitFlash>0?'health-hit':''}">${a.hp} HP</span> · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(!watching ? predictedAmmo(a) : a.ammo)+'/'+magazineCapacity(a)}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}${watching?' · '+a.credits.toLocaleString()+' CR':''}</b><span class="ability-status">${powerUpStatus(a)}${dashStatus(a)}</span>`;
+      return `<b>${watching?'':escape(a.name)+' · '}<span class="${a.hitFlash>0?'health-hit':''}">${a.hp} HP</span> · ${gear[a.item].name} · ${gear[a.item].beam ? beamChargeText(a) : 'Ammo '+(!watching ? predictedAmmo(a) : a.ammo)+'/'+magazineCapacity(a)}${a.reload?' · Reloading':''}${drop?' · Pick up '+gear[drop.item].name:''}${watching?' · '+a.credits.toLocaleString()+' CR':''}</b><span class="ability-status">${powerUpStatus(a)}${dashStatus(a)}</span>`;
     }).join('');
     const status=view.objective.site ? 'Relay active at '+view.objective.site.name : view.objective.dropped ? 'Relay dropped' : 'Relay carried by '+(view.objective.carrier?.name || sides[view.attack]);
     const next=`<div class="topbar">Round ${view.round} / ${view.roundLimit} · ${view.score.join(' : ')}${view.phase==='buy'?'':` · ${clock}s`} · Room ${escape(state.code)}</div><div class="objective">${escape(status)}</div><div class="bottom">${players}</div>`;
@@ -704,6 +708,7 @@ function frame(now) {
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active && view.player.hp));
   spectator.update(view,!state?.pausedBy && !ending,inputBindings,()=>{needsPaint=true;display();});
+  updateKillFeed(view,!state?.pausedBy && !ending && !customizing && !rematchSettings,now);
   mini.hidden=!touch.mobileVisible();
   if (active || view?.feedback.hurtTime>0 || (needsPaint && (!view || prepared()))) {
     const input=controlsNow();

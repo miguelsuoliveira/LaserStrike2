@@ -12,6 +12,7 @@ import { winnersStage } from './winners-stage.js';
 import { matchSettings,saveSettings } from './game-settings.js';
 import { createInputBindings } from './input-bindings.js';
 import { createSpectator } from './spectator.js';
+import { createKillFeed } from './kill-feed.js';
 import { isSideSwitchGuide,matchGuide,sideSwitchGuide } from './match-guide.js';
 import { createDisplayPerformance } from './display-performance.js';
 import { createDeveloperSandbox } from './developer-sandbox.js';
@@ -41,6 +42,7 @@ let mousePoint;
 let look=loadCharacterLook();
 let match, paused=false, fire=false;
 const spectator=createSpectator(canvas);
+const updateKillFeed=createKillFeed();
 const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(match) && !paused);
 const developer=createDeveloperSandbox(sandbox=>{
   match=sandbox;
@@ -138,7 +140,7 @@ function drawHud() {
   const hint=relayHint ? 'Hold E' : drop ? `E · Pick up ${gear[drop.item].name}` : '';
   const html=`<div class="topbar"><span class="a">LIB · ${alive[0]} LIVE</span><strong>${score()}</strong><span class="b">CL · ${alive[1]} LIVE</span><span>ROUND ${match.round} / ${match.roundLimit}</span>${match.phase==='buy'?'':`<span>${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}</span>`}<span>${match.phase.toUpperCase()}</span></div>
   <div class="objective">${objective}${hint?' · '+hint:''}${o.actor===p? `<progress value="${o.progress}" max="1"></progress>`:''}</div>
-  <div class="bottom">${watching && p!==match.player ? `<b>Spectating ${p.name}</b>` : ''}<b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b><span class="ability-status">${powerUpStatus(p)}${dashStatus(p)}</span></div>`;
+  <div class="bottom"><b class="${p.hitFlash>0?'health-hit':''}">${p.hp} HP</b><b>${item.name} · ${item.beam?beamChargeText(p):p.reload?'Reloading':p.ammo+' / '+magazineCapacity(p)}</b><b>${p.credits.toLocaleString()} CR</b><span class="ability-status">${powerUpStatus(p)}${dashStatus(p)}</span></div>`;
   if (html!==lastHud) { hud.innerHTML=html; lastHud=html; }
 }
 
@@ -342,6 +344,7 @@ function frame(now) {
   audio.footsteps(screen==='match' && !paused && match?.phase==='active' ? match.player : null);
   const watching=screen==='match' ? spectator.target(match) : null;
   spectator.update(match,screen==='match' && !paused,inputBindings,drawHud);
+  updateKillFeed(match,screen==='match' && !paused,now);
   camera=sandbox ? null : touch.camera(canvas,watching || match?.player,match?.objective,match?.phase,Boolean(watching));
   if (mousePoint) Object.assign(pointer,mapPointer(canvas,mousePoint,camera));
   touch.aimAt(pointer,camera,match?.player);

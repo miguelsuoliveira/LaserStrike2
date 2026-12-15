@@ -41,7 +41,7 @@ const keyboard=[
   ['Dash',`Press Space while moving to dash in that direction. The default cooldown is ${dashCooldown} seconds.`,['Space']],
   ['Scoreboard','Hold Tab to see the scoreboard.',['Tab']],
   ['Pause','Press Esc to pause or resume the match.',['Esc']],
-  ['Spectate','After you die, left-click for the next teammate or right-click for the previous one.',['Left click','Right click']],
+  ['Spectate','After you die, left-click for the next player or right-click for the previous one. You can watch either team.',['Left click','Right click']],
 ];
 
 function phoneDiagram(highlight,tap) {
@@ -60,7 +60,7 @@ export function matchGuide(team,attack,step,{mobile,tap}) {
     ['Reload','Tap Reload to reload. The Laser recharges on its own.','reload'],
     ['Dash',`Hold the movement joystick in a direction and tap Dash. The default cooldown is ${dashCooldown} seconds.`,'dash'],
     ['Match menu','Tap Menu for the scoreboard, pause, fullscreen, and audio controls.','menu'],
-    ['Spectate','After you die, use the controls at the top left to switch views. If your team is eliminated, you can watch surviving enemies.'],
+    ['Spectate','After you die, use the controls at the top left to watch any surviving player on either team.'],
   ];
   const role=objective(team,attack,mobile);
   const instructions=[

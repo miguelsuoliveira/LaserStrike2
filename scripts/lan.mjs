@@ -8,7 +8,7 @@ import { serveOnline } from './lib/serve-online.mjs';
 const compress=promisify(gzip);
 const internetMode=process.argv.includes('--online');
 const port=internetMode ? Number(process.env.PORT || 8080) : lanPort;
-const tickRate=internetMode && process.env.ONLINE_TICK_RATE==='240' ? 240 : 30;
+const tickRate=internetMode ? (process.env.ONLINE_TICK_RATE==='240' ? 240 : 30) : 60;
 const publicOrigin=internetMode ? new URL(process.env.ONLINE_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).origin : null;
 import { arenas,width,height } from '../src/game/arena.js';
 import { characterLook } from '../src/game/character-look.js';
@@ -113,14 +113,14 @@ function snapshot(room, client, compact=false, soundAfter=0) {
   base.ready=[...m.humans].filter(actor=>actor.ready).length;
   base.isReady=m.actors[slot].ready;
   base.shotAck=client.shotAck || 0;
-  base.match={id:room.matchId,serverTime:internetMode ? performance.now() : undefined,worldTime:internetMode ? room.clock : undefined,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:personalFeedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
+  base.match={id:room.matchId,serverTime:performance.now(),worldTime:room.clock,phase:m.phase,time:m.time,round:m.round,roundLimit:m.roundLimit,readyCountdown:m.readyCountdown,feedback:personalFeedback,score:m.score,attack:m.attack,winner:m.winner,reason:m.reason,
     actors:m.actors.map(({x,y,hp,maxHp,powerUp,angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow,dashCooldown},index)=>
       ({x:internetMode?Math.round(x*4)/4:x,y:internetMode?Math.round(y*4)/4:y,hp,maxHp,powerUp,
         angle:internetMode?Math.round(angle*1000)/1000:angle,name,team,slot,ammo,item,credits,reload,hitFlash,bought,previousItem,kills,deaths,assists,damage,look,beamFired,hitSlow,
         dashCooldown:index===client.seats[0].slot ? Math.ceil(dashCooldown*10)/10 : undefined})),
     traces:m.traces, dashes:m.dashes, weaponDrops:m.weaponDrops,
     objective:{site:o.site,carrier:actorIndex(o.carrier),actor:actorIndex(o.actor),dropped:o.dropped,progress:o.progress,clock:o.clock}};
-  if (compact && internetMode && m.phase==='active') {
+  if (compact && m.phase==='active') {
     base.match.actorRows=packActors(base.match.actors);
     delete base.match.actors;
   }
@@ -253,7 +253,7 @@ function api(path, data) {
       room.level=data.level;
       room.match=null;
     }
-  } else if (path==='fire' && internetMode) {
+  } else if (path==='fire') {
     const {sequence,round,x,y,seenTime}=data;
     if (!Number.isSafeInteger(sequence) || sequence<=0 || !Number.isFinite(x) || !Number.isFinite(y)) fail('Invalid shot.');
     if (data.epoch!==client.epoch || room.pausedBy || room.match?.phase!=='active' || round!==room.match.round) fail('The round is closed.',409);
@@ -368,10 +368,10 @@ function processShots(room, client) {
     client.shots.shift();
     client.shotAck=shot.sequence;
     if (!valid) continue;
-    // Online humans use a wall-clock cooldown so their shots need no world tick.
+    // Human shots use a wall-clock cooldown so they need no world tick.
     actor.cooldown=0;
     actor.angle=Math.atan2(shot.y-actor.y,shot.x-actor.x);
-    match.fire(actor,actor.angle,rewindTargets(room,shot.seenTime,now));
+    match.fire(actor,actor.angle,internetMode ? rewindTargets(room,shot.seenTime,now) : undefined);
     client.nextShotAt=now+actor.cooldown*1000;
     match.checkElimination();
   }

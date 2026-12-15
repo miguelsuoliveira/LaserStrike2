@@ -232,22 +232,22 @@ async function lanRoom() {
     return (await response.json()).internetMode;
   });
   let releaseShot;
-  if (internetMode) await guest.route('**/lan-api/fire',async route=>{
+  await guest.route('**/lan-api/fire',async route=>{
     await new Promise(resolve=>{releaseShot=resolve;});
     await route.continue();
   });
   await guest.locator('#arena').click({position:{x:300,y:200}});
   await guest.getByText(/Ammo 8\/9/).waitFor();
   await guest.waitForFunction(count=>window.lanSoundStarts>count,soundCount);
+  assert.equal((await snapshot(host)).match.actors[guestSlot].ammo,9);
+  assert.ok(releaseShot);
+  const serverConfirm=guest.waitForResponse(async response=>response.url().endsWith('/lan-api/fire') && response.ok());
+  releaseShot();
+  const confirmed=await serverConfirm;
+  const shotResult=await confirmed.json();
+  assert.ok(shotResult.shotAck>0);
+  assert.equal(unpackActors(shotResult.match.actorRows)[guestSlot].ammo,8);
   if (internetMode) {
-    assert.equal((await snapshot(host)).match.actors[guestSlot].ammo,9);
-    assert.ok(releaseShot);
-    const serverConfirm=guest.waitForResponse(async response=>response.url().endsWith('/lan-api/fire') && response.ok());
-    releaseShot();
-    const confirmed=await serverConfirm;
-    const shotResult=await confirmed.json();
-    assert.ok(shotResult.shotAck>0);
-    assert.equal(unpackActors(shotResult.match.actorRows)[guestSlot].ammo,8);
     await guest.reload();
     await guest.getByRole('heading',{name:'Rejoin your match?'}).waitFor();
     await button(guest,'Rejoin').click();

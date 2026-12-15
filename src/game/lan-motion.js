@@ -17,7 +17,7 @@ export function createLanMotion() {
       rendered=view?.actors.map(actor=>({...actor}));
       history=[];
       clockOffset=Infinity;
-      spacing=55;
+      spacing=view?.localNetwork ? 25 : 55;
       jitter=0;
       extrapolating=false;
       correctionTime=0;
@@ -67,7 +67,9 @@ export function createLanMotion() {
     const playerIndex=actors.indexOf(target.player);
     const snapshotAge=Math.max(0,now-receivedAt)/1000;
     const buffered=active && history.length>0;
-    const expected=now-clockOffset-Math.max(95,Math.min(230,spacing*1.7+jitter*2.4));
+    const delay=target.localNetwork ? Math.max(36,Math.min(100,spacing*1.5+jitter*1.8)) :
+      Math.max(95,Math.min(230,spacing*1.7+jitter*2.4));
+    const expected=now-clockOffset-delay;
     if (buffered) {
       const advance=Number.isFinite(previousFrame) ? Math.max(0,now-previousFrame) : dt*1000;
       const rate=Math.max(.65,Math.min(1.35,1+(expected-timeline-advance)/160));

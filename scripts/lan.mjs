@@ -47,6 +47,7 @@ function join(room, name, look) {
   const playerName=displayName || 'Player '+room.nextName;
   room.nextName++;
   const client={token,epoch:0,seen:Date.now(),commands:[],seats:[{name:playerName,team:shortTeam,look:characterLook(look)}]};
+  client.rosterId=randomBytes(8).toString('hex');
   room.clients.set(token,client);
   return client;
 }
@@ -116,7 +117,7 @@ function snapshot(room, client, compact=false, soundAfter=0) {
     requests:room.hostToken===client.token ? [...room.requests.values()].filter(request=>!request.outcome && !request.client).map(({id,name})=>({id,name})) : [],
     team:client.seats[0].team,look:client.seats[0].look,pausedBy:room.pausedBy,notices:room.notices,
     publicRoom:room.publicRoom,requiresCode:room.requiresCode,rematch:room.rematch,replayReady:Boolean(client.replayReady),
-    players:clients.flatMap(peer=>peer.seats.map(seat=>({name:seat.name,team:seat.team,look:seat.look,replayReady:Boolean(peer.replayReady)}))),
+    players:clients.flatMap(peer=>peer.seats.map(seat=>({id:peer.rosterId,isHost:peer.token===room.hostToken,name:seat.name,team:seat.team,look:seat.look,replayReady:Boolean(peer.replayReady)}))),
     seats:client.seats.map(seat=>seat.slot),match:null};
   const m=room.match;
   if (!m) return base;
@@ -167,7 +168,7 @@ function api(path, data) {
     const mapId=arenas.some(arena=>arena.id===saved.mapId) ? saved.mapId : 'harbor';
     const rounds=roundOptions.includes(saved.rounds) ? saved.rounds : defaultRounds;
     const level=levels.includes(saved.level) ? saved.level : 'Standard';
-    const room={code:id,size,mapId,rounds,level,nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
+    const room={code:id,size,mapId,rounds,level,nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),kicked:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
     room.publicId=randomBytes(12).toString('hex');
     room.publicRoom=saved.publicRoom===true;
     room.requiresCode=!room.publicRoom || saved.requiresCode!==false;
@@ -239,6 +240,7 @@ function api(path, data) {
     return {token:client.token,...snapshot(room,client)};
   }
   const client=room.clients.get(data.token);
+  if (room.kicked.has(data.token)) fail('The host removed you from the room.',403);
   if (!client) fail('Your connection expired. Join again.',403);
   if (room.endedAt) return {ended:true};
   client.seen=Date.now();
@@ -248,7 +250,16 @@ function api(path, data) {
     removeClient(room,client,Date.now(),path==='disconnect');
     return {};
   }
-  if (path==='join-decision') {
+  if (path==='kick') {
+    if (!host || room.match) fail('Only the host can remove guests from the lobby.',403);
+    const guest=[...room.clients.values()].find(peer=>peer.rosterId===data.playerId);
+    if (!guest || guest===client) fail('Choose a guest in this room.',400);
+    room.kicked.set(guest.token,Date.now()+30000);
+    for (const request of room.requests.values()) {
+      if (request.client===guest) request.outcome='The host removed you from the room.';
+    }
+    removeClient(room,guest);
+  } else if (path==='join-decision') {
     if (!host) fail('Only the host can decide join requests.',403);
     const request=room.requests.get(data.id);
     if (!request || request.outcome || request.client || request.until<Date.now()) fail('This request is no longer pending.',409);
@@ -452,6 +463,7 @@ const tick=setInterval(()=>{
   const now=Date.now(), time=performance.now();
   for (const [id,room] of rooms) {
     for (const [key,request] of room.requests) if (request.until<=now) room.requests.delete(key);
+    for (const [token,until] of room.kicked) if (until<=now) room.kicked.delete(token);
     if (room.endedAt) {
       if (now-room.endedAt>closedRoomLifetime || !room.clients.size) rooms.delete(id);
       continue;

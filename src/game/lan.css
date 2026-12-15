@@ -6,6 +6,11 @@
 .lan-team h2{color:var(--team-color);margin:0;display:flex;justify-content:space-between;gap:4px;font-size:.9rem}
 .lan-team h2 span{white-space:nowrap}
 .lan-roster li{display:flex;align-items:center;gap:6px}
+.lan-roster .kick-player{margin-left:auto;flex:none;padding:0 6px;min-width:24px;min-height:24px;color:#ffaba5}
+@media(hover:hover) and (pointer:fine){
+  .lan-roster .kick-player{opacity:0;pointer-events:none}
+  .lan-roster li:hover .kick-player,.lan-roster li:focus-within .kick-player{opacity:1;pointer-events:auto}
+}
 .lan-roster .custom-figure{--figure:25px}
 .lan-roster{flex:1;padding-left:18px;overflow-wrap:anywhere}
 .lan-team button{align-self:flex-start;font-size:.8rem}

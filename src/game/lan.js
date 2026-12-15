@@ -232,7 +232,8 @@ function lobby() {
     const current=team===state.team, full=players.length>=state.size;
     return `<section class="lan-team" style="--team-color:${colors[team]}">
       <h2>${side} <span>${players.length} / ${state.size}</span></h2>
-      <ul class="lan-roster">${players.map(player=>`<li>${characterFigure(team,player.look)}<span>${escape(player.name)} · ${side}</span></li>`).join('')}</ul>
+      <ul class="lan-roster">${players.map(player=>`<li>${characterFigure(team,player.look)}<span>${escape(player.name)} · ${side}</span>
+        ${state.host && !player.isHost ? `<button type="button" class="kick-player" data-action="kick-${escape(player.id)}" aria-label="Kick ${escape(player.name)}" title="Kick ${escape(player.name)}">×</button>` : ''}</li>`).join('')}</ul>
       <button data-action="team-${team}" aria-pressed="${current}" ${current||full?'disabled':''}>${current?'Your team':full?'Team full':'Join '+side}</button>
     </section>`;
   }).join('');
@@ -535,6 +536,7 @@ overlay.addEventListener('click',event=>{
     const [decision,id]=action.split('-');
     act('join-decision',{id,accept:decision==='accept'});
   }
+  if (action.startsWith('kick-')) act('kick',{playerId:action.slice(5)});
   if (action==='customize') {customizing=true;display();}
   if (action==='apply-character-code') {
     const imported=applyCharacterCode(overlay);

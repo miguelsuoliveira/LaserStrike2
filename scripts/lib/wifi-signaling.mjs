@@ -10,6 +10,9 @@ export function wifiSignal(action,data) {
     if (host.expires<=now) hosts.delete(id);
     else for (const [id,peer] of host.peers) if (peer.expires<=now) host.peers.delete(id);
   }
+  if (action==='wifi-list') {
+    return [...hosts.entries()].filter(([,host])=>host.listing).map(([wifi,host])=>({...host.listing,wifi}));
+  }
   if (action==='wifi-create') {
     if (hosts.size>=80) fail('Browser LAN hosting is full. Try again shortly.',503);
     const id=key(), secret=key();
@@ -35,6 +38,13 @@ export function wifiSignal(action,data) {
   if (host.secret!==data.secret) fail('Invalid host credentials.',403);
   host.expires=now+20000;
   if (action==='wifi-poll') {
+    const listing=data.listing;
+    host.listing=listing && typeof listing.id==='string' && typeof listing.host==='string' &&
+      Number.isInteger(listing.count) && Number.isInteger(listing.capacity) &&
+      listing.count>=1 && listing.capacity<=20 && listing.count<=listing.capacity ? {
+        id:listing.id.slice(0,32),host:listing.host.slice(0,24),mapId:String(listing.mapId || '').slice(0,32),
+        count:listing.count,capacity:listing.capacity,locked:listing.locked===true,
+      } : null;
     return {offers:[...host.peers].filter(([,peer])=>!peer.answer).map(([id,peer])=>({id,sdp:peer.offer}))};
   }
   if (action==='wifi-answer') {

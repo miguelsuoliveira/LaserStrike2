@@ -31,13 +31,27 @@ function peerConnection() {
   return new RTCPeerConnection({iceServers:[]});
 }
 
+function localSdp(sdp) {
+  const localAddress=/^(?:[\w-]+\.local\.?$|(?:10|127)\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|::1$|(?:fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):)/i;
+  return sdp.split(/\r?\n/).filter(line=>{
+    if (!line.startsWith('a=candidate:')) return true;
+    const fields=line.split(/\s+/);
+    return fields[7]==='host' && localAddress.test(fields[4] || '');
+  }).join('\r\n');
+}
+
 export async function hostBrowserLan() {
   const {id,secret}=await signal('create');
   const invite=new URL('/online',location.origin);
   invite.searchParams.set('wifi',id);
   const api=createRoomService({singleRoom:true,inviteBase:()=>invite.href});
   const peers=new Map(), handled=new Map();
-  let closed=false;
+  let closed=false,retired=false;
+  function close() {
+    closed=true;
+    api.dispose();
+    for (const connection of peers.values()) connection.close();
+  }
   async function answer({id:peer,sdp}) {
     const connection=peerConnection();
     peers.set(peer,connection);
@@ -72,16 +86,17 @@ export async function hostBrowserLan() {
       channel.onclose=cleanup;
     };
     try {
-      await connection.setRemoteDescription({type:'offer',sdp});
+      await connection.setRemoteDescription({type:'offer',sdp:localSdp(sdp)});
       await connection.setLocalDescription(await connection.createAnswer());
       await gather(connection);
-      await signal('answer',{id,secret,peer,sdp:connection.localDescription.sdp});
+      await signal('answer',{id,secret,peer,sdp:localSdp(connection.localDescription.sdp)});
     } catch {cleanup();}
   }
   async function poll() {
     if (closed) return;
+    if (retired && !api.hasLiveRoom()) {close();return;}
     try {
-      const {offers}=await signal('poll',{id,secret});
+      const {offers}=await signal('poll',{id,secret,listing:api('rooms',{}).rooms[0]});
       const now=Date.now();
       for (const [peer,expires] of handled) if (expires<=now) handled.delete(peer);
       for (const offer of offers) {
@@ -93,11 +108,10 @@ export async function hostBrowserLan() {
     if (!closed) setTimeout(poll,900);
   }
   poll();
-  addEventListener('pagehide',()=>{
-    closed=true;
-    for (const connection of peers.values()) connection.close();
-  },{once:true});
-  return async (action,data)=>api(action,data);
+  addEventListener('pagehide',close,{once:true});
+  return Object.assign(async (action,data)=>api(action,data),{
+    retire:()=>{retired=true;if (!api.hasLiveRoom()) close();},
+  });
 }
 
 export async function joinBrowserLan(id) {
@@ -107,14 +121,14 @@ export async function joinBrowserLan(id) {
   try {
     await connection.setLocalDescription(await connection.createOffer());
     await gather(connection);
-    const {peer}=await signal('offer',{id,sdp:connection.localDescription.sdp});
+    const {peer}=await signal('offer',{id,sdp:localSdp(connection.localDescription.sdp)});
     let answer;
     while (!answer && performance.now()<expires) {
       ({answer}=await signal('read',{id,peer}));
       if (!answer) await delay(350);
     }
     if (!answer) throw failure('The browser LAN host did not answer.');
-    await connection.setRemoteDescription({type:'answer',sdp:answer});
+    await connection.setRemoteDescription({type:'answer',sdp:localSdp(answer)});
     while (channel.readyState==='connecting' && performance.now()<expires) await delay(60);
     if (channel.readyState!=='open') throw failure('Could not connect directly. Check that you and the host are on the same Wi‑Fi.');
   } catch (error) {

@@ -1,5 +1,8 @@
 .lan-panel h1{font-size:clamp(2rem,6vw,3.8rem)}
 .lan-panel input{width:min(58%,290px);border:1px solid #546463;border-radius:4px;background:#10191b;color:#eaf6f3;padding:8px;font:inherit}
+.wifi-option input{width:auto;margin-left:auto;accent-color:var(--mint)}
+.wifi-option span{min-width:1em;font-size:1.15em;color:#ffaba5}
+.wifi-option input:checked+span{color:var(--mint)}
 #room-code{text-transform:uppercase}
 .lan-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
 .lan-team{display:flex;flex-direction:column;border:1px solid #546463;border-top:2px solid var(--team-color);padding:8px;min-width:0}

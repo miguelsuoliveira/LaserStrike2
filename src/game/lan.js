@@ -42,9 +42,10 @@ let lastNotice=0, ending=false, tabPauseRequested=false;
 const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
 const lanSetup=query.get('mode')==='lan';
-const wifiRoom=query.get('wifi');
-const wifiHost=wifiRoom==='host';
-let wifiTransport;
+const legacyWifiHost=query.get('wifi')==='host';
+const wifiRoom=legacyWifiHost ? null : query.get('wifi');
+if (legacyWifiHost) history.replaceState(null,'','/online');
+let wifiTransport,hostingWifi=false,creatingRoom=false;
 const hosted=document.documentElement.hasAttribute('data-online-host');
 const keys=new Set(), pointer={x:600,y:360};
 let mousePoint, beamSeenTime, choosingPower=false;
@@ -53,9 +54,10 @@ const spectator=createSpectator(canvas);
 const updateKillFeed=createKillFeed();
 const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(view) && !state?.pausedBy && !ending);
 const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+inputBindings.markup();
-let inviteBase, internetMode=hosted, connecting=false;
+let inviteBase,standardInviteBase,internetMode=hosted,connecting=false;
 let pendingJoin=null, joinTimer;
-let entryScreen=wifiHost?'create':query.has('room') || wifiRoom?'join':'menu',publicRooms=[],rematchSettings=false;
+let entryScreen=legacyWifiHost?'create':query.has('room') || wifiRoom?'join':'menu',publicRooms=[],rematchSettings=false;
+let roomAccess={publicRoom:true,requiresCode:true},directWifi=false;
 let createCode='',replacementCode='';
 const listedCodes=new Map();
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
@@ -78,7 +80,7 @@ function codeEditor() {
     <button type="submit">Change room code</button></form>`;
 }
 const prepared=()=>preparation.readyFor(view?.arena || arenaFor(state?.mapId),'low',view?.id);
-const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${wifiRoom?'BROWSER WI-FI':internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
+const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${hosted?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
 const title = 'LASER <span>STRIKE 2</span>';
 const controls = '<p class="tagline">WASD move, mouse aim and shoot, Space dash, R reload, E interact, hold Tab for scoreboard</p>';
 
@@ -90,6 +92,15 @@ async function api(action, data={}) {
   const result=await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
   return result;
+}
+
+function leaveWifiHosting() {
+  if (!hostingWifi) return;
+  wifiTransport.retire();
+  wifiTransport=null;
+  hostingWifi=false;
+  internetMode=hosted;
+  inviteBase=standardInviteBase;
 }
 
 function rememberRoom(value) {
@@ -210,19 +221,20 @@ function accept(next) {
 function entryMenu() {
   const playerName=`<label class="settings-row">Your name <input id="player-name" maxlength="24" placeholder="Player name" value="${escape(name)}"></label>`;
   const options=`<div class="actions">${button('Customize character','customize')}${button('Back','entry-menu')}</div>`;
-  if (entryScreen==='create') return panel('Create a room',`${playerName}${accessOptions(lobbySettings)}
+  if (entryScreen==='create') return panel('Create a room',`${hosted && !wifiRoom?`<label class="settings-row wifi-option">Host only for people on the same local Wi‑Fi <input id="direct-wifi" type="checkbox" ${directWifi?'checked':''}><span aria-hidden="true">${directWifi?'✓':'×'}</span></label>`:''}
+    ${playerName}${accessOptions(roomAccess)}
     <form id="create-room-form"><label class="settings-row">Custom room code <input name="custom-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="Auto-generate" value="${escape(createCode)}"></label>
-      <div class="actions"><button type="submit" class="primary">Create room</button></div></form>${options}`);
+      <div class="actions"><button type="submit" class="primary" ${creatingRoom?'disabled':''}>Create room</button></div></form>${options}`);
   if (entryScreen==='join') return panel('Join a room',`${playerName}
     <form id="join-form"><h2>Join private server using code</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
       <button class="primary">Join room</button></form>
     <section class="public-rooms"><div class="settings-row"><h2>Public rooms</h2>${button('Refresh','refresh-rooms')}</div>
-      ${publicRooms.length ? publicRooms.map(room=>`<form class="public-room" data-public-id="${escape(room.id)}">
-      <strong>${escape(room.host)}</strong><span>${escape(arenaFor(room.mapId).name)} · ${room.count}/${room.capacity} · ${room.locked?'Locked':'Open'}</span>
+      ${publicRooms.length ? publicRooms.map(room=>`<form class="public-room" data-public-id="${escape(room.id)}" ${room.wifi?`data-wifi="${escape(room.wifi)}"`:''}>
+      <strong>${escape(room.host)}</strong><span>${escape(arenaFor(room.mapId).name)} · ${room.count}/${room.capacity} · ${room.locked?'Locked':'Open'}${room.wifi?' · Local Wi‑Fi':''}</span>
       ${room.locked?`<label>Code <input name="public-code" value="${escape(listedCodes.get(room.id) || '')}" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" required></label>`:''}
       <button type="submit" ${room.count>=room.capacity?'disabled':''}>${room.count>=room.capacity?'Full':'Join'}</button></form>`).join(''):'<p class="tagline">No public rooms available.</p>'}
     </section>${options}`);
-  return panel(title,`<div class="actions">${!wifiRoom || wifiHost?button('Create room','entry-create','primary'):''}${button('Join room','entry-join')}${button('Customize character','customize')}</div>
+  return panel(title,`<div class="actions">${!wifiRoom?button('Create room','entry-create','primary'):''}${button('Join room','entry-join')}${button('Customize character','customize')}</div>
     ${controlSettings()}<a class="lan-link" href="/">Back</a>`);
 }
 
@@ -251,7 +263,7 @@ function lobby() {
     <label class="settings-row">Bot difficulty <select id="bot-level">${['Relaxed','Standard','Expert'].map(level=>`<option ${level===state.level?'selected':''}>${level}</option>`).join('')}</select></label>
     </form>` : `<p class="tagline">${state.size}v${state.size} · ${state.level} bots · Waiting for host · ${state.rounds} rounds</p>`;
   const requests=state.requests?.length ? `<section class="join-requests"><h2>Join requests</h2>${state.requests.map(({id,name})=>`<div class="settings-row"><span>${escape(name)} wants to join</span><div class="stepper">${button('Accept','accept-'+id,'primary')}${button('Decline','decline-'+id)}</div></div>`).join('')}</section>` : '';
-  return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${wifiHost?'Share this link with players on your Wi‑Fi and keep this tab open.':internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
+  return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${hostingWifi?'Share this link with players on your Wi‑Fi and keep this tab open.':internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
     ${requests}${state.host?accessOptions(state):`<p>${state.publicRoom ? state.requiresCode?'Public · Locked':'Public · Open' : 'Private'}</p>`}${codeEditor()}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
     <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${controlSettings()}${controls}
@@ -314,7 +326,6 @@ function display() {
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
   else if (lanSetup) html=panel('Play LAN',`<p class="tagline">Enter the IP address or invite link of a running LAN host on your Wi‑Fi.</p>
-    ${hosted?'<div class="actions"><a class="lan-link primary" href="/online?wifi=host">Host on Wi‑Fi</a></div>':''}
     <form id="lan-address-form">
       <label class="settings-row">LAN host address <input name="lan-address" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.25" required></label>
       <button class="primary" type="submit">Connect to LAN</button>
@@ -398,7 +409,12 @@ async function poll() {
   } catch(e) {
     if (session===current) {
       error=e.message;
-      if (e.status===403 || e.status===404) {session=null;state=null;view=null;entryScreen='menu';motion.receive(null);needsPaint=true;await checkRejoin();}
+      if (e.status===403 || e.status===404) {
+        session=null;state=null;view=null;entryScreen='menu';motion.receive(null);needsPaint=true;
+        if (wifiRoom) {location.replace('/online');return;}
+        leaveWifiHosting();
+        await checkRejoin();
+      }
       display();
     }
   } finally {
@@ -445,6 +461,8 @@ async function act(action,data) {
       rematchSettings=customizing=false;
       notices.replaceChildren();
       stopInput();
+      if (wifiRoom) {location.replace('/online');return;}
+      leaveWifiHosting();
     }
     else accept(result);
     schedulePoll(0);
@@ -481,13 +499,17 @@ overlay.addEventListener('change',event=>{
     return;
   }
   if (event.target.id==='player-name') saveLobbySettings();
+  if (event.target.id==='direct-wifi') {
+    directWifi=event.target.checked;
+    event.target.nextElementSibling.textContent=directWifi?'✓':'×';
+    return;
+  }
   if (event.target.id==='room-visibility' || event.target.id==='room-lock') {
     const publicRoom=overlay.querySelector('#room-visibility').value==='public';
     const requiresCode=!publicRoom || overlay.querySelector('#room-lock').value==='yes';
     if (state) act('visibility',{publicRoom,requiresCode});
     else {
-      Object.assign(lobbySettings,{publicRoom,requiresCode});
-      saveLobbySettings();
+      roomAccess={publicRoom,requiresCode};
       display();
     }
     return;
@@ -501,7 +523,7 @@ overlay.addEventListener('change',event=>{
     act('settings',{size:Number(document.querySelector('#roster-size').value),rounds:state.rounds,level:document.querySelector('#bot-level').value});
   }
 });
-overlay.addEventListener('submit',event=>{
+overlay.addEventListener('submit',async event=>{
   event.preventDefault();
   if (event.target.id==='lan-address-form' && lanSetup) {
     const field=event.target.elements.namedItem('lan-address');
@@ -522,8 +544,22 @@ overlay.addEventListener('submit',event=>{
     return;
   }
   if (event.target.id==='create-room-form') {
+    if (creatingRoom) return;
     saveLobbySettings();
-    act('create',{name,look,settings:lobbySettings,customCode:createCode});
+    creatingRoom=true;
+    error='';
+    display();
+    try {
+      if (!directWifi) leaveWifiHosting();
+      if (hosted && directWifi && !wifiTransport) {
+        const {hostBrowserLan}=await import('./browser-lan.js');
+        wifiTransport=await hostBrowserLan();
+        ({inviteBase,internetMode}=await api('info'));
+        hostingWifi=true;
+      }
+      await act('create',{name,look,settings:{...lobbySettings,...roomAccess},customCode:createCode});
+    } catch (e) {error=e.message;}
+    finally {creatingRoom=false;display();}
   }
   if (event.target.id==='change-room-code') act('change-code',{newCode:replacementCode});
   if (event.target.id==='join-form') {
@@ -533,7 +569,13 @@ overlay.addEventListener('submit',event=>{
   if (event.target.dataset.publicId) {
     saveLobbySettings();
     const code=event.target.elements.namedItem('public-code')?.value;
-    act('join',{publicId:event.target.dataset.publicId,code,name,look});
+    if (event.target.dataset.wifi && !wifiTransport) {
+      const invite=new URL('/online',location.origin);
+      invite.searchParams.set('wifi',event.target.dataset.wifi);
+      invite.searchParams.set('listing',event.target.dataset.publicId);
+      if (code) invite.searchParams.set('room',code);
+      location.assign(invite);
+    } else act('join',{publicId:event.target.dataset.publicId,code,name,look});
   }
 });
 overlay.addEventListener('click',event=>{
@@ -541,6 +583,11 @@ overlay.addEventListener('click',event=>{
   if (!action) return;
   if (['entry-create','entry-join','entry-menu'].includes(action)) {
     entryScreen=action.slice(6);
+    if (entryScreen==='create') {
+      roomAccess={publicRoom:true,requiresCode:true};
+      directWifi=false;
+      createCode='';
+    }
     error='';
     display();
     if (entryScreen==='join') refreshRooms();
@@ -776,17 +823,19 @@ async function connect() {
   display();
   try {
     if (wifiRoom) {
-      const {hostBrowserLan,joinBrowserLan}=await import('./browser-lan.js');
-      wifiTransport ||= wifiHost ? await hostBrowserLan() : await joinBrowserLan(wifiRoom);
+      const {joinBrowserLan}=await import('./browser-lan.js');
+      wifiTransport ||= await joinBrowserLan(wifiRoom);
       ({inviteBase,internetMode}=await api('info'));
       online=true;
-      if (entryScreen==='join') await refreshRooms();
+      if (query.has('listing')) await act('join',{publicId:query.get('listing'),code:roomCode,name,look});
+      else if (entryScreen==='join') await refreshRooms();
       return;
     }
     for (const delay of hosted ? [0,650,1600] : [0]) {
       if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
       try {
         ({inviteBase,internetMode}=await api('info'));
+        standardInviteBase=inviteBase;
         online=true;
         await checkRejoin();
         if (entryScreen==='join') await refreshRooms();

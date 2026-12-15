@@ -37,6 +37,7 @@ async function roomRequest(req,res) {
     try { data=JSON.parse(body); } catch { fail('Invalid room request.'); }
     if (!data || typeof data!=='object') fail('Invalid room request.');
     const result=signaling ? wifiSignal(action,data) : api(action,data);
+    if (internetMode && action==='rooms') result.rooms.push(...wifiSignal('wifi-list',{}));
     const json=JSON.stringify(result);
     if (internetMode && json.length>=1024 && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '')) {
       const compressed=await compress(json,{level:1});

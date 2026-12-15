@@ -163,7 +163,7 @@ export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=
       const level=levels.includes(saved.level) ? saved.level : 'Standard';
       const room={code:id,size,mapId,rounds,level,nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),kicked:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
       room.publicId=randomHex(12);
-      room.publicRoom=saved.publicRoom===true;
+      room.publicRoom=saved.publicRoom!==false;
       room.requiresCode=!room.publicRoom || saved.requiresCode!==false;
       const client=join(room,data.name,data.look);
       room.hostToken=client.token;
@@ -471,5 +471,8 @@ export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=
     }
   },1000/tickRate);
   tick.unref?.();
-  return api;
+  return Object.assign(api,{
+    hasLiveRoom:()=>[...rooms.values()].some(room=>!room.endedAt && room.clients.size>0),
+    dispose:()=>clearInterval(tick),
+  });
 }

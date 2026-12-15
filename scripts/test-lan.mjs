@@ -288,10 +288,9 @@ async function lanRoom() {
   await remaining.getByText('Rowan <LAN> has left the game',{exact:true}).waitFor({timeout:16000});
   await host.keyboard.press('Escape');
   await button(host,'Leave match').click();
-  await remaining.getByRole('heading',{name:'Host has left the match',exact:true}).waitFor();
-  await remaining.waitForURL(new URL('/',url).href);
-  await remaining.getByRole('heading',{name:'LASER STRIKE 2',exact:true}).waitFor();
-  await button(remaining,'Play').waitFor();
+  await remaining.getByText('Nova is now the host',{exact:true}).waitFor();
+  assert.equal((await snapshot(remaining)).host,true);
+  assert.equal((await snapshot(remaining)).match.phase,'active');
   await Promise.all([host.close(),guest.close(),remaining.close()]);
 }
 

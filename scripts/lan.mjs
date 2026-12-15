@@ -19,6 +19,12 @@ const disconnectAfter=12000, closedRoomLifetime=30000;
 const levels = ['Relaxed','Standard','Expert'];
 const fail = (message,status=400) => { throw Object.assign(new Error(message),{status}); };
 const code = () => String(randomInt(100000,1000000));
+function availableCode(value,current) {
+  const requested=String(value??'').trim();
+  if (!/^\d{6}$/.test(requested)) fail('Room codes must contain six digits.');
+  if (requested!==current && rooms.has(requested)) fail('That room code is already in use.',409);
+  return requested;
+}
 const inLan = ip => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.)/.test(ip.replace(/^::ffff:/,'')) || ip==='::1';
 const safeNumber = (value,min,max) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : 0;
 const actionFields = ['fire','reload','use','pickup'];
@@ -55,12 +61,21 @@ function removeClient(room, client, now=Date.now(), accidental=false) {
   }
   clearShots(client);
   room.clients.delete(client.token);
-  if (wasHost && !replace) {
+  if (!room.clients.size && !replace) {
     room.endedAt=now;
     return;
   }
   const {name,slot}=client.seats[0];
   room.notices.push({id:++room.noticeId,message:name+' has left the game'});
+  if (room.pausedBy===name) {
+    room.pausedBy=null;
+    room.clock=performance.now();
+  }
+  if (wasHost && room.clients.size) {
+    const successor=room.clients.values().next().value;
+    room.hostToken=successor.token;
+    room.notices.push({id:++room.noticeId,message:successor.seats[0].name+' is now the host'});
+  }
   if (room.notices.length>20) room.notices.shift();
   if (room.match) {
     const actor=room.match.actors[slot];
@@ -97,7 +112,7 @@ function start(room) {
 
 function snapshot(room, client, compact=false, soundAfter=0) {
   const clients=[...room.clients.values()];
-  const base={code:room.code,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,mapId:room.mapId,
+  const base={code:room.code,roomId:room.publicId,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,mapId:room.mapId,
     requests:room.hostToken===client.token ? [...room.requests.values()].filter(request=>!request.outcome && !request.client).map(({id,name})=>({id,name})) : [],
     team:client.seats[0].team,look:client.seats[0].look,pausedBy:room.pausedBy,notices:room.notices,
     publicRoom:room.publicRoom,requiresCode:room.requiresCode,rematch:room.rematch,replayReady:Boolean(client.replayReady),
@@ -142,8 +157,11 @@ function api(path, data) {
   }))};
   if (path==='create') {
     if (rooms.size>=40) fail('The LAN server is full. Try again in a moment.',503);
-    let id=code();
-    while (rooms.has(id)) id=code();
+    let id;
+    if (String(data.customCode??'').trim()) id=availableCode(data.customCode);
+    else {
+      do {id=code();} while (rooms.has(id));
+    }
     const saved=data.settings || {};
     const size=Number.isInteger(saved.size) && saved.size>=1 && saved.size<=10 ? saved.size : 5;
     const mapId=arenas.some(arena=>arena.id===saved.mapId) ? saved.mapId : 'harbor';
@@ -160,7 +178,14 @@ function api(path, data) {
   }
   const listed=path==='join' && data.publicId ? [...rooms.values()].find(room=>room.publicRoom && room.publicId===data.publicId) : null;
   const enteredCode=String(data.code??'').trim();
-  const room=path==='join' && data.publicId ? listed : rooms.get(enteredCode);
+  let room=path==='join' && data.publicId ? listed : rooms.get(enteredCode);
+  // Invite codes can change while a player is connected or a join request is pending.
+  if (path!=='join' && typeof data.token==='string' && !room?.clients.has(data.token) && !room?.detached.has(data.token)) {
+    room=[...rooms.values()].find(candidate=>candidate.clients.has(data.token) || candidate.detached.has(data.token)) || room;
+  }
+  if ((path==='join-status' || path==='join-cancel') && typeof data.secret==='string' && room?.requests.get(data.id)?.secret!==data.secret) {
+    room=[...rooms.values()].find(candidate=>candidate.requests.get(data.id)?.secret===data.secret) || room;
+  }
   if (!room) fail('Room not found. Check the code.',404);
   if (path==='join') {
     if (listed?.requiresCode && listed.code!==enteredCode) fail('Enter the correct room code.',403);
@@ -202,6 +227,7 @@ function api(path, data) {
       room.detached.delete(client.token);
       room.clients.set(client.token,client);
     }
+    if (!room.clients.has(room.hostToken)) room.hostToken=client.token;
     client.epoch++;
     client.seen=Date.now();
     client.commands=[];
@@ -250,6 +276,14 @@ function api(path, data) {
       .filter(other=>other!==seat && other.team===data.team).length;
     if (occupied>=room.size) fail('That team is full.',409);
     seat.team=data.team;
+  } else if (path==='change-code') {
+    if (!host) fail('Only the host can change the room code.',403);
+    const nextCode=availableCode(data.newCode,room.code);
+    if (nextCode!==room.code) {
+      rooms.delete(room.code);
+      room.code=nextCode;
+      rooms.set(nextCode,room);
+    }
   } else if (path==='visibility') {
     if (!host || room.match) fail('Only the host can change room access in the lobby.',403);
     room.publicRoom=data.publicRoom===true;

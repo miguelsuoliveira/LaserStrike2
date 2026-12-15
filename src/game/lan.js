@@ -51,6 +51,7 @@ const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+in
 let inviteBase, internetMode=hosted, connecting=false;
 let pendingJoin=null, joinTimer;
 let entryScreen=query.has('room')?'join':'menu',publicRooms=[],rematchSettings=false;
+let createCode='',replacementCode='';
 const listedCodes=new Map();
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
@@ -65,6 +66,11 @@ const button = (text,action,primary='',loading=false) => `<button type="button" 
 function accessOptions({publicRoom,requiresCode}) {
   return `<label class="settings-row">Room visibility <select id="room-visibility"><option value="private">Private</option><option value="public" ${publicRoom?'selected':''}>Public</option></select></label>
     <label class="settings-row">Require room code <select id="room-lock" ${publicRoom?'':'disabled'}><option value="yes">Yes</option><option value="no" ${requiresCode===false?'selected':''}>No</option></select></label>`;
+}
+function codeEditor() {
+  if (!state.host) return '';
+  return `<form id="change-room-code"><label class="settings-row">New room code <input name="new-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="${escape(state.code)}" value="${escape(replacementCode)}" required></label>
+    <button type="submit">Change room code</button></form>`;
 }
 const prepared=()=>preparation.readyFor(view?.arena || arenaFor(state?.mapId),'low',view?.id);
 const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
@@ -131,7 +137,12 @@ function hostLeft() {
 function accept(next) {
   if (ending) return;
   if (next.ended) {hostLeft();return;}
-  if (state?.code===next.code && next.serial<state.serial) return;
+  if (state && state.roomId===next.roomId && next.serial<state.serial) return;
+  if (session && next.code && session.code!==next.code) {
+    session.code=next.code;
+    replacementCode='';
+    if (internetMode) rememberRoom(session);
+  }
   if (next.pausedBy!==state?.pausedBy) stopInput();
   state=next;
   if (internetMode && next.match?.phase==='results') rememberRoom(null);
@@ -191,7 +202,9 @@ function accept(next) {
 function entryMenu() {
   const playerName=`<label class="settings-row">Your name <input id="player-name" maxlength="24" placeholder="Player name" value="${escape(name)}"></label>`;
   const options=`<div class="actions">${button('Customize character','customize')}${button('Back','entry-menu')}</div>`;
-  if (entryScreen==='create') return panel('Create a room',`${playerName}${accessOptions(lobbySettings)}<div class="actions">${button('Create room','create','primary')}</div>${options}`);
+  if (entryScreen==='create') return panel('Create a room',`${playerName}${accessOptions(lobbySettings)}
+    <form id="create-room-form"><label class="settings-row">Custom room code <input name="custom-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="Auto-generate" value="${escape(createCode)}"></label>
+      <div class="actions"><button type="submit" class="primary">Create room</button></div></form>${options}`);
   if (entryScreen==='join') return panel('Join a room',`${playerName}
     <form id="join-form"><h2>Join private server using code</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
       <button class="primary">Join room</button></form>
@@ -230,7 +243,7 @@ function lobby() {
     </form>` : `<p class="tagline">${state.size}v${state.size} · ${state.level} bots · Waiting for host · ${state.rounds} rounds</p>`;
   const requests=state.requests?.length ? `<section class="join-requests"><h2>Join requests</h2>${state.requests.map(({id,name})=>`<div class="settings-row"><span>${escape(name)} wants to join</span><div class="stepper">${button('Accept','accept-'+id,'primary')}${button('Decline','decline-'+id)}</div></div>`).join('')}</section>` : '';
   return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
-    ${requests}${state.host?accessOptions(state):`<p>${state.publicRoom ? state.requiresCode?'Public · Locked':'Public · Open' : 'Private'}</p>`}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
+    ${requests}${state.host?accessOptions(state):`<p>${state.publicRoom ? state.requiresCode?'Public · Locked':'Public · Open' : 'Private'}</p>`}${codeEditor()}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
     <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${controlSettings()}${controls}
     <div class="actions menu-actions">${state.host?button('Start match','start','primary',!prepared()):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
@@ -281,7 +294,7 @@ function rematchPanel() {
       ${state.host?button('Room main menu','room-lobby'):''}
       ${state.host&&state.rematch?button('Force start','force-replay'):''}
       ${button('Settings','rematch-settings')}${button('Customize character','customize')}${button('Leave room','leave')}
-    </div>`);
+    </div>${codeEditor()}`);
 }
 
 function display() {
@@ -301,7 +314,7 @@ function display() {
   else if (pendingJoin && !state) html=panel('Waiting for host',`<p class="tagline">Your request to join room ${escape(pendingJoin.code)} was sent.</p><div class="actions">${button('Cancel request','cancel-join')}</div>`);
   else if (!state) html=entryMenu();
   else if (!view) html=lobby();
-  else if (state.pausedBy) html=panel('Match paused',`<p class="tagline">Paused by ${escape(state.pausedBy)}</p>${controlSettings()}<div class="actions">${button('Resume match','pause','primary')}${button('Leave match','leave')}</div>`);
+  else if (state.pausedBy) html=panel('Match paused',`<p class="tagline">Paused by ${escape(state.pausedBy)}</p>${controlSettings()}${codeEditor()}<div class="actions">${button('Resume match','pause','primary')}${button('Leave match','leave')}</div>`);
   else if (guideStep!==null) {
     const {title,body,skip}=matchGuide(view.player.team,view.attack,guideStep,guideLayout);
     html=panel(title,body,skip);
@@ -436,6 +449,8 @@ overlay.addEventListener('input',event=>{
   if (event.target.id==='character-code') event.target.setCustomValidity('');
   if (event.target.id==='player-name') name=event.target.value;
   if (event.target.id==='room-code') roomCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
+  if (event.target.name==='custom-code') createCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
+  if (event.target.name==='new-code') replacementCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
   if (event.target.name==='public-code') {
     const code=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
     listedCodes.set(event.target.form.dataset.publicId,code);
@@ -473,6 +488,11 @@ overlay.addEventListener('change',event=>{
 });
 overlay.addEventListener('submit',event=>{
   event.preventDefault();
+  if (event.target.id==='create-room-form') {
+    saveLobbySettings();
+    act('create',{name,look,settings:lobbySettings,customCode:createCode});
+  }
+  if (event.target.id==='change-room-code') act('change-code',{newCode:replacementCode});
   if (event.target.id==='join-form') {
     saveLobbySettings();
     act('join',{code:roomCode,name,look});
@@ -503,10 +523,6 @@ overlay.addEventListener('click',event=>{
     field.select();
     if (navigator.clipboard) navigator.clipboard.writeText(field.value).then(()=>announce('Room link copied.')).catch(()=>{});
     else if (document.execCommand('copy')) announce('Room link copied.');
-  }
-  if (action==='create') {
-    saveLobbySettings();
-    act('create',{name,look,settings:lobbySettings});
   }
   if (action==='cancel-join') {
     const request=pendingJoin;

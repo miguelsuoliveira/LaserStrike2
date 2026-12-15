@@ -57,6 +57,7 @@ const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+in
 let inviteBase,standardInviteBase,internetMode=hosted,connecting=false;
 let pendingJoin=null, joinTimer;
 let entryScreen=legacyWifiHost?'create':query.has('room') || wifiRoom?'join':'menu',publicRooms=[],rematchSettings=false;
+let directoryScan=0,checkingWifiRooms=false;
 let roomAccess={publicRoom:true,requiresCode:true},directWifi=false;
 let createCode='',replacementCode='';
 const listedCodes=new Map();
@@ -232,17 +233,49 @@ function entryMenu() {
       ${publicRooms.length ? publicRooms.map(room=>`<form class="public-room" data-public-id="${escape(room.id)}" ${room.wifi?`data-wifi="${escape(room.wifi)}"`:''}>
       <strong>${escape(room.host)}</strong><span>${escape(arenaFor(room.mapId).name)} · ${room.count}/${room.capacity} · ${room.locked?'Locked':'Open'}${room.wifi?' · Local Wi‑Fi':''}</span>
       ${room.locked?`<label>Code <input name="public-code" value="${escape(listedCodes.get(room.id) || '')}" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" required></label>`:''}
-      <button type="submit" ${room.count>=room.capacity?'disabled':''}>${room.count>=room.capacity?'Full':'Join'}</button></form>`).join(''):'<p class="tagline">No public rooms available.</p>'}
+      <button type="submit" ${room.count>=room.capacity?'disabled':''}>${room.count>=room.capacity?'Full':'Join'}</button></form>`).join(''):checkingWifiRooms?'':'<p class="tagline">No public rooms available.</p>'}
+      ${checkingWifiRooms?'<p class="tagline" role="status">Checking local Wi‑Fi rooms…</p>':''}
     </section>${options}`);
   return panel(title,`<div class="actions">${!wifiRoom?button('Create room','entry-create','primary'):''}${button('Join room','entry-join')}${button('Customize character','customize')}</div>
     ${controlSettings()}<a class="lan-link" href="/">Back</a>`);
 }
 
 async function refreshRooms() {
-  try {publicRooms=(await api('rooms')).rooms;}
-  catch (e) {error=e.message;}
-  if (!state && entryScreen==='join') display();
+  const scan=++directoryScan;
+  const current=()=>scan===directoryScan && !state && entryScreen==='join';
+  const redraw=()=>{if (current() && !document.activeElement?.matches('#overlay input')) display();};
+  checkingWifiRooms=false;
+  try {
+    const {rooms}=await api('rooms');
+    if (!current()) return;
+    publicRooms=rooms.filter(room=>!room.wifi);
+    const local=rooms.filter(room=>room.wifi);
+    checkingWifiRooms=local.length>0;
+    redraw();
+    if (!local.length) return;
+    const {canReachBrowserLan}=await import('./browser-lan.js');
+    const check=async()=>{
+      while (current() && local.length) {
+        const room=local.shift();
+        if (await canReachBrowserLan(room.wifi) && current()) {
+          publicRooms.push(room);
+          redraw();
+        }
+      }
+    };
+    await Promise.all([check(),check(),check()]);
+  } catch (e) {
+    if (current()) error=e.message;
+  } finally {
+    if (current()) {checkingWifiRooms=false;redraw();}
+  }
 }
+
+overlay.addEventListener('focusout',()=>{
+  if (!state && entryScreen==='join') requestAnimationFrame(()=>{
+    if (!document.activeElement?.matches('#overlay input')) display();
+  });
+});
 
 function lobby() {
   const invite=new URL(inviteBase || location.href);

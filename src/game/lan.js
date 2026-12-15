@@ -309,7 +309,11 @@ function display() {
   audioToggles.show(!ending && !lanSetup);
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
-  else if (lanSetup) html=panel(title,`<p class="tagline">On the host computer, run <code>npm run lan</code> in the game folder, then open the local server below. Friends on the same Wi‑Fi can join using the room link from the lobby.</p>
+  else if (lanSetup) html=panel('Play LAN',`<p class="tagline">Enter the IP address or invite link of a running LAN host on your Wi‑Fi.</p>
+    <form id="lan-address-form">
+      <label class="settings-row">LAN host address <input name="lan-address" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.25" required></label>
+      <button class="primary" type="submit">Connect to LAN</button>
+    </form>
     <div class="actions"><a class="lan-link" href="${escape(carryCharacterLook('http://localhost:5188/lan.html'))}">Open local LAN</a><a class="lan-link" href="/">Back</a></div>`);
   else if (connecting) html=panel(title,`<p class="tagline" role="status">${hosted?'Connecting to the online server…':'Looking for the LAN server…'}</p><a class="lan-link" href="/">Back</a>`);
   else if (!online) html=panel(title,`<p class="tagline">${hosted?'The online server couldn’t be reached.':'LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.'}</p>
@@ -451,6 +455,7 @@ async function act(action,data) {
 
 watchCharacterLook(saved=>{look=saved;display();});
 overlay.addEventListener('input',event=>{
+  if (event.target.name==='lan-address') event.target.setCustomValidity('');
   if (event.target.id==='character-code') event.target.setCustomValidity('');
   if (event.target.id==='player-name') name=event.target.value;
   if (event.target.id==='room-code') roomCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
@@ -493,6 +498,24 @@ overlay.addEventListener('change',event=>{
 });
 overlay.addEventListener('submit',event=>{
   event.preventDefault();
+  if (event.target.id==='lan-address-form' && lanSetup) {
+    const field=event.target.elements.namedItem('lan-address');
+    const address=field.value.trim();
+    try {
+      const url=new URL(address.includes('://') ? address : 'http://'+address);
+      const localHost=/^(localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})$/;
+      if (!['http:','https:'].includes(url.protocol) || url.username || url.password || !localHost.test(url.hostname)) throw new Error();
+      if (!url.port) url.port='5188';
+      url.pathname='/lan.html';
+      url.searchParams.delete('mode');
+      url.searchParams.delete('start');
+      location.assign(carryCharacterLook(url.href));
+    } catch {
+      field.setCustomValidity('Enter a local IP address or a LAN invite link.');
+      field.reportValidity();
+    }
+    return;
+  }
   if (event.target.id==='create-room-form') {
     saveLobbySettings();
     act('create',{name,look,settings:lobbySettings,customCode:createCode});

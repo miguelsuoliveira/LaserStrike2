@@ -8,7 +8,7 @@ async function signal(action,data={}) {
   const response=await fetch('/lan-api/wifi-'+action,{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(4000)});
   const result=await response.json();
-  if (!response.ok) throw failure(result.error);
+  if (!response.ok) throw Object.assign(failure(result.error),{status:response.status});
   return result;
 }
 
@@ -46,11 +46,24 @@ export async function hostBrowserLan() {
   invite.searchParams.set('wifi',id);
   const api=createRoomService({singleRoom:true,inviteBase:()=>invite.href});
   const peers=new Map(), handled=new Map();
-  let closed=false,retired=false;
+  let closed=false,retired=false,changingCode=false;
   function close() {
+    if (closed) return;
     closed=true;
     api.dispose();
     for (const connection of peers.values()) connection.close();
+    signal('release',{id,secret}).catch(()=>{});
+  }
+  async function roomAction(action,data) {
+    if (action!=='create' && action!=='change-code') return api(action,data);
+    if (action==='create' && api.hasLiveRoom()) return api(action,data);
+    if (action==='change-code' && !api.ownsRoom(data.token)) return api(action,data);
+    if (changingCode) throw Object.assign(failure('A room code update is already in progress.'),{status:409});
+    changingCode=true;
+    try {
+      const {code}=await signal('code',{id,secret,code:action==='create'?data.customCode:data.newCode});
+      return api(action,{...data,customCode:code,newCode:code});
+    } finally {changingCode=false;}
   }
   async function answer({id:peer,sdp}) {
     const connection=peerConnection();
@@ -69,14 +82,14 @@ export async function hostBrowserLan() {
     connection.ondatachannel=event=>{
       const channel=event.channel;
       if (channel.label!=='laser-wifi') {channel.close();return;}
-      channel.onmessage=({data})=>{
+      channel.onmessage=async({data})=>{
         let request;
         try {
           if (typeof data!=='string' || data.length>4096) return;
           request=JSON.parse(data);
           if (!Number.isSafeInteger(request.id) || typeof request.action!=='string' || request.action==='create') return;
-          const value=api(request.action,request.data || {});
-          channel.send(JSON.stringify({id:request.id,value}));
+          const value=await roomAction(request.action,request.data || {});
+          if (channel.readyState==='open') channel.send(JSON.stringify({id:request.id,value}));
         } catch(error) {
           if (Number.isSafeInteger(request?.id) && channel.readyState==='open') {
             channel.send(JSON.stringify({id:request.id,error:error.status?error.message:'The host could not complete that request.',status:error.status || 500}));
@@ -109,7 +122,7 @@ export async function hostBrowserLan() {
   }
   poll();
   addEventListener('pagehide',close,{once:true});
-  return Object.assign(async (action,data)=>api(action,data),{
+  return Object.assign(roomAction,{
     retire:()=>{retired=true;if (!api.hasLiveRoom()) close();},
   });
 }

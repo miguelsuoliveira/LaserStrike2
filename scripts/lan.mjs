@@ -3,7 +3,7 @@ import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { createRoomService } from '../src/game/room-service.js';
 import { serveOnline } from './lib/serve-online.mjs';
-import { wifiSignal } from './lib/wifi-signaling.mjs';
+import { wifiHostForCode,wifiSignal } from './lib/wifi-signaling.mjs';
 
 const compress=promisify(gzip);
 const internetMode=process.argv.includes('--online');
@@ -13,7 +13,7 @@ const publicOrigin=internetMode ? new URL(process.env.ONLINE_ORIGIN || process.e
 
 const inLan = ip => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.)/.test(ip.replace(/^::ffff:/,'')) || ip==='::1';
 const fail = (message,status=400) => { throw Object.assign(new Error(message),{status}); };
-const api=createRoomService({internetMode,tickRate,inviteBase:()=>{
+const api=createRoomService({internetMode,tickRate,externalCodeTaken:internetMode ? wifiHostForCode : undefined,inviteBase:()=>{
   if (internetMode) return publicOrigin+'/online';
   const address=lanAddress();
   return address ? `http://${address}:${lanPort}/lan.html` : null;
@@ -36,7 +36,8 @@ async function roomRequest(req,res) {
     let data;
     try { data=JSON.parse(body); } catch { fail('Invalid room request.'); }
     if (!data || typeof data!=='object') fail('Invalid room request.');
-    const result=signaling ? wifiSignal(action,data) : api(action,data);
+    const wifi=internetMode && action==='join' && !data.publicId && wifiHostForCode(String(data.code??'').trim());
+    const result=signaling ? wifiSignal(action,data,api.hasCode) : wifi ? {wifi} : api(action,data);
     if (internetMode && action==='rooms') result.rooms.push(...wifiSignal('wifi-list',{}));
     const json=JSON.stringify(result);
     if (internetMode && json.length>=1024 && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '')) {

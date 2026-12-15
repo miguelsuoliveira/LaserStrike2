@@ -227,7 +227,7 @@ function entryMenu() {
     <form id="create-room-form"><label class="settings-row">Custom room code <input name="custom-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="Auto-generate" value="${escape(createCode)}"></label>
       <div class="actions"><button type="submit" class="primary" ${creatingRoom?'disabled':''}>Create room</button></div></form>${options}`);
   if (entryScreen==='join') return panel('Join a room',`${playerName}
-    <form id="join-form"><h2>Join private server using code</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
+    <form id="join-form"><h2>Join using a room code</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
       <button class="primary">Join room</button></form>
     <section class="public-rooms"><div class="settings-row"><h2>Public rooms</h2>${button('Refresh','refresh-rooms')}</div>
       ${publicRooms.length ? publicRooms.map(room=>`<form class="public-room" data-public-id="${escape(room.id)}" ${room.wifi?`data-wifi="${escape(room.wifi)}"`:''}>
@@ -246,7 +246,16 @@ async function refreshRooms() {
   if (!inDirectory()) return;
   const scan=++directoryScan;
   const current=()=>scan===directoryScan && inDirectory();
-  const redraw=()=>{if (current() && !document.activeElement?.matches('#overlay input')) display();};
+  const redraw=()=>{
+    if (!current()) return;
+    const focused=document.activeElement;
+    if (!focused?.matches('#overlay input')) {display();return;}
+    const list=overlay.querySelector('.public-rooms');
+    if (!list || list.contains(focused)) return;
+    const template=document.createElement('template');
+    template.innerHTML=entryMenu();
+    list.replaceWith(template.content.querySelector('.public-rooms'));
+  };
   checkingWifiRooms=false;
   try {
     const {rooms}=await api('rooms');
@@ -470,6 +479,14 @@ async function act(action,data) {
   error='';
   try {
     const result=await api(action,data);
+    if (action==='join' && result.wifi) {
+      const invite=new URL('/online',location.origin);
+      invite.searchParams.set('wifi',result.wifi);
+      invite.searchParams.set('room',data.code);
+      invite.searchParams.set('join','1');
+      location.assign(invite);
+      return;
+    }
     if (action==='join-status' && pendingJoin!==data) return;
     if (result.pending) {
       if (action==='join') pendingJoin=result;
@@ -873,7 +890,9 @@ async function connect() {
       wifiTransport ||= await joinBrowserLan(wifiRoom);
       ({inviteBase,internetMode}=await api('info'));
       online=true;
-      if (query.has('listing')) await act('join',{publicId:query.get('listing'),code:roomCode,name,look});
+      if (query.has('listing') || query.get('join')==='1') {
+        await act('join',{publicId:query.get('listing') || undefined,code:roomCode,name,look});
+      }
       else if (entryScreen==='join') refreshRooms();
       return;
     }

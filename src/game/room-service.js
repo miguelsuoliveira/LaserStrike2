@@ -7,7 +7,7 @@ function randomHex(bytes) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
-export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=>null,singleRoom=false}={}) {
+export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=>null,singleRoom=false,externalCodeTaken=()=>false}={}) {
   const rooms = new Map();
   const disconnectAfter=12000, closedRoomLifetime=30000;
   const levels = ['Relaxed','Standard','Expert'];
@@ -16,7 +16,7 @@ export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=
   function availableCode(value,current) {
     const requested=String(value??'').trim();
     if (!/^\d{6}$/.test(requested)) fail('Room codes must contain six digits.');
-    if (requested!==current && rooms.has(requested)) fail('That room code is already in use.',409);
+    if (requested!==current && (rooms.has(requested) || externalCodeTaken(requested))) fail('That room code is already in use.',409);
     return requested;
   }
   const safeNumber = (value,min,max) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : 0;
@@ -154,7 +154,7 @@ export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=
       let id;
       if (String(data.customCode??'').trim()) id=availableCode(data.customCode);
       else {
-        do {id=code();} while (rooms.has(id));
+        do {id=code();} while (rooms.has(id) || externalCodeTaken(id));
       }
       const saved=data.settings || {};
       const size=Number.isInteger(saved.size) && saved.size>=1 && saved.size<=10 ? saved.size : 5;
@@ -472,6 +472,8 @@ export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=
   },1000/tickRate);
   tick.unref?.();
   return Object.assign(api,{
+    hasCode:code=>rooms.has(code),
+    ownsRoom:token=>[...rooms.values()].some(room=>!room.endedAt && room.hostToken===token && room.clients.has(token)),
     hasLiveRoom:()=>[...rooms.values()].some(room=>!room.endedAt && room.clients.size>0),
     dispose:()=>clearInterval(tick),
   });

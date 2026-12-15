@@ -13,6 +13,7 @@ export async function serveOnline(port, roomApi) {
   const root=resolve('dist');
   const index=hostedPage(await readFile(resolve(root,'index.html'),'utf8'));
   const lobby=hostedPage(await readFile(resolve(root,'lan.html'),'utf8'));
+  const online=lobby.replace('<title>Laser Strike 2 · LAN</title>','<title>Laser Strike 2 · Online</title>');
   const bundles=new Map();
   for (const name of await readdir(resolve(root,'assets'))) {
     if (!/^[A-Za-z0-9_.-]+\.(js|css)$/.test(name)) continue;
@@ -29,9 +30,17 @@ export async function serveOnline(port, roomApi) {
     }
     if (req.method!=='GET' && req.method!=='HEAD') {res.writeHead(405).end();return;}
     if (path==='/healthz') {res.writeHead(200,{'Content-Type':'text/plain'}).end('ok');return;}
-    if (path==='/' || path==='/index.html' || path==='/lan.html') {
+    if (path==='/lan.html') {
+      const query=req.url.slice(path.length);
+      if (new URLSearchParams(query).get('mode')!=='lan') {
+        res.writeHead(302,{Location:'/online'+query,'Cache-Control':'no-cache'}).end();
+        return;
+      }
+    }
+    if (path==='/' || path==='/index.html' || path==='/lan.html' || path==='/online') {
       res.writeHead(200,{'Content-Type':types.html,'Cache-Control':'no-cache'});
-      res.end(req.method==='HEAD' ? undefined : path==='/lan.html' ? lobby : index);
+      const page=path==='/online' ? online : path==='/lan.html' ? lobby : index;
+      res.end(req.method==='HEAD' ? undefined : page);
       return;
     }
     const bundle=bundles.get(path);

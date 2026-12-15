@@ -72,7 +72,7 @@ function menu() {
     ${roundStepper(rounds)}${mapPicker(arenaFor(mapId))}
     <div class="actions menu-actions">${btn('Play','teams',true,!prepared())}${btn('Settings','settings')}</div>
     <div class="actions menu-actions">${btn('Customize character','customize')}</div>
-    <div class="actions menu-actions">${hosted ? '<a class="lan-link" href="/lan.html">Play Online</a>' : ''}<a class="lan-link" href="${hosted ? '/lan.html?mode=lan' : '/lan.html?start=local'}">Play LAN Server</a></div>
+    <div class="actions menu-actions">${hosted ? '<a class="lan-link" href="/online">Play Online</a>' : ''}<a class="lan-link" href="${hosted ? '/lan.html?mode=lan' : '/lan.html?start=local'}">Play LAN Server</a></div>
     <h2>Controls</h2><div class="controls">${controls}</div>`,'SINGLE PLAYER · TOP-DOWN ARCADE');
 }
 function shop() {

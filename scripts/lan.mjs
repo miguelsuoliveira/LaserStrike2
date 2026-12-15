@@ -130,7 +130,7 @@ function snapshot(room, client, compact=false, soundAfter=0) {
 function api(path, data) {
   if (path==='info') {
     const address=internetMode ? null : lanAddress();
-    return {available:true,internetMode,inviteBase:internetMode ? publicOrigin+'/lan.html' : address ? `http://${address}:${lanPort}/lan.html` : null};
+    return {available:true,internetMode,inviteBase:internetMode ? publicOrigin+'/online' : address ? `http://${address}:${lanPort}/lan.html` : null};
   }
   if (path==='create') {
     if (rooms.size>=40) fail('The LAN server is full. Try again in a moment.',503);

@@ -430,7 +430,8 @@ if (internetMode) {
 } else {
   const {createServer}=await import('vite');
   const plugin={name:'laser-strike-lan',configureServer(server){server.middlewares.use('/lan-api',roomRequest);}};
-  const server=await createServer({configFile:false,plugins:[plugin],server:{host:'0.0.0.0',port,strictPort:true}});
+  const open=process.argv.includes('--open') ? '/lan.html' : false;
+  const server=await createServer({configFile:false,plugins:[plugin],server:{host:'0.0.0.0',port,strictPort:true,open}});
   await server.listen();
   const address=lanAddress();
   if (address) console.log(`LAN: http://${address}:${port}/lan.html`);

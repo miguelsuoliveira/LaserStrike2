@@ -227,7 +227,8 @@ function entryMenu() {
     <form id="create-room-form"><label class="settings-row">Custom room code <input name="custom-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="Auto-generate" value="${escape(createCode)}"></label>
       <div class="actions"><button type="submit" class="primary" ${creatingRoom?'disabled':''}>Create room</button></div></form>${options}`);
   if (entryScreen==='join') return panel('Join a room',`${playerName}
-    <form id="join-form"><h2>Join using a room code</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
+    <form id="join-form"><h2>${wifiRoom?'Join Wi‑Fi room':'Join using a room code'}</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
+      ${wifiRoom && roomCode?'<p class="tagline">Direct connection ready. Select Join room to ask the host to let you in.</p>':''}
       <button class="primary">Join room</button></form>
     <section class="public-rooms"><div class="settings-row"><h2>Public rooms</h2>${button('Refresh','refresh-rooms')}</div>
       ${publicRooms.length ? publicRooms.map(room=>`<form class="public-room" data-public-id="${escape(room.id)}" ${room.wifi?`data-wifi="${escape(room.wifi)}"`:''}>
@@ -483,7 +484,6 @@ async function act(action,data) {
       const invite=new URL('/online',location.origin);
       invite.searchParams.set('wifi',result.wifi);
       invite.searchParams.set('room',data.code);
-      invite.searchParams.set('join','1');
       location.assign(invite);
       return;
     }
@@ -890,7 +890,7 @@ async function connect() {
       wifiTransport ||= await joinBrowserLan(wifiRoom);
       ({inviteBase,internetMode}=await api('info'));
       online=true;
-      if (query.has('listing') || query.get('join')==='1') {
+      if (query.has('listing')) {
         await act('join',{publicId:query.get('listing') || undefined,code:roomCode,name,look});
       }
       else if (entryScreen==='join') refreshRooms();

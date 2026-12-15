@@ -21,5 +21,7 @@ export function matchSettings(scope) {
     mapId:arenas.some(arena=>arena.id===saved.mapId) ? saved.mapId : 'harbor',
     graphics:Object.hasOwn(graphicsPresets,saved.graphics) ? saved.graphics : 'high',
     name:typeof saved.name==='string' ? saved.name.slice(0,24) : '',
+    publicRoom:saved.publicRoom===true,
+    requiresCode:saved.publicRoom!==true || saved.requiresCode!==false,
   };
 }

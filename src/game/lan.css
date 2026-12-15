@@ -16,3 +16,8 @@
 .lan-equipment button{font-size:.75rem;padding:6px}
 .lan-equipment .shop-weapon{width:38px;height:auto}
 .actions{flex-wrap:wrap}
+.public-rooms{margin:18px 0}
+.public-room{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid #58737b66}
+.public-room strong{overflow-wrap:anywhere}
+.public-room button{margin-left:auto}
+.public-room input{width:7em;margin-left:4px}

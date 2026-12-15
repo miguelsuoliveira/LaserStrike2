@@ -83,6 +83,7 @@ async function capacity() {
   assert.equal(room.oneFull.error,'This room is full.');
   assert.deepEqual(room.next.map(r=>r.status).sort(),[200,200,409]);
   assert.equal(room.tooSmall.status,400);
+  await button(page,'Join room').click();
   await label(page,'Room code').fill(room.code);
   await button(page,'Join room').click();
   await page.getByRole('alert').getByText('This room is full.').waitFor();
@@ -101,11 +102,13 @@ async function capacity() {
 async function lanRoom() {
   const host=await pageAt(), guest=await pageAt();
   assert.equal(await button(host,'Play Local Co-op').count(),0);
+  await button(host,'Create room').click();
   await label(host,'Your name').fill('Ada');
   await button(host,'Create room').click();
   const room=host.getByRole('heading',{name:/^Room [0-9]{6}$/});
   await room.waitFor();
   const code=(await room.textContent()).split(' ')[1];
+  await button(guest,'Join room').click();
   await label(guest,'Your name').fill('Rowan <LAN>');
   await label(guest,'Room code').fill(code.toLowerCase());
   await button(guest,'Customize character').click();
@@ -160,6 +163,7 @@ async function lanRoom() {
   await remaining.locator('.touch-layout-preview [data-touch-item=Shoot]').waitFor({state:'hidden'});
   await remaining.getByRole('slider',{name:'Dash size'}).fill('42');
   await remaining.getByText('Touch button layout',{exact:true}).click();
+  await button(remaining,'Join room').click();
   await label(remaining,'Your name').fill('Nova');
   await label(remaining,'Room code').fill(code);
   await button(remaining,'Join room').click();

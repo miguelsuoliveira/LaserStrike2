@@ -68,9 +68,11 @@ function removeClient(room, client, now=Date.now(), accidental=false) {
     room.match.checkReady();
     actor.name='Bot '+(actor.slot+1);
   }
+  if (room.rematch && [...room.clients.values()].every(peer=>peer.replayReady)) start(room);
 }
 
 function start(room) {
+  room.rematch=false;
   room.matchId=randomBytes(8).toString('hex');
   room.pausedBy=null;
   room.detached.clear();
@@ -84,6 +86,7 @@ function start(room) {
   for (const client of room.clients.values()) {
     clearShots(client);
     client.shotRound=0;
+    client.replayReady=false;
   }
   room.match.onNetworkSound=(name,actor,source)=>{
     room.sounds.push({id:++room.soundId,name,actor:actor ? room.match.actors.indexOf(actor) : -1,x:actor?.x,y:actor?.y,weapon:actor?.item,source:source ? room.match.actors.indexOf(source) : undefined,at:Date.now()});
@@ -97,7 +100,8 @@ function snapshot(room, client, compact=false, soundAfter=0) {
   const base={code:room.code,serial:++room.serial,epoch:client.epoch,host:room.hostToken===client.token,size:room.size,rounds:room.rounds,level:room.level,mapId:room.mapId,
     requests:room.hostToken===client.token ? [...room.requests.values()].filter(request=>!request.outcome && !request.client).map(({id,name})=>({id,name})) : [],
     team:client.seats[0].team,look:client.seats[0].look,pausedBy:room.pausedBy,notices:room.notices,
-    players:clients.flatMap(peer=>peer.seats.map(seat=>({name:seat.name,team:seat.team,look:seat.look}))),
+    publicRoom:room.publicRoom,requiresCode:room.requiresCode,rematch:room.rematch,replayReady:Boolean(client.replayReady),
+    players:clients.flatMap(peer=>peer.seats.map(seat=>({name:seat.name,team:seat.team,look:seat.look,replayReady:Boolean(peer.replayReady)}))),
     seats:client.seats.map(seat=>seat.slot),match:null};
   const m=room.match;
   if (!m) return base;
@@ -132,6 +136,10 @@ function api(path, data) {
     const address=internetMode ? null : lanAddress();
     return {available:true,internetMode,inviteBase:internetMode ? publicOrigin+'/online' : address ? `http://${address}:${lanPort}/lan.html` : null};
   }
+  if (path==='rooms') return {rooms:[...rooms.values()].filter(room=>room.publicRoom && !room.endedAt && !room.match).map(room=>({
+    id:room.publicId,host:room.clients.get(room.hostToken)?.seats[0].name || 'Host',mapId:room.mapId,
+    count:room.clients.size,capacity:room.size*2,locked:room.requiresCode,
+  }))};
   if (path==='create') {
     if (rooms.size>=40) fail('The LAN server is full. Try again in a moment.',503);
     let id=code();
@@ -142,14 +150,20 @@ function api(path, data) {
     const rounds=roundOptions.includes(saved.rounds) ? saved.rounds : defaultRounds;
     const level=levels.includes(saved.level) ? saved.level : 'Standard';
     const room={code:id,size,mapId,rounds,level,nextName:1,clients:new Map(),requests:new Map(),detached:new Map(),notices:[],noticeId:0,soundId:0,serial:0,pausedBy:null,endedAt:null};
+    room.publicId=randomBytes(12).toString('hex');
+    room.publicRoom=saved.publicRoom===true;
+    room.requiresCode=!room.publicRoom || saved.requiresCode!==false;
     const client=join(room,data.name,data.look);
     room.hostToken=client.token;
     rooms.set(id,room);
     return {token:client.token,...snapshot(room,client)};
   }
-  const room=rooms.get(String(data.code??'').toUpperCase().trim());
+  const listed=path==='join' && data.publicId ? [...rooms.values()].find(room=>room.publicRoom && room.publicId===data.publicId) : null;
+  const enteredCode=String(data.code??'').trim();
+  const room=path==='join' && data.publicId ? listed : rooms.get(enteredCode);
   if (!room) fail('Room not found. Check the code.',404);
   if (path==='join') {
+    if (listed?.requiresCode && listed.code!==enteredCode) fail('Enter the correct room code.',403);
     if (room.endedAt) fail('The host has left the match.',410);
     if (room.clients.size>=room.size*2) fail('This room is full.',409);
     if (room.match) fail('This room is already playing.',409);
@@ -236,8 +250,31 @@ function api(path, data) {
       .filter(other=>other!==seat && other.team===data.team).length;
     if (occupied>=room.size) fail('That team is full.',409);
     seat.team=data.team;
+  } else if (path==='visibility') {
+    if (!host || room.match) fail('Only the host can change room access in the lobby.',403);
+    room.publicRoom=data.publicRoom===true;
+    room.requiresCode=!room.publicRoom || data.requiresCode!==false;
+  } else if (path==='room-lobby' || path==='replay' || path==='force-replay') {
+    if (room.match?.phase!=='results') fail('Wait until the match ends.',409);
+    if (path!=='replay' && !host) fail('Only the host can make that choice.',403);
+    if (path==='room-lobby') {
+      room.match=null;
+      room.rematch=false;
+      for (const peer of room.clients.values()) peer.replayReady=false;
+    } else {
+      if (!room.rematch && !host) fail('Wait for the host to choose Play again.',409);
+      if (!room.rematch) {
+        for (const peer of room.clients.values()) peer.replayReady=false;
+        room.rematch=true;
+      }
+      client.replayReady=true;
+      if (path==='force-replay') {
+        for (const peer of room.clients.values()) if (!peer.replayReady) removeClient(room,peer);
+      }
+      if (room.rematch && [...room.clients.values()].every(peer=>peer.replayReady)) start(room);
+    }
   } else if (path==='settings' || path==='start') {
-    if (!host || (room.match && room.match.phase!=='results')) fail('Only the host can change the lobby.',403);
+    if (!host || room.match) fail('Only the host can change the lobby.',403);
     if (path==='start') start(room);
     else {
       if (!Number.isInteger(data.size) || data.size<1 || data.size>10 || !levels.includes(data.level)) fail('Invalid settings.');

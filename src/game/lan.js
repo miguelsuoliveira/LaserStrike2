@@ -50,6 +50,8 @@ const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(view
 const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+inputBindings.markup();
 let inviteBase, internetMode=hosted, connecting=false;
 let pendingJoin=null, joinTimer;
+let entryScreen=query.has('room')?'join':'menu',publicRooms=[],rematchSettings=false;
+const listedCodes=new Map();
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
 const resumeKey='laser-strike-online-room';
 const guideKey='laser-strike-finished-guide';
@@ -60,6 +62,10 @@ let name=lobbySettings.name, roomCode=(query.get('room') || '').replace(/\D/g,''
 const saveLobbySettings=()=>saveSettings('lobby',Object.assign(lobbySettings,{name}));
 const escape = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const button = (text,action,primary='',loading=false) => `<button type="button" class="${loading?'preparing':primary}" data-action="${action}" ${loading?'disabled aria-busy="true"':''}>${text}</button>`;
+function accessOptions({publicRoom,requiresCode}) {
+  return `<label class="settings-row">Room visibility <select id="room-visibility"><option value="private">Private</option><option value="public" ${publicRoom?'selected':''}>Public</option></select></label>
+    <label class="settings-row">Require room code <select id="room-lock" ${publicRoom?'':'disabled'}><option value="yes">Yes</option><option value="no" ${requiresCode===false?'selected':''}>No</option></select></label>`;
+}
 const prepared=()=>preparation.readyFor(view?.arena || arenaFor(state?.mapId),'low',view?.id);
 const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
 const title = 'LASER <span>STRIKE 2</span>';
@@ -137,6 +143,8 @@ function accept(next) {
   if (!next.match) {view=null;motion.receive(null);needsPaint=true;return;}
   const snapshot=next.match;
   if (guideMatch!==snapshot.id) {
+    customizing=false;
+    rematchSettings=false;
     guideMatch=snapshot.id;
     let completed=false;
     switchGuideDismissed=false;
@@ -180,6 +188,29 @@ function accept(next) {
   pauseHiddenMatch();
 }
 
+function entryMenu() {
+  const playerName=`<label class="settings-row">Your name <input id="player-name" maxlength="24" placeholder="Player name" value="${escape(name)}"></label>`;
+  const options=`<div class="actions">${button('Customize character','customize')}${button('Back','entry-menu')}</div>`;
+  if (entryScreen==='create') return panel('Create a room',`${playerName}${accessOptions(lobbySettings)}<div class="actions">${button('Create room','create','primary')}</div>${options}`);
+  if (entryScreen==='join') return panel('Join a room',`${playerName}
+    <form id="join-form"><h2>Join private server using code</h2><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
+      <button class="primary">Join room</button></form>
+    <section class="public-rooms"><div class="settings-row"><h2>Public rooms</h2>${button('Refresh','refresh-rooms')}</div>
+      ${publicRooms.length ? publicRooms.map(room=>`<form class="public-room" data-public-id="${escape(room.id)}">
+      <strong>${escape(room.host)}</strong><span>${escape(arenaFor(room.mapId).name)} · ${room.count}/${room.capacity} · ${room.locked?'Locked':'Open'}</span>
+      ${room.locked?`<label>Code <input name="public-code" value="${escape(listedCodes.get(room.id) || '')}" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" required></label>`:''}
+      <button type="submit" ${room.count>=room.capacity?'disabled':''}>${room.count>=room.capacity?'Full':'Join'}</button></form>`).join(''):'<p class="tagline">No public rooms available.</p>'}
+    </section>${options}`);
+  return panel(title,`<div class="actions">${button('Create room','entry-create','primary')}${button('Join room','entry-join')}${button('Customize character','customize')}</div>
+    ${controlSettings()}<a class="lan-link" href="/">Back</a>`);
+}
+
+async function refreshRooms() {
+  try {publicRooms=(await api('rooms')).rooms;}
+  catch (e) {error=e.message;}
+  if (!state && entryScreen==='join') display();
+}
+
 function lobby() {
   const invite=new URL(inviteBase || location.href);
   invite.searchParams.set('room',state.code);
@@ -199,7 +230,7 @@ function lobby() {
     </form>` : `<p class="tagline">${state.size}v${state.size} · ${state.level} bots · Waiting for host · ${state.rounds} rounds</p>`;
   const requests=state.requests?.length ? `<section class="join-requests"><h2>Join requests</h2>${state.requests.map(({id,name})=>`<div class="settings-row"><span>${escape(name)} wants to join</span><div class="stepper">${button('Accept','accept-'+id,'primary')}${button('Decline','decline-'+id)}</div></div>`).join('')}</section>` : '';
   return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
-    ${requests}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
+    ${requests}${state.host?accessOptions(state):`<p>${state.publicRoom ? state.requiresCode?'Public · Locked':'Public · Open' : 'Private'}</p>`}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
     <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${controlSettings()}${controls}
     <div class="actions menu-actions">${state.host?button('Start match','start','primary',!prepared()):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
@@ -221,13 +252,15 @@ function pauseHiddenMatch() {
 }
 
 function canShowScoreboard() {
-  return view && view.phase!=='results' && !state?.pausedBy && !ending;
+  return view && !state?.pausedBy && !ending;
 }
 
 function displayScoreboard() {
   board.hidden=!(canShowScoreboard() && keys.has('Tab'));
   if (board.hidden) return;
-  const next=`<section class="panel"><h1>Scoreboard</h1><p>${view.score.join(' : ')}</p>${scoreboardTable(view,escape)}</section>`;
+  const next=view.phase==='results' ?
+    `<section class="panel"><h1>Play again</h1><ul class="lan-roster">${state.players.map(player=>`<li>${escape(player.name)} · ${player.replayReady?'Ready':'Waiting'}</li>`).join('')}</ul></section>` :
+    `<section class="panel"><h1>Scoreboard</h1><p>${view.score.join(' : ')}</p>${scoreboardTable(view,escape)}</section>`;
   if (lastBoard!==next) {board.innerHTML=next;lastBoard=next;}
 }
 
@@ -235,6 +268,20 @@ function customizePanel() {
   const teams=state ? [state.team] : [0,1];
   return panel('Customize character',`${characterSettings(look,teams)}
     <div class="actions">${button('Done','save-look','primary')}</div>`);
+}
+
+function rematchPanel() {
+  const ready=state.players.filter(player=>player.replayReady).length;
+  const heading=view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win';
+  return panel(heading,`<p class="tagline">${view.score.join(' : ')} · ${ready}/${state.players.length} ready to play again</p>
+    <p class="tagline"><kbd>${inputBindings.label('Tab')}</kbd> View who’s ready</p>
+    ${!state.host && !state.rematch?'<p role="status">Waiting for host…</p>':''}
+    <div class="actions">
+      <button type="button" class="primary" data-action="replay" ${(!state.host&&!state.rematch || state.replayReady)?'disabled':''}>${state.replayReady?'Ready to play again':'Play again'}</button>
+      ${state.host?button('Room main menu','room-lobby'):''}
+      ${state.host&&state.rematch?button('Force start','force-replay'):''}
+      ${button('Settings','rematch-settings')}${button('Customize character','customize')}${button('Leave room','leave')}
+    </div>`);
 }
 
 function display() {
@@ -252,10 +299,7 @@ function display() {
   else if (customizing) html=customizePanel();
   else if (rejoinOffer && !state) html=panel('Rejoin your match?',`<p class="tagline">Return to room ${escape(rejoinOffer.code)} as ${escape(rejoinOffer.name)}.</p><div class="actions">${button('Rejoin','rejoin','primary')}${button('Not now','skip-rejoin')}</div>`);
   else if (pendingJoin && !state) html=panel('Waiting for host',`<p class="tagline">Your request to join room ${escape(pendingJoin.code)} was sent.</p><div class="actions">${button('Cancel request','cancel-join')}</div>`);
-  else if (!state) html=panel(title,`<label class="settings-row">Your name <input id="player-name" maxlength="24" placeholder="Player name" value="${escape(name)}"></label>
-    <form id="join-form"><label class="settings-row">Room code <input id="room-code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="123456" value="${escape(roomCode)}" required></label>
-    <div class="actions"><button class="primary">Join room</button>${button('Customize character','customize')}</div></form>
-    ${controlSettings()}<div class="actions">${button('Create room','create')}<a class="lan-link" href="/">Back</a></div>`);
+  else if (!state) html=entryMenu();
   else if (!view) html=lobby();
   else if (state.pausedBy) html=panel('Match paused',`<p class="tagline">Paused by ${escape(state.pausedBy)}</p>${controlSettings()}<div class="actions">${button('Resume match','pause','primary')}${button('Leave match','leave')}</div>`);
   else if (guideStep!==null) {
@@ -267,8 +311,8 @@ function display() {
     html=panel(title,body);
   }
   else if (view.phase==='buy') html=shop();
-  else if (view.phase==='results' && !view.feedback.killMarker) html=panel(view.score[0]===view.score[1]?'Match drawn':sides[view.winner]+' win',
-    `<p class="tagline">${view.score.join(' : ')}</p><div class="actions">${state.host?button('Play again','start','primary'):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
+  else if (view.phase==='results' && rematchSettings) html=panel('Settings',`${controlSettings()}<div class="actions">${button('Back','close-rematch-settings')}${button('Leave room','leave')}</div>`);
+  else if (view.phase==='results' && !view.feedback.killMarker) html=rematchPanel();
   else if (view.phase==='result' || view.phase==='halftime') html=`<section class="notice">${view.phase==='halftime'?'<div class="kicker">HALFTIME · ROLES SWITCH</div>':''}<h2>${sides[view.winner]} win the round</h2><p>${view.score.join(' : ')} · ${escape(view.reason)}</p></section>`;
   else html='';
   if (html!==markup) {replaceOverlay(overlay,html);markup=html;}
@@ -327,7 +371,7 @@ async function poll() {
   } catch(e) {
     if (session===current) {
       error=e.message;
-      if (e.status===403 || e.status===404) {session=null;state=null;view=null;motion.receive(null);needsPaint=true;await checkRejoin();}
+      if (e.status===403 || e.status===404) {session=null;state=null;view=null;entryScreen='menu';motion.receive(null);needsPaint=true;await checkRejoin();}
       display();
     }
   } finally {
@@ -368,12 +412,12 @@ async function act(action,data) {
       saveLobbySettings();
     }
     if (action==='leave' && !result.ended) {
-      const wasHost=state.host;
       if (internetMode) rememberRoom(null);
       session=null;state=null;view=null;motion.receive(null);needsPaint=true;
+      entryScreen='menu';
+      rematchSettings=customizing=false;
       notices.replaceChildren();
       stopInput();
-      if (wasHost) location.replace(mainMenu);
     }
     else accept(result);
     schedulePoll(0);
@@ -392,6 +436,10 @@ overlay.addEventListener('input',event=>{
   if (event.target.id==='character-code') event.target.setCustomValidity('');
   if (event.target.id==='player-name') name=event.target.value;
   if (event.target.id==='room-code') roomCode=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
+  if (event.target.name==='public-code') {
+    const code=event.target.value=event.target.value.replace(/\D/g,'').slice(0,6);
+    listedCodes.set(event.target.form.dataset.publicId,code);
+  }
   if (event.target.id==='look-brightness') {
     look=saveCharacterLook({...look,brightness:Number(event.target.value)});
     previewLook(overlay,look,state ? [state.team] : [0,1]);
@@ -403,6 +451,17 @@ overlay.addEventListener('change',event=>{
     return;
   }
   if (event.target.id==='player-name') saveLobbySettings();
+  if (event.target.id==='room-visibility' || event.target.id==='room-lock') {
+    const publicRoom=overlay.querySelector('#room-visibility').value==='public';
+    const requiresCode=!publicRoom || overlay.querySelector('#room-lock').value==='yes';
+    if (state) act('visibility',{publicRoom,requiresCode});
+    else {
+      Object.assign(lobbySettings,{publicRoom,requiresCode});
+      saveLobbySettings();
+      display();
+    }
+    return;
+  }
   if (event.target.id==='mobile-aim') {touch.setAimMode(event.target.value);display();return;}
   if (event.target.id==='look-pattern') {
     look=saveCharacterLook({...look,pattern:Number(event.target.value)});
@@ -418,10 +477,26 @@ overlay.addEventListener('submit',event=>{
     saveLobbySettings();
     act('join',{code:roomCode,name,look});
   }
+  if (event.target.dataset.publicId) {
+    saveLobbySettings();
+    const code=event.target.elements.namedItem('public-code')?.value;
+    act('join',{publicId:event.target.dataset.publicId,code,name,look});
+  }
 });
 overlay.addEventListener('click',event=>{
   const action=event.target.closest('button')?.dataset.action;
   if (!action) return;
+  if (['entry-create','entry-join','entry-menu'].includes(action)) {
+    entryScreen=action.slice(6);
+    error='';
+    display();
+    if (entryScreen==='join') refreshRooms();
+  }
+  if (action==='refresh-rooms') refreshRooms();
+  if (action==='rematch-settings' || action==='close-rematch-settings') {
+    rematchSettings=action==='rematch-settings';
+    display();
+  }
   if (action==='retry') connect();
   if (action==='copy-invite') {
     const field=document.querySelector('#room-invite');
@@ -481,7 +556,7 @@ overlay.addEventListener('click',event=>{
     if (view?.round===1 && !view.player.powerUp) {promptPowerUp(overlay);return;}
     touch.enterFullscreen();
   }
-  if (action==='start' || action==='leave' || action==='pause' || action==='ready') act(action);
+  if (['start','leave','pause','ready','room-lobby','replay','force-replay'].includes(action)) act(action);
   if (action==='map-prev' || action==='map-next') act('settings',{size:state.size,level:state.level,rounds:state.rounds,mapId:nextMap(state.mapId,action==='map-next'?1:-1)});
   if (action==='round-minus' || action==='round-plus') act('settings',{size:state.size,level:state.level,rounds:state.rounds+(action==='round-plus'?1:-1)});
   if (action.startsWith('team-')) act('team',{team:Number(action.at(-1))});
@@ -654,6 +729,7 @@ async function connect() {
         ({inviteBase,internetMode}=await api('info'));
         online=true;
         await checkRejoin();
+        if (entryScreen==='join') await refreshRooms();
         return;
       } catch {}
     }

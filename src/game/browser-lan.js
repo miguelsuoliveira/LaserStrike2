@@ -114,10 +114,10 @@ export async function hostBrowserLan() {
   });
 }
 
-async function openBrowserLan(id,timeout) {
+async function openBrowserLan(id) {
   const connection=peerConnection();
   const channel=connection.createDataChannel('laser-wifi');
-  const expires=performance.now()+timeout;
+  const expires=performance.now()+deadline;
   try {
     await connection.setLocalDescription(await connection.createOffer());
     await gather(connection);
@@ -140,7 +140,7 @@ async function openBrowserLan(id,timeout) {
 
 export async function canReachBrowserLan(id) {
   try {
-    const {connection}=await openBrowserLan(id,6500);
+    const {connection}=await openBrowserLan(id);
     connection.close();
     return true;
   } catch {
@@ -149,7 +149,7 @@ export async function canReachBrowserLan(id) {
 }
 
 export async function joinBrowserLan(id) {
-  const {connection,channel}=await openBrowserLan(id,deadline);
+  const {connection,channel}=await openBrowserLan(id);
   addEventListener('pagehide',()=>connection.close(),{once:true});
   const pending=new Map();
   let sequence=0;

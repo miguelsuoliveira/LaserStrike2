@@ -57,7 +57,7 @@ const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+in
 let inviteBase,standardInviteBase,internetMode=hosted,connecting=false;
 let pendingJoin=null, joinTimer;
 let entryScreen=legacyWifiHost?'create':query.has('room') || wifiRoom?'join':'menu',publicRooms=[],rematchSettings=false;
-let directoryScan=0,checkingWifiRooms=false;
+let directoryScan=0,directoryTimer,checkingWifiRooms=false;
 let roomAccess={publicRoom:true,requiresCode:true},directWifi=false;
 let createCode='',replacementCode='';
 const listedCodes=new Map();
@@ -241,8 +241,11 @@ function entryMenu() {
 }
 
 async function refreshRooms() {
+  clearTimeout(directoryTimer);
+  const inDirectory=()=>online && !state && !pendingJoin && !customizing && !document.hidden && entryScreen==='join';
+  if (!inDirectory()) return;
   const scan=++directoryScan;
-  const current=()=>scan===directoryScan && !state && entryScreen==='join';
+  const current=()=>scan===directoryScan && inDirectory();
   const redraw=()=>{if (current() && !document.activeElement?.matches('#overlay input')) display();};
   checkingWifiRooms=false;
   try {
@@ -267,7 +270,11 @@ async function refreshRooms() {
   } catch (e) {
     if (current()) error=e.message;
   } finally {
-    if (current()) {checkingWifiRooms=false;redraw();}
+    if (current()) {
+      checkingWifiRooms=false;
+      redraw();
+      directoryTimer=setTimeout(refreshRooms,8000);
+    }
   }
 }
 
@@ -643,6 +650,7 @@ overlay.addEventListener('click',event=>{
     clearTimeout(joinTimer);
     if (request) api('join-cancel',request).catch(()=>{});
     display();
+    refreshRooms();
   }
   if (action.startsWith('accept-') || action.startsWith('decline-')) {
     const [decision,id]=action.split('-');
@@ -656,7 +664,11 @@ overlay.addEventListener('click',event=>{
     look=imported;
     display();
   }
-  if (action==='save-look') {customizing=false;if (state) act('look',{look});else display();}
+  if (action==='save-look') {
+    customizing=false;
+    if (state) act('look',{look});
+    else {display();refreshRooms();}
+  }
   if (action==='rejoin') act('rejoin',storedSession);
   if (action==='skip-rejoin') {rejoinOffer=null;rememberRoom(null);display();}
   if (action==='switch-continue') {
@@ -735,6 +747,7 @@ addEventListener('keyup',event=>{
 });
 addEventListener('blur',()=>{keys.clear();held=false;firePressed=false;dashRequest=null;displayScoreboard();schedulePoll(0);});
 document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden && !state && entryScreen==='join') refreshRooms();
   if (document.hidden) {
     stopInput();
     touch.show(false);
@@ -861,7 +874,7 @@ async function connect() {
       ({inviteBase,internetMode}=await api('info'));
       online=true;
       if (query.has('listing')) await act('join',{publicId:query.get('listing'),code:roomCode,name,look});
-      else if (entryScreen==='join') await refreshRooms();
+      else if (entryScreen==='join') refreshRooms();
       return;
     }
     for (const delay of hosted ? [0,650,1600] : [0]) {
@@ -871,7 +884,7 @@ async function connect() {
         standardInviteBase=inviteBase;
         online=true;
         await checkRejoin();
-        if (entryScreen==='join') await refreshRooms();
+        if (entryScreen==='join') refreshRooms();
         return;
       } catch {}
     }

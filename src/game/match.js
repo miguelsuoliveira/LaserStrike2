@@ -1060,10 +1060,10 @@ export class Match {
           this.updateBeamCharge(a,dt);
           continue;
         }
-        const length = Math.hypot(inputCommand.dx,inputCommand.dy)||1;
+        const length = Math.hypot(inputCommand.dx,inputCommand.dy);
         if (inputCommand.dash) this.dash(a,inputCommand.dash.dx,inputCommand.dash.dy);
-        a.speed += ((length && (inputCommand.dx||inputCommand.dy) ? movementSpeed(a) : 0)-a.speed)*Math.min(1,dt*16);
-        move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
+        a.speed=length ? movementSpeed(a) : 0;
+        if (length) move(a,inputCommand.dx/length*a.speed*dt,inputCommand.dy/length*a.speed*dt,this.arena);
         a.angle = Math.atan2(inputCommand.y-a.y,inputCommand.x-a.x);
         if (inputCommand.reload) this.reload(a);
         if (inputCommand.fire) {

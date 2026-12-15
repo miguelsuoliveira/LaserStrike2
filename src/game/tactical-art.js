@@ -178,23 +178,14 @@ export function warmCharacter(actor) {
   }
 }
 
-export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false, hologram=false,motionEffects=false) {
+export function paintTacticalCharacter(context, actor, hitFlash=0, spawnFlash=0, shot=null, local=false, hologram=false) {
   const previous=motion.get(actor);
   const moved=previous ? Math.hypot(actor.x-previous.x,actor.y-previous.y) : 0;
   const step=moved<45 ? (previous?.step || 0)+moved : 0;
   motion.set(actor,{x:actor.x,y:actor.y,step});
   const pose=moved>.4 && moved<45 ? 1+Math.floor(step/9)%2 : 0;
-  const sprite=spriteFor(actor,pose);
-  if (motionEffects && local && moved>1 && moved<45 && actor.hp) {
-    context.save();
-    const distance=Math.min(8,moved*1.6);
-    context.translate((previous.x-actor.x)*distance/moved,(previous.y-actor.y)*distance/moved);
-    context.rotate(actor.angle);
-    context.globalAlpha=.16;
-    context.drawImage(sprite,-size/2,-size/2,size,size);
-    context.restore();
-  }
   context.rotate(actor.angle);
+  const sprite=spriteFor(actor,pose);
   if (actor.hp && !hologram) {
     const color=powerUpColors[actor.powerUp];
     if (color) context.drawImage(outlineFor(sprite,color),-size/2,-size/2,size,size);

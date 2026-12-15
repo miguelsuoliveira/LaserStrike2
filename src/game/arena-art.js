@@ -495,7 +495,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       circle(c,0,0,4);c.stroke();
     } else {
       const shot=firing.get(index);
-      paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player,false,!reducedMotion.matches);
+      paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player);
     }
     c.restore();
     if (!a.hp) continue;

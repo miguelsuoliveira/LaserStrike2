@@ -6,7 +6,8 @@ const travelLimit=(actor,ms)=>Math.max(65,24+boostedSpeed(actor)*Math.max(0,ms)/
 
 export function createLanMotion() {
   let target, rendered, receivedAt=0;
-  let history=[], clockOffset=Infinity, spacing=55, jitter=0, previousArrival=0, localSpeed=0, timeline=-Infinity;
+  let history=[], clockOffset=Infinity, spacing=55, jitter=0, previousArrival=0, timeline=-Infinity;
+  let inputX=0,inputY=0,inputChangedAt=-Infinity;
   let extrapolating=false, correctionTime=0, previousFrame=-Infinity;
 
   function receive(view, now=performance.now()) {
@@ -23,7 +24,8 @@ export function createLanMotion() {
       correctionTime=0;
       previousFrame=-Infinity;
       previousArrival=0;
-      localSpeed=0;
+      inputX=inputY=0;
+      inputChangedAt=-Infinity;
       timeline=-Infinity;
     }
     // Lobby and buy updates arrive less often than live snapshots.
@@ -85,21 +87,25 @@ export function createLanMotion() {
       const a=actors[index], pose=rendered[index];
       pose.reload=Math.max(0,(a.reload || 0)-snapshotAge);
       if (!a.hp) continue;
-      let desired=a;
-      if (buffered && index===playerIndex) {
+      if (active && index===playerIndex) {
         const length=Math.hypot(command.dx,command.dy);
-        const speed=movementSpeed(a);
-        localSpeed=Math.min(localSpeed,speed);
-        localSpeed+=((length?speed:0)-localSpeed)*Math.min(1,dt*16);
-        if (length) move(pose,command.dx/length*localSpeed*dt,command.dy/length*localSpeed*dt,target.arena);
+        const dx=length ? command.dx/length : 0, dy=length ? command.dy/length : 0;
+        if (Math.hypot(dx-inputX,dy-inputY)>.5) {
+          inputX=dx;inputY=dy;inputChangedAt=now;
+        }
+        if (length) {
+          const stride=movementSpeed(a)*dt;
+          move(pose,dx*stride,dy*stride,target.arena);
+        }
         let errorX=a.x-pose.x, errorY=a.y-pose.y;
         if (length) {
-          const dx=command.dx/length, dy=command.dy/length;
           const behind=Math.min(22,Math.max(0,-(errorX*dx+errorY*dy)));
           errorX+=dx*behind;
           errorY+=dy*behind;
         }
-        const weight=1-Math.exp(-dt*(length?9:12));
+        // Let snapshots from the new input arrive before correcting the turn.
+        const settle=Math.max(Math.hypot(errorX,errorY)>42 ? .65 : 0,Math.min(1,(now-inputChangedAt-75)/70));
+        const weight=(1-Math.exp(-dt*(length?9:12)))*settle;
         if (Math.abs(errorX)+Math.abs(errorY)>.3) move(pose,errorX*weight,errorY*weight,target.arena);
         pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);
         continue;
@@ -119,19 +125,9 @@ export function createLanMotion() {
           continue;
         }
       }
-      if (active && index===playerIndex) {
-        const length=Math.hypot(command.dx,command.dy);
-        const ahead=Math.min(.085,Math.max(0,(now-receivedAt)/1000)+.022);
-        if (length) {
-          desired={x:a.x,y:a.y};
-          move(desired,command.dx/length*movementSpeed(a)*ahead,command.dy/length*movementSpeed(a)*ahead,target.arena);
-        }
-        pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);
-      } else {
-        pose.angle+=turnDelta(pose.angle,a.angle)*blend;
-      }
-      pose.x+=(desired.x-pose.x)*blend;
-      pose.y+=(desired.y-pose.y)*blend;
+      pose.angle+=turnDelta(pose.angle,a.angle)*blend;
+      pose.x+=(a.x-pose.x)*blend;
+      pose.y+=(a.y-pose.y)*blend;
     }
     const actor = reference => reference ? rendered[actors.indexOf(reference)] : undefined;
     return Object.assign(Object.create(Object.getPrototypeOf(target)),target,{

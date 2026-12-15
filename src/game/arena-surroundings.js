@@ -1,7 +1,7 @@
 import { width,height } from './arena.js';
 
 const padding=460;
-const surroundings=new WeakMap();
+let cachedDistrict;
 
 function randomFor(key) {
   let seed=1;
@@ -47,13 +47,13 @@ function foodStall(c,x,y,color,angle) {
 }
 
 function district(arena) {
-  if (surroundings.has(arena)) return surroundings.get(arena);
+  if (cachedDistrict?.id===arena.id) return cachedDistrict.texture;
   const texture=document.createElement('canvas');
   const districtWidth=width+padding*2, districtHeight=height+padding*2;
-  const scale=.75;
+  const scale=.5;
   texture.width=Math.round(districtWidth*scale);
   texture.height=Math.round(districtHeight*scale);
-  const c=texture.getContext('2d');
+  const c=texture.getContext('2d',{alpha:false});
   c.scale(scale,scale);
   c.translate(padding,padding);
   const random=randomFor(arena.id);
@@ -112,14 +112,20 @@ function district(arena) {
   }
   c.fillStyle='#17223845';
   c.fillRect(-padding,-padding,districtWidth,districtHeight);
-  surroundings.set(arena,texture);
+  cachedDistrict={id:arena.id,texture};
   return texture;
 }
 
 export function paintSurroundings(c,arena,view) {
   c.fillStyle='#23343a';
   c.fillRect(view.x,view.y,view.w,view.h);
-  c.drawImage(district(arena),-padding,-padding,width+padding*2,height+padding*2);
+  const x=Math.max(-padding,view.x), y=Math.max(-padding,view.y);
+  const w=Math.min(width+padding,view.x+view.w)-x;
+  const h=Math.min(height+padding,view.y+view.h)-y;
+  if (w<=0 || h<=0) return;
+  const texture=district(arena);
+  const sx=texture.width/(width+padding*2), sy=texture.height/(height+padding*2);
+  c.drawImage(texture,(x+padding)*sx,(y+padding)*sy,w*sx,h*sy,x,y,w,h);
 }
 
 let barricades;

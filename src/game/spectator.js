@@ -1,5 +1,5 @@
 export function createSpectator(canvas) {
-  let slot,markup='',current,onChange;
+  let selected,markup='',current,onChange;
   const guide=document.createElement('aside');
   guide.className='spectate-guide';
   guide.hidden=true;
@@ -8,34 +8,41 @@ export function createSpectator(canvas) {
     const step=Number(event.target.closest('button')?.dataset.step);
     if (step) {cycle(current,step);onChange();}
   };
-  const active=match=>match?.phase==='active' && !match.player?.hp;
-  const teammates=match=>match.actors.filter(actor=>actor!==match.player && actor.team===match.player.team && actor.hp);
+  const active=match=>match?.player?.hp===0 && ['active','result','halftime'].includes(match.phase);
+  function roster(match) {
+    const living=match.actors.filter(actor=>actor.hp);
+    const teammates=living.filter(actor=>actor.team===match.player.team);
+    return teammates.length ? teammates : living;
+  }
+  const isSelected=actor=>actor.team===selected?.team && actor.slot===selected?.slot;
+  const select=actor=>{selected=actor && {team:actor.team,slot:actor.slot};};
   function target(match) {
-    if (!active(match)) {slot=undefined;return null;}
-    const team=teammates(match);
-    const teammate=team.find(actor=>actor.slot===slot) || team[0];
-    slot=teammate?.slot;
-    return teammate || match.player;
+    if (!active(match)) {selected=undefined;return null;}
+    const pool=roster(match);
+    const actor=pool.find(isSelected) || pool[0];
+    if (!actor || !isSelected(actor)) select(actor);
+    return actor || match.player;
   }
   function cycle(match,step) {
-    const team=teammates(match);
-    if (team.length<2) return;
-    const index=Math.max(0,team.findIndex(actor=>actor.slot===slot));
-    slot=team[(index+step+team.length)%team.length].slot;
+    const pool=roster(match);
+    if (pool.length<2) return;
+    const index=Math.max(0,pool.findIndex(isSelected));
+    select(pool[(index+step+pool.length)%pool.length]);
   }
   function update(match,visible,input,change) {
     const watching=visible && active(match);
     canvas.classList.toggle('spectating',watching);
     guide.hidden=!watching;
     if (!watching) return;
-    const count=teammates(match).length;
+    const pool=roster(match);
+    const label=pool[0]?.team===match.player.team ? 'teammate' : 'enemy';
     current=match;
     onChange=change;
-    const next=count<2 ? '' : [['SpectateNext','Next teammate',1],['SpectatePrevious','Previous teammate',-1]].map(([code,text,step])=>{
+    const next=pool.length<2 ? '' : [['SpectateNext','Next',1],['SpectatePrevious','Previous',-1]].map(([code,text,step])=>{
       const key=input.label(code);
       const symbol=key==='Left click' || key==='Right click'
         ? `<i class="spectate-mouse ${key==='Right click'?'right':''}" aria-label="${key}"></i>` : `<kbd>${key}</kbd>`;
-      return `<button type="button" data-step="${step}">${symbol}${text}</button>`;
+      return `<button type="button" data-step="${step}">${symbol}${text} ${label}</button>`;
     }).join('');
     if (markup!==next) guide.innerHTML=markup=next;
   }

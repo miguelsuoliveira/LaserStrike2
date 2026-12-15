@@ -38,8 +38,8 @@ export function createLanMotion() {
           jitter=jitter*.85+Math.min(120,Math.abs(arrivalGap-worldGap))*.15;
         }
         previousArrival=now;
-        history.push({time,actors:view.actors});
-        if (history.length>16) history.shift();
+        history.push({time,actors:view.actors.map(({x,y,angle,hp})=>({x,y,angle,hp}))});
+        if (history.length>8) history.shift();
       }
     }
     if (!reset) {
@@ -92,12 +92,15 @@ export function createLanMotion() {
         localSpeed=Math.min(localSpeed,speed);
         localSpeed+=((length?speed:0)-localSpeed)*Math.min(1,dt*16);
         if (length) move(pose,command.dx/length*localSpeed*dt,command.dy/length*localSpeed*dt,target.arena);
-        const gap=distance(pose,a);
-        const correction=length ? Math.max(0,gap-22) : gap;
-        if (correction>0) {
-          const blend=1-Math.exp(-dt*(length?7:12));
-          move(pose,(a.x-pose.x)*correction/gap*blend,(a.y-pose.y)*correction/gap*blend,target.arena);
+        let errorX=a.x-pose.x, errorY=a.y-pose.y;
+        if (length) {
+          const dx=command.dx/length, dy=command.dy/length;
+          const behind=Math.min(22,Math.max(0,-(errorX*dx+errorY*dy)));
+          errorX+=dx*behind;
+          errorY+=dy*behind;
         }
+        const weight=1-Math.exp(-dt*(length?9:12));
+        if (Math.abs(errorX)+Math.abs(errorY)>.3) move(pose,errorX*weight,errorY*weight,target.arena);
         pose.angle=Math.atan2(command.y-pose.y,command.x-pose.x);
         continue;
       }
@@ -137,7 +140,11 @@ export function createLanMotion() {
       traces:(target.traces || []).filter(trace=>trace.life>snapshotAge).map(trace=>({...trace,life:trace.life-snapshotAge})),
       dashes:(target.dashes || []).filter(dash=>dash.life>snapshotAge).map(dash=>({...dash,life:dash.life-snapshotAge})),
       player:rendered[playerIndex],
-      feedback:{...target.feedback,hurtTime:Math.max(0,(target.feedback?.hurtTime || 0)-snapshotAge)},
+      feedback:{...target.feedback,
+        hurtTime:Math.max(0,(target.feedback?.hurtTime || 0)-snapshotAge),
+        marker:Math.max(0,(target.feedback?.marker || 0)-snapshotAge),
+        killMarker:Math.max(0,(target.feedback?.killMarker || 0)-snapshotAge),
+        time:Math.max(0,(target.feedback?.time || 0)-snapshotAge)},
       objective:{...target.objective,actor:actor(target.objective.actor),carrier:actor(target.objective.carrier)},
     });
   }

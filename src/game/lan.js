@@ -496,7 +496,7 @@ addEventListener('keydown',event=>{
   const code=inputBindings.key(event);
   if (spectator.active(view) && !state?.pausedBy && !ending && (code==='SpectateNext' || code==='SpectatePrevious')) {
     event.preventDefault();
-    if (!event.repeat) {spectator.cycle(view,code==='SpectateNext'?1:-1);display();}
+    if (!event.repeat) {spectator.cycle(view,code==='SpectateNext'?1:-1);needsPaint=true;display();}
     return;
   }
   if (code==='Tab' && canShowScoreboard()) {
@@ -610,7 +610,7 @@ function frame(now) {
   audio.update(view?.phase==='active' && view.objective.site ? view.objective.clock : null,Boolean(state?.pausedBy),view?.arena.id);
   const active=view?.phase==='active' && !state?.pausedBy && !ending;
   touch.show(Boolean(active && view.player.hp));
-  spectator.update(view,active,inputBindings,display);
+  spectator.update(view,!state?.pausedBy && !ending,inputBindings,()=>{needsPaint=true;display();});
   mini.hidden=!touch.mobileVisible();
   if (active || view?.feedback.hurtTime>0 || (needsPaint && (!view || prepared()))) {
     const input=controlsNow();

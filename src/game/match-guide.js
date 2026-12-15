@@ -60,7 +60,7 @@ export function matchGuide(team,attack,step,{mobile,tap}) {
     ['Reload','Tap Reload to reload. The Laser recharges on its own.','reload'],
     ['Dash',`Hold the movement joystick in a direction and tap Dash. The default cooldown is ${dashCooldown} seconds.`,'dash'],
     ['Match menu','Tap Menu for the scoreboard, pause, fullscreen, and audio controls.','menu'],
-    ['Spectate','After you die, use Next teammate and Previous teammate at the top left to switch views.'],
+    ['Spectate','After you die, use the controls at the top left to switch views. If your team is eliminated, you can watch surviving enemies.'],
   ];
   const role=objective(team,attack,mobile);
   const instructions=[

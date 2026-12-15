@@ -347,7 +347,7 @@ function frame(now) {
   touch.aimAt(pointer,camera,match?.player);
   const scene=screen==='match' || sandbox ? match : null;
   const animate=scene && ((!paused && scene.phase==='active') || scene.announcement.time>0 || scene.feedback.killMarker>0 || scene.feedback.hurtTime>0);
-  const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}`;
+  const viewKey=`${scene?.phase}:${scene?.round}:${graphics}:${canvas.clientWidth}:${canvas.clientHeight}:${paused}:${Boolean(animate)}:${watching?.team}:${watching?.slot}`;
   if ((!scene || prepared() || scene.phase==='active') && (animate || scene!==paintedMatch || viewKey!==paintedView) && performanceSettings.canPaint(now)) {
     paint(context,scene,scene && !paused && !watching?pointer:null,false,graphics,camera);
     if (scene && !map.hidden && (scene!==paintedMatch || viewKey!==paintedView || now>=nextMiniAt)) {

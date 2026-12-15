@@ -269,7 +269,7 @@ export function mountTouchControls(canvas,wake=()=>{},audioPanel) {
         indicator.style.top=direction.y*100+'%';
         arrow.style.transform=`rotate(${direction.angle}rad)`;
       }
-      return desktop && aspect>0 ? desktopCamera(phase==='active' && (player.hp || spectating) ? player : null,aspect) : camera;
+      return desktop && aspect>0 ? desktopCamera(spectating || (phase==='active' && player.hp) ? player : null,aspect) : camera;
     },
     aimAt(pointer,camera,actor) {
       if (visible && aimMode==='joystick' && actor && (lastAim.x || lastAim.y)) {

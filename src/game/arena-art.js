@@ -2,7 +2,7 @@ import { paintWeapon,weaponGlow } from './weapon-art.js';
 import { paintTacticalCharacter,warmCharacter } from './tactical-art.js';
 import { paintSurroundings,paintBarricades } from './arena-surroundings.js';
 import { litArena } from './arena-quality.js';
-import { dashEffectDuration,gear,roundDuration } from './match.js';
+import { dashEffectDuration,gear,reloadDuration,roundDuration } from './match.js';
 import { width,height,mapScale,arenas,colors,radius,roundObstacle } from './arena.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -427,6 +427,13 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     circle(c,site.x,site.y,53); c.fill();
     c.strokeStyle=armed?'#fff08f':'#88c6bd';
     c.lineWidth=2; c.setLineDash([6,6]); c.stroke(); c.setLineDash([]);
+    if (armed && !mini && !reducedMotion.matches) {
+      const interval=Math.max(.16,Math.min(.8,o.clock/10));
+      const pulse=1-(o.clock%interval)/interval;
+      c.strokeStyle=`rgba(255,173,87,${.65*(1-pulse)})`;
+      c.lineWidth=2;
+      circle(c,site.x,site.y,55+19*pulse);c.stroke();
+    }
     c.strokeStyle=armed?'#76512d':'#142d30';
     c.lineWidth=1;
     circle(c,site.x,site.y,47); c.stroke();
@@ -488,7 +495,7 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
       circle(c,0,0,4);c.stroke();
     } else {
       const shot=firing.get(index);
-      paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player);
+      paintTacticalCharacter(c,a,flash,a===match.player && a.hp ? spawnFlash : 0,shot?.weapon===a.item ? shot : null,a===match.player,false,!reducedMotion.matches);
     }
     c.restore();
     if (!a.hp) continue;
@@ -602,6 +609,9 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
   }
   const action=match.objectiveAction();
   if (!mini && action && match.phase==='active') {
+    c.beginPath();
+    c.arc(action.actor.x,action.actor.y,24,-Math.PI/2,-Math.PI/2+Math.PI*2*o.progress);
+    c.lineWidth=3;c.strokeStyle='#ffcf73';c.stroke();
     const x=Math.max(67,Math.min(width-67,action.actor.x));
     const y=action.actor.y<54 ? action.actor.y+44 : action.actor.y-45;
     c.fillStyle='#152124ef';
@@ -617,6 +627,10 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     c.beginPath(); c.moveTo(pointer.x-12,pointer.y); c.lineTo(pointer.x+12,pointer.y);
     c.moveTo(pointer.x,pointer.y-12); c.lineTo(pointer.x,pointer.y+12); c.stroke();
     if (match.player.reload>0) {
+      const progress=Math.max(0,1-match.player.reload/reloadDuration(match.player));
+      c.beginPath();
+      c.arc(pointer.x,pointer.y,15,-Math.PI/2,-Math.PI/2+Math.PI*2*progress);
+      c.strokeStyle='#72efd7';c.lineWidth=2;c.stroke();
       const x=Math.min(view.x+view.w-29,Math.max(view.x+29,pointer.x));
       const y=Math.min(view.y+view.h-5,Math.max(view.y+13,pointer.y+22));
       c.font=camera && !camera.desktop ? '700 8px system-ui' : '700 11px system-ui';
@@ -647,7 +661,8 @@ export function paint(c, match, pointer, mini=false, quality='low', camera=null,
     if (feedback.time>0) {
       const text=`−${feedback.damage} HP`;
       const x=Math.min(view.x+view.w-40,Math.max(view.x+40,pointer.x));
-      const y=Math.min(view.y+view.h-15,Math.max(view.y+25,pointer.y-21));
+      const drift=reducedMotion.matches ? 0 : (1-Math.min(1,feedback.time/1.4))*13;
+      const y=Math.min(view.y+view.h-15,Math.max(view.y+25,pointer.y-21-drift));
       c.font='bold 18px system-ui';
       c.lineWidth=4;
       c.strokeStyle='#1b1416';

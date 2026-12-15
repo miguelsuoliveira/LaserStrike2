@@ -42,6 +42,9 @@ let lastNotice=0, ending=false, tabPauseRequested=false;
 const mainMenu=new URL('/',location.href);
 const query=new URLSearchParams(location.search);
 const lanSetup=query.get('mode')==='lan';
+const wifiRoom=query.get('wifi');
+const wifiHost=wifiRoom==='host';
+let wifiTransport;
 const hosted=document.documentElement.hasAttribute('data-online-host');
 const keys=new Set(), pointer={x:600,y:360};
 let mousePoint, beamSeenTime, choosingPower=false;
@@ -52,7 +55,7 @@ const inputBindings=createInputBindings(overlay,canvas,()=>spectator.active(view
 const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+inputBindings.markup();
 let inviteBase, internetMode=hosted, connecting=false;
 let pendingJoin=null, joinTimer;
-let entryScreen=query.has('room')?'join':'menu',publicRooms=[],rematchSettings=false;
+let entryScreen=wifiHost?'create':query.has('room') || wifiRoom?'join':'menu',publicRooms=[],rematchSettings=false;
 let createCode='',replacementCode='';
 const listedCodes=new Map();
 let customizing=false, look=loadCharacterLook(), rejoinOffer=null, storedSession=null;
@@ -75,11 +78,12 @@ function codeEditor() {
     <button type="submit">Change room code</button></form>`;
 }
 const prepared=()=>preparation.readyFor(view?.arena || arenaFor(state?.mapId),'low',view?.id);
-const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
+const panel = (title,body,headingAside='') => `<section class="panel lan-panel"><div class="kicker">LASER STRIKE 2 · ${wifiRoom?'BROWSER WI-FI':internetMode?'ONLINE':'LAN EDITION'}</div><div class="panel-heading"><h1>${title}</h1>${headingAside}</div>${error?`<p class="lan-error" role="alert">${escape(error)}</p>`:''}${body}</section>`;
 const title = 'LASER <span>STRIKE 2</span>';
 const controls = '<p class="tagline">WASD move, mouse aim and shoot, Space dash, R reload, E interact, hold Tab for scoreboard</p>';
 
 async function api(action, data={}) {
+  if (wifiTransport) return wifiTransport(action,{...session,...data});
   const response=await fetch('/lan-api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({...session,...data}),keepalive:action==='pause' && data.paused===true,signal:AbortSignal.timeout(4000)});
   if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The LAN host is unavailable.');
@@ -218,7 +222,7 @@ function entryMenu() {
       ${room.locked?`<label>Code <input name="public-code" value="${escape(listedCodes.get(room.id) || '')}" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="off" required></label>`:''}
       <button type="submit" ${room.count>=room.capacity?'disabled':''}>${room.count>=room.capacity?'Full':'Join'}</button></form>`).join(''):'<p class="tagline">No public rooms available.</p>'}
     </section>${options}`);
-  return panel(title,`<div class="actions">${button('Create room','entry-create','primary')}${button('Join room','entry-join')}${button('Customize character','customize')}</div>
+  return panel(title,`<div class="actions">${!wifiRoom || wifiHost?button('Create room','entry-create','primary'):''}${button('Join room','entry-join')}${button('Customize character','customize')}</div>
     ${controlSettings()}<a class="lan-link" href="/">Back</a>`);
 }
 
@@ -247,7 +251,7 @@ function lobby() {
     <label class="settings-row">Bot difficulty <select id="bot-level">${['Relaxed','Standard','Expert'].map(level=>`<option ${level===state.level?'selected':''}>${level}</option>`).join('')}</select></label>
     </form>` : `<p class="tagline">${state.size}v${state.size} · ${state.level} bots · Waiting for host · ${state.rounds} rounds</p>`;
   const requests=state.requests?.length ? `<section class="join-requests"><h2>Join requests</h2>${state.requests.map(({id,name})=>`<div class="settings-row"><span>${escape(name)} wants to join</span><div class="stepper">${button('Accept','accept-'+id,'primary')}${button('Decline','decline-'+id)}</div></div>`).join('')}</section>` : '';
-  return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
+  return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${wifiHost?'Share this link with players on your Wi‑Fi and keep this tab open.':internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>
     ${requests}${state.host?accessOptions(state):`<p>${state.publicRoom ? state.requiresCode?'Public · Locked':'Public · Open' : 'Private'}</p>`}${codeEditor()}<label class="settings-row">Room link <input id="room-invite" readonly value="${escape(invite.href)}"></label>
     <div class="actions">${button('Copy room link','copy-invite')}</div>
     <div class="lan-teams">${teams}</div><p class="tagline">Bots fill empty slots when the match starts.</p>${fields}${mapPicker(arenaFor(state.mapId),state.host)}${controlSettings()}${controls}
@@ -310,12 +314,13 @@ function display() {
   let html;
   if (ending) html=panel('Host has left the match',`<a class="lan-link" href="${mainMenu.href}">Main menu</a>`);
   else if (lanSetup) html=panel('Play LAN',`<p class="tagline">Enter the IP address or invite link of a running LAN host on your Wi‑Fi.</p>
+    ${hosted?'<div class="actions"><a class="lan-link primary" href="/online?wifi=host">Host on Wi‑Fi</a></div>':''}
     <form id="lan-address-form">
       <label class="settings-row">LAN host address <input name="lan-address" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.25" required></label>
       <button class="primary" type="submit">Connect to LAN</button>
     </form>
     <div class="actions"><a class="lan-link" href="${escape(carryCharacterLook('http://localhost:5188/lan.html'))}">Open local LAN</a><a class="lan-link" href="/">Back</a></div>`);
-  else if (connecting) html=panel(title,`<p class="tagline" role="status">${hosted?'Connecting to the online server…':'Looking for the LAN server…'}</p><a class="lan-link" href="/">Back</a>`);
+  else if (connecting) html=panel(title,`<p class="tagline" role="status">${wifiRoom?'Connecting to browser Wi‑Fi…':hosted?'Connecting to the online server…':'Looking for the LAN server…'}</p><a class="lan-link" href="/">Back</a>`);
   else if (!online) html=panel(title,`<p class="tagline">${hosted?'The online server couldn’t be reached.':'LAN rooms run on the host laptop. Ask the host to start the LAN server and share the room link. Open that link while connected to the same Wi‑Fi.'}</p>
     <div class="actions">${button('Try again','retry','primary')}<a class="lan-link" href="/">Back</a></div>`);
   else if (customizing) html=customizePanel();
@@ -767,8 +772,17 @@ function frame(now) {
 async function connect() {
   if (connecting) return;
   connecting=true;
+  error='';
   display();
   try {
+    if (wifiRoom) {
+      const {hostBrowserLan,joinBrowserLan}=await import('./browser-lan.js');
+      wifiTransport ||= wifiHost ? await hostBrowserLan() : await joinBrowserLan(wifiRoom);
+      ({inviteBase,internetMode}=await api('info'));
+      online=true;
+      if (entryScreen==='join') await refreshRooms();
+      return;
+    }
     for (const delay of hosted ? [0,650,1600] : [0]) {
       if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
       try {
@@ -785,7 +799,9 @@ async function connect() {
     if (!response.ok) return;
     const {url}=await response.json();
     if (url && new URL(url).origin!==location.origin) location.replace(carryCharacterLook(url));
-  } catch {}
+  } catch (e) {
+    if (wifiRoom) {wifiTransport=null;error=e.message;}
+  }
   finally {
     connecting=false;
     display();

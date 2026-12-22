@@ -4,15 +4,17 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const failure=message=>new Error(message);
 const deadline=15000;
 
-async function signal(action,data={}) {
+async function signal(action,data={},abort) {
+  const timeout=AbortSignal.timeout(4000);
   const response=await fetch('/lan-api/wifi-'+action,{method:'POST',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(4000)});
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
+    signal:abort ? AbortSignal.any([abort,timeout]) : timeout,keepalive:action==='cancel'});
   const result=await response.json();
   if (!response.ok) throw Object.assign(failure(result.error),{status:response.status});
   return result;
 }
 
-function gather(connection) {
+function gather(connection,timeout=5000) {
   if (connection.iceGatheringState==='complete') return Promise.resolve();
   return new Promise(resolve=>{
     const finish=()=>{
@@ -21,7 +23,7 @@ function gather(connection) {
       resolve();
     };
     const changed=()=>{if (connection.iceGatheringState==='complete') finish();};
-    const timer=setTimeout(finish,2600);
+    const timer=setTimeout(finish,timeout);
     connection.addEventListener('icegatheringstatechange',changed);
   });
 }
@@ -127,33 +129,50 @@ export async function hostBrowserLan() {
   });
 }
 
-async function openBrowserLan(id) {
+async function openBrowserLan(id,abort) {
+  abort?.throwIfAborted();
   const connection=peerConnection();
   const channel=connection.createDataChannel('laser-wifi');
   const expires=performance.now()+deadline;
+  let peer;
+  const stop=()=>{
+    connection.close();
+    if (peer) {
+      signal('cancel',{id,peer}).catch(()=>{});
+      peer=undefined;
+    }
+  };
+  abort?.addEventListener('abort',stop,{once:true});
   try {
     await connection.setLocalDescription(await connection.createOffer());
     await gather(connection);
-    const {peer}=await signal('offer',{id,sdp:localSdp(connection.localDescription.sdp)});
+    abort?.throwIfAborted();
+    ({peer}=await signal('offer',{id,sdp:localSdp(connection.localDescription.sdp)},abort));
     let answer;
     while (!answer && performance.now()<expires) {
-      ({answer}=await signal('read',{id,peer}));
+      abort?.throwIfAborted();
+      ({answer}=await signal('read',{id,peer},abort));
       if (!answer) await delay(350);
     }
     if (!answer) throw failure('The browser LAN host did not answer.');
     await connection.setRemoteDescription({type:'answer',sdp:localSdp(answer)});
     while (channel.readyState==='connecting' && performance.now()<expires) await delay(60);
-    if (channel.readyState!=='open') throw failure('Could not connect directly. Check that you and the host are on the same Wi‑Fi.');
+    if (channel.readyState!=='open') {
+      abort?.throwIfAborted();
+      throw Object.assign(failure('The host answered, but the direct Wi‑Fi connection did not open. Check Chrome’s local network permission for this site.'),{retryDirect:true});
+    }
   } catch (error) {
-    connection.close();
+    stop();
     throw error;
+  } finally {
+    abort?.removeEventListener('abort',stop);
   }
   return {connection,channel};
 }
 
-export async function canReachBrowserLan(id) {
+export async function canReachBrowserLan(id,abort) {
   try {
-    const {connection}=await openBrowserLan(id);
+    const {connection}=await openBrowserLan(id,abort);
     connection.close();
     return true;
   } catch {
@@ -162,7 +181,10 @@ export async function canReachBrowserLan(id) {
 }
 
 export async function joinBrowserLan(id) {
-  const {connection,channel}=await openBrowserLan(id);
+  const {connection,channel}=await openBrowserLan(id).catch(error=>{
+    if (!error.retryDirect) throw error;
+    return openBrowserLan(id);
+  });
   addEventListener('pagehide',()=>connection.close(),{once:true});
   const pending=new Map();
   let sequence=0;

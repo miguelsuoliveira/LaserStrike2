@@ -35,6 +35,10 @@ export function wifiSignal(action,data,onlineCodeTaken=()=>false) {
     return {peer};
   }
   const peer=host.peers.get(data.peer);
+  if (action==='wifi-cancel') {
+    host.peers.delete(data.peer);
+    return {};
+  }
   if (action==='wifi-read') {
     if (!peer) fail('The connection request expired.',404);
     if (!peer.answer) return {};

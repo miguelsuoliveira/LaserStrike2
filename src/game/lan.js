@@ -57,7 +57,7 @@ const controlSettings=()=>performanceSettings.markup()+touch.settingsMarkup()+in
 let inviteBase,standardInviteBase,internetMode=hosted,connecting=false;
 let pendingJoin=null, joinTimer;
 let entryScreen=legacyWifiHost?'create':query.has('room') || wifiRoom?'join':'menu',publicRooms=[],rematchSettings=false;
-let directoryTimer,checkingWifiRooms=false,scanningDirectory=false,directoryPointer=null;
+let directoryTimer,directoryAbort,checkingWifiRooms=false,scanningDirectory=false,directoryPointer=null;
 let roomAccess={publicRoom:true,requiresCode:true},directWifi=false;
 let createCode='',replacementCode='';
 const listedCodes=new Map();
@@ -259,11 +259,13 @@ async function refreshRooms() {
   const inDirectory=()=>online && !state && !pendingJoin && !customizing && !document.hidden && entryScreen==='join';
   if (!inDirectory() || scanningDirectory) return;
   scanningDirectory=true;
+  const abort=new AbortController();
+  directoryAbort=abort;
   const redraw=()=>{if (inDirectory()) redrawPublicRooms();};
   checkingWifiRooms=false;
   try {
     const {rooms}=await api('rooms');
-    if (!inDirectory()) return;
+    if (!inDirectory() || abort.signal.aborted) return;
     publicRooms=rooms.filter(room=>!room.wifi);
     const local=rooms.filter(room=>room.wifi);
     checkingWifiRooms=local.length>0;
@@ -271,9 +273,9 @@ async function refreshRooms() {
     if (!local.length) return;
     const {canReachBrowserLan}=await import('./browser-lan.js');
     const check=async()=>{
-      while (inDirectory() && local.length) {
+      while (inDirectory() && !abort.signal.aborted && local.length) {
         const room=local.shift();
-        if (await canReachBrowserLan(room.wifi) && inDirectory()) {
+        if (await canReachBrowserLan(room.wifi,abort.signal) && inDirectory() && !abort.signal.aborted) {
           publicRooms.push(room);
           redraw();
         }
@@ -283,6 +285,7 @@ async function refreshRooms() {
   } catch (e) {
     if (inDirectory()) {error=e.message;display();}
   } finally {
+    directoryAbort=null;
     scanningDirectory=false;
     if (inDirectory()) {
       checkingWifiRooms=false;
@@ -290,6 +293,11 @@ async function refreshRooms() {
       directoryTimer=setTimeout(refreshRooms,8000);
     }
   }
+}
+
+function stopRoomDiscovery() {
+  clearTimeout(directoryTimer);
+  directoryAbort?.abort();
 }
 
 overlay.addEventListener('focusout',()=>{
@@ -630,11 +638,13 @@ overlay.addEventListener('submit',async event=>{
   }
   if (event.target.id==='change-room-code') act('change-code',{newCode:replacementCode});
   if (event.target.id==='join-form') {
+    stopRoomDiscovery();
     roomCode=event.target.elements.namedItem('room-code').value.trim();
     saveLobbySettings();
     act('join',{code:roomCode,name,look});
   }
   if (event.target.dataset.publicId) {
+    stopRoomDiscovery();
     saveLobbySettings();
     const code=event.target.elements.namedItem('public-code')?.value;
     if (event.target.dataset.wifi && !wifiTransport) {
@@ -651,6 +661,7 @@ overlay.addEventListener('click',event=>{
   if (!action) return;
   if (['entry-create','entry-join','entry-menu'].includes(action)) {
     entryScreen=action.slice(6);
+    if (entryScreen!=='join') stopRoomDiscovery();
     if (entryScreen==='create') {
       roomAccess={publicRoom:true,requiresCode:true};
       directWifi=false;
@@ -777,6 +788,7 @@ addEventListener('blur',()=>{keys.clear();held=false;firePressed=false;dashReque
 document.addEventListener('visibilitychange',()=>{
   if (!document.hidden && !state && entryScreen==='join') refreshRooms();
   if (document.hidden) {
+    stopRoomDiscovery();
     stopInput();
     touch.show(false);
     pauseHiddenMatch();
@@ -790,6 +802,7 @@ canvas.addEventListener('pointermove',event=>{
   if (event.pointerType!=='touch') mousePoint={clientX:event.clientX,clientY:event.clientY};
 });
 addEventListener('pagehide',()=>{
+  stopRoomDiscovery();
   if (!session) return;
   fetch(internetMode?'/lan-api/disconnect':'/lan-api/leave',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(session),keepalive:true}).catch(()=>{});

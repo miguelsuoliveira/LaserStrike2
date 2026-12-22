@@ -3,6 +3,7 @@ import { relayDuration } from './match.js';
 const lobbyNotes=[57,null,60,64,null,67,64,null,55,null,59,62,null,64,62,null,
   53,null,57,60,null,65,60,57,55,null,59,62,null,67,62,null];
 const lobbyRoots=[33,31,29,31];
+const lobbyThirds=[3,4,4,4];
 const lobbyTrack={beat:.23};
 const soundtracks={
   harbor:{beat:.102,lead:'triangle',drive:1, rhythm:[0,4,8,10,12,14],bars:[
@@ -86,6 +87,7 @@ export function createStrikeAudio() {
   let musicOn=true, effectsOn=true, planted=false, focused=true;
   let lastStep, stride=0;
   let musicSilentAt=Infinity, track=lobbyTrack;
+  let lobbyLoops=0;
   const audible=()=>focused && !document.hidden;
 
   function tone(destination, start, pitch, length, type, level, endPitch=pitch) {
@@ -104,11 +106,29 @@ export function createStrikeAudio() {
 
   function playMusicStep(now,index) {
     if (track===lobbyTrack) {
+      const bar=Math.floor(index/8), step=index%8;
+      const root=lobbyRoots[bar];
       const note=lobbyNotes[index];
       if (note!==null) tone(music,now,frequency(note),.28,'triangle',.27);
-      if (index%4===0) tone(music,now,frequency(lobbyRoots[Math.floor(index/8)]),.52,'sine',.36);
+      if (index%4===0) tone(music,now,frequency(root),.52,'sine',.36);
       if (index%2===0) tone(music,now,92,.12,'sine',.23,39);
       else tone(music,now,1470,.045,'triangle',.028,790);
+      if (lobbyLoops>=1 && step===0) {
+        for (const interval of [0,lobbyThirds[bar],7]) {
+          tone(music,now,frequency(root+24+interval),1.72,'sine',.13);
+        }
+      }
+      if (lobbyLoops>=2 && (step===0 || step===3 || step===6)) {
+        tone(music,now,frequency(root-12),.34,'sine',.20);
+        tone(music,now,frequency(root+(step===6?12:0)),.23,'triangle',.18);
+      }
+      if (lobbyLoops>=3) {
+        if (step%2===1) {
+          const interval=[0,7,lobbyThirds[bar],12][(step-1)/2];
+          tone(music,now,frequency(root+36+interval),.24,'sine',.105);
+        }
+        if (step===4) tone(music,now,320,.09,'triangle',.115,130);
+      }
       return;
     }
     const bar=Math.floor(index/16), step=index%16;
@@ -208,6 +228,7 @@ export function createStrikeAudio() {
       if (nextTrack!==track) {
         track=nextTrack;
         noteIndex=0;
+        lobbyLoops=0;
         nextBeat=undefined;
         configure();
       }
@@ -230,6 +251,7 @@ export function createStrikeAudio() {
       while (nextBeat<now+.12) {
         playMusicStep(nextBeat,noteIndex);
         noteIndex=(noteIndex+1)%(track===lobbyTrack ? lobbyNotes.length : track.bars.length*16);
+        if (track===lobbyTrack && noteIndex===0) lobbyLoops=Math.min(3,lobbyLoops+1);
         nextBeat+=track.beat;
       }
     },

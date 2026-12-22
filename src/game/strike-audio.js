@@ -109,25 +109,37 @@ export function createStrikeAudio() {
       const bar=Math.floor(index/8), step=index%8;
       const root=lobbyRoots[bar];
       const note=lobbyNotes[index];
-      if (note!==null) tone(music,now,frequency(note),.28,'triangle',.27);
-      if (index%4===0) tone(music,now,frequency(root),.52,'sine',.36);
-      if (index%2===0) tone(music,now,92,.12,'sine',.23,39);
-      else tone(music,now,1470,.045,'triangle',.028,790);
-      if (lobbyLoops>=1 && step===0) {
+      const drumBreak=lobbyLoops===0 && bar===3 && step>=6;
+      if (note!==null) {
+        tone(music,now,frequency(note),.28,'triangle',.27);
+        if (lobbyLoops>=1) tone(music,now,frequency(note),.14,'square',.065);
+        if (lobbyLoops>=2 && step%4===0) tone(music,now,frequency(note+12),.20,'triangle',.085);
+      }
+      if ((bar>=1 || lobbyLoops>0) && step%4===0) tone(music,now,frequency(root),.52,'sine',.32);
+      if ((bar>=2 || lobbyLoops>0) && step===0) {
         for (const interval of [0,lobbyThirds[bar],7]) {
-          tone(music,now,frequency(root+24+interval),1.72,'sine',.13);
+          tone(music,now,frequency(root+24+interval),1.58,'sine',.12);
         }
       }
-      if (lobbyLoops>=2 && (step===0 || step===3 || step===6)) {
-        tone(music,now,frequency(root-12),.34,'sine',.20);
-        tone(music,now,frequency(root+(step===6?12:0)),.23,'triangle',.18);
+      if (drumBreak) tone(music,now,step===6?240:380,.105,'triangle',.16,105);
+      if (lobbyLoops>=1) {
+        if (step===0 || step===3 || step===6) {
+          tone(music,now,96,.14,'sine',.25,36);
+          tone(music,now,frequency(root-12),.30,'sine',.22);
+          tone(music,now,frequency(root+(step===6?12:0)),.20,'triangle',.17);
+        }
+        if (step===4) {
+          tone(music,now,310,.09,'triangle',.14,120);
+          tone(music,now,810,.06,'sawtooth',.045,240);
+        }
+        if (step%2===1) tone(music,now,1470,.043,'triangle',.045,790);
       }
-      if (lobbyLoops>=3) {
+      if (lobbyLoops>=2) {
         if (step%2===1) {
           const interval=[0,7,lobbyThirds[bar],12][(step-1)/2];
-          tone(music,now,frequency(root+36+interval),.24,'sine',.105);
+          tone(music,now,frequency(root+36+interval),.21,'sine',.105);
         }
-        if (step===4) tone(music,now,320,.09,'triangle',.115,130);
+        if (lobbyLoops>=3 && step===7) tone(music,now,2130,.045,'square',.032,980);
       }
       return;
     }

@@ -338,13 +338,29 @@ function lobby() {
     <div class="actions menu-actions">${state.host?button('Start match','start','primary',!prepared()):''}${button('Customize character','customize')}${button('Leave room','leave')}</div>`);
 }
 
+// Project only the supply desk. Polls keep updating the authoritative match underneath.
+let pendingShop=null;
 function shop() {
-  return panel('Equipment',`<p class="tagline">${state.ready} / ${state.players.length} ready</p>${state.seats.map((slot,index)=>{
-    const actor=view.actors[slot];
+  const pending=pendingShop;
+  const ready=state.isReady || pending?.action==='ready';
+  const count=state.ready+Number(!state.isReady && pending?.action==='ready');
+  return panel('Equipment',`<p class="tagline">${count} / ${state.players.length} ready${pending?" · Saving…":""}</p>${state.seats.map((slot,index)=>{
+    const actor={...view.actors[slot]};
+    if (pending?.action==='buy' && pending.data.seat===index && !actor.bought) {
+      actor.credits-=gear[pending.data.item].cost;
+      actor.previousItem=actor.item;
+      actor.item=pending.data.item;
+      actor.bought=true;
+    }
+    if (pending?.action==='sell' && pending.data.seat===index && actor.bought) {
+      actor.credits+=gear[actor.item].cost;
+      actor.item=actor.previousItem;
+      actor.bought=false;
+    }
     return `<h2>${escape(actor.name)} · ${actor.credits} CR</h2><div class="lan-equipment">${equipmentByPrice.map(({item,index:i})=>`
-      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady?'disabled':''}><span class="shop-item">${weaponPreview(i)}<span>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'}<small>${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</small></span></span></button>`).join('')}</div>${sellWeaponButton(actor,state.isReady,`sell-${index}`)}`;
-  }).join('')}<div class="actions">${state.isReady?'':button('Start','ready','primary',choosingPower || !prepared())}</div>`,
-  view.round===1 ? powerUpPicker(view.player) : '');
+      <button data-action="buy-${index}-${i}" ${i===actor.item||actor.bought||actor.credits<item.cost||state.isReady||pending?'disabled':''}><span class="shop-item">${weaponPreview(i)}<span>${item.name} · ${i===actor.item?'Owned':item.cost+' CR'}<small>${weaponDamage(actor,item)} HP per ${damageUnit(actor,item)}</small></span></span></button>`).join('')}</div>${sellWeaponButton(actor,state.isReady || Boolean(pending),`sell-${index}`)}`;
+  }).join('')}<div class="actions">${ready?'':button('Start','ready','primary',Boolean(pending) || !prepared())}</div>`,
+  view.round===1 ? powerUpPicker(pending?.action==='power-up' ? {...view.player,powerUp:pending.data.powerUp} : view.player) : '');
 }
 
 function pauseHiddenMatch() {
@@ -494,6 +510,12 @@ async function poll() {
 }
 
 async function act(action,data) {
+  const shopping=['buy','sell','power-up','ready'].includes(action);
+  if (shopping && pendingShop) return;
+  if (shopping) {
+    pendingShop={action,data};
+    display();
+  }
   audio.unlock();
   error='';
   try {
@@ -547,6 +569,8 @@ async function act(action,data) {
       pendingJoin=null;
     }
     error=e.message;
+  } finally {
+    if (shopping) pendingShop=null;
   }
   display();
 }

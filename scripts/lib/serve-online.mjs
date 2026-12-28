@@ -43,6 +43,22 @@ export async function serveOnline(port, roomApi) {
       res.end(req.method==='HEAD' ? undefined : page);
       return;
     }
+    // Mobile media players request byte ranges, including a two-byte probe.
+    if (/^\/music\/(lobby|harbor|glass|canal|observatory|depot)\.mp3$/.test(path)) {
+      const file=await readFile(resolve(root,path.slice(1))).catch(()=>null);
+      if (!file) return res.writeHead(404).end();
+      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      const start=range ? Number(range[1]) : 0;
+      const end=range?.[2] ? Math.min(Number(range[2]),file.length-1) : file.length-1;
+      if (start>end) return res.writeHead(416,{'Content-Range':'bytes */'+file.length}).end();
+      res.writeHead(range ? 206 : 200,{
+        'Content-Type':'audio/mpeg','Accept-Ranges':'bytes','Content-Length':end-start+1,
+        'Cache-Control':'public, max-age=3600',
+        ...(range ? {'Content-Range':'bytes '+start+'-'+end+'/'+file.length} : {})
+      });
+      res.end(req.method==='HEAD' ? undefined : file.subarray(start,end+1));
+      return;
+    }
     const bundle=bundles.get(path);
     if (bundle) {
       const acceptsGzip=String(req.headers['accept-encoding'] || '').split(',').some(encoding=>{

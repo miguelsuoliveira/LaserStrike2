@@ -49,19 +49,65 @@ export function createStrikeAudio() {
   let musicOn=true, effectsOn=true, planted=false, focused=true;
   let lastStep, stride=0;
   let track='lobby';
-  const player=new Audio();
-  player.loop=true;
-  player.preload='none';
+  let loadedTrack, score, request, nextEntry=0;
+  const voices=new Set();
 
-  function syncMusic() {
-    if (!context || !musicOn || !audible()) {
-      player.pause();
-      return;
+  function schedulePass(start,first=false) {
+    // All six arrangements share a two-second bar. Enter on a phrase boundary.
+    const offset=first ? 0 : Math.floor(Math.random()*3)*4;
+    const length=Math.floor(score.duration/2)*2-offset;
+    const end=start+length;
+    const source=context.createBufferSource();
+    source.buffer=score;
+    const dynamics=context.createGain();
+    const filter=context.createBiquadFilter();
+    filter.type='lowpass';
+    filter.Q.value=-3;
+    source.connect(filter).connect(dynamics).connect(music);
+    const gain=dynamics.gain;
+    gain.setValueAtTime(first ? 1 : 0,start);
+    gain.linearRampToValueAtTime(1,start+4);
+    // Vary the breakdown and bring the upper layers back before the climax.
+    const dip=start+4+2*Math.floor(Math.random()*3);
+    const rise=dip+2+2*Math.floor(Math.random()*2);
+    filter.frequency.setValueAtTime(19000,start);
+    filter.frequency.setValueAtTime(19000,dip-2);
+    filter.frequency.exponentialRampToValueAtTime(650+Math.random()*1100,dip);
+    filter.frequency.exponentialRampToValueAtTime(19000,rise);
+    gain.setValueAtTime(1,dip-2);
+    gain.linearRampToValueAtTime(.68,dip);
+    gain.linearRampToValueAtTime(1.12,rise);
+    gain.setValueAtTime(1.12,end-4);
+    gain.linearRampToValueAtTime(0,end);
+    source.onended=()=>voices.delete(source);
+    voices.add(source);
+    source.start(start,offset,length);
+    nextEntry=end-4;
+  }
+
+  async function syncMusic() {
+    if (!context || !musicOn || !audible()) return;
+    if (loadedTrack===track) return;
+    request?.abort();
+    request=new AbortController();
+    const {signal}=request;
+    loadedTrack=track;
+    score=null;
+    for (const voice of voices) voice.stop();
+    voices.clear();
+    try {
+      const response=await fetch('/music/'+track+'.mp3',{signal});
+      if (!response.ok) throw Error('Music unavailable');
+      const decoded=await context.decodeAudioData(await response.arrayBuffer());
+      if (signal.aborted) return;
+      score=decoded;
+      schedulePass(context.currentTime,true);
+    } catch (error) {
+      if (!signal.aborted) {
+        loadedTrack=null;
+        console.warn('Music load failed',error);
+      }
     }
-    const path='/music/'+track+'.mp3';
-    if (player.getAttribute('src')!==path) player.src=path;
-    // Browsers may require a user gesture before the first play.
-    if (player.paused) player.play().catch(()=>{});
   }
   const audible=()=>focused && !document.hidden;
 
@@ -117,7 +163,7 @@ export function createStrikeAudio() {
       music.gain.value=0;
       effects.gain.value=0;
       music.connect(musicFade);
-      context.createMediaElementSource(player).connect(music);
+
       effects.connect(output);
       configure();
       if (planted) fadeForPlant();
@@ -130,7 +176,7 @@ export function createStrikeAudio() {
   function syncFocus() {
     if (audible()) unlock();
     else if (context) {
-      player.pause();
+
       output.gain.setValueAtTime(0,context.currentTime);
       context.suspend().catch(()=>{});
     }
@@ -163,6 +209,7 @@ export function createStrikeAudio() {
       }
       if (!audible() || context?.state!=='running') return;
       const now=context.currentTime;
+      if (score && now+.5>=nextEntry) schedulePass(Math.max(now,nextEntry));
       if (planted && effectsOn && !paused && now>=nextPing) {
         const urgency=Math.max(0,Math.min(1,1-relayTime/relayDuration));
         tone(relayBus,now+.006,960,.10,'sine',.15+.38*urgency**1.4,820);

@@ -56,7 +56,7 @@ export function litArena(quality,backdrop,arena=arenas[0]) {
   if (high) {
     for (const site of arena.sites) {
       const light=c.createRadialGradient(site.x,site.y,18,site.x,site.y,82);
-      light.addColorStop(0,'#65e8da54');
+      light.addColorStop(0,'#65e8da28');
       light.addColorStop(1,'#65e8da00');
       c.fillStyle=light;
       c.fillRect(site.x-82,site.y-82,164,164);
@@ -95,14 +95,6 @@ export function litArena(quality,backdrop,arena=arenas[0]) {
     }
   }
 
-  if (high) {
-    const light=c.createRadialGradient(width*.46,height*.35,110,width*.46,height*.35,710);
-    light.addColorStop(0,'#ffc77825');
-    light.addColorStop(.55,'#ffcc7709');
-    light.addColorStop(1,'#15182c78');
-    c.fillStyle=light;
-    c.fillRect(0,0,width,height);
-  }
   presets.set(quality,layer);
   return layer;
 }

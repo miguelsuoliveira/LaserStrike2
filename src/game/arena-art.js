@@ -16,26 +16,22 @@ function backdropFor(arena,scale=1) {
   backdrop.height=Math.round(height*rasterScale);
   const art = backdrop.getContext('2d');
   art.scale(rasterScale,rasterScale);
-  art.fillStyle='#302e2c';
+  // Match floor luminance across palettes while preserving each map's hue.
+  const [red,green,blue]=palette;
+  const lift=Math.round(112-(.2126*red+.7152*green+.0722*blue));
+  art.fillStyle=`rgb(${red+lift-7},${green+lift-7},${blue+lift-7})`;
   art.fillRect(0,0,width,height);
   for (let y=0;y<height;y+=24) {
     for (let x=y%48 ? 0 : -16;x<width;x+=32) {
       const shade = Math.abs(x*23+y*31)%11;
-      art.fillStyle=`rgb(${palette[0]+24+shade},${palette[1]+24+shade},${palette[2]+24+shade})`;
+      art.fillStyle=`rgb(${red+lift+shade},${green+lift+shade},${blue+lift+shade})`;
       art.fillRect(x,y,31,23);
     }
   }
-  const exposure=art.createLinearGradient(0,0,width,height);
-  exposure.addColorStop(0,'#8bd6ef29');
-  exposure.addColorStop(.42,'#ffdea139');
-  exposure.addColorStop(.66,'#fff0c51f');
-  exposure.addColorStop(1,'#535dac36');
-  art.fillStyle=exposure;
-  art.fillRect(0,0,width,height);
   for (const {x,y} of arena.sites) {
     const sheen=art.createRadialGradient(x+30,y-24,4,x+30,y-24,150);
-    sheen.addColorStop(0,'#bcc7be67');
-    sheen.addColorStop(.48,'#74adbb30');
+    sheen.addColorStop(0,'#bcc7be32');
+    sheen.addColorStop(.48,'#74adbb18');
     sheen.addColorStop(1,'#74adbb00');
     art.fillStyle=sheen;
     art.fillRect(x-120,y-174,300,300);

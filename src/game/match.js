@@ -73,7 +73,7 @@ export const objectiveHearingRange=500;
 export const defaultRounds = 11;
 export const roundOptions = Array.from({length:29},(_,i)=>i+2);
 
-const difficulty = { Relaxed:[.72,.36,1.8], Standard:[.48,.23,2.4], Expert:[.3,.15,3.1] };
+const difficulty = {Relaxed:[.48,.23,2.4], Standard:[.34,.17,2.95], Expert:[.23,.11,3.55]};
 const openingOffsets=[-144,-112,-80,-48,-16,16,48,80,112,144];
 function scoutingRoute(arena,spawnSide) {
   const east=arena.spawn[spawnSide][0]<width/2;
@@ -212,6 +212,8 @@ export class Match {
   constructor(size, side, level, random = Math.random, humanSlots = [], rounds = defaultRounds, mapId='harbor',sandboxArena=null) {
     this.random = random;
     this.level = level;
+    this.skill=1;
+    this.autoTuning=[...difficulty.Standard];
     this.score = [0,0];
     this.sandbox=Boolean(sandboxArena);
     this.arena=sandboxArena || arenaFor(mapId);
@@ -238,6 +240,7 @@ export class Match {
   }
 
   begin() {
+    for (const actor of this.humans) actor.startKills=actor.kills || 0;
     this.attack = Number(this.round > this.roundsBeforeSwitch);
     const switchingSides=this.round===this.roundsBeforeSwitch+1;
     this.phase = 'buy';
@@ -351,6 +354,18 @@ export class Match {
 
   finish(team, reason) {
     if (this.phase !== 'active') return;
+    if (this.level==='Auto' && this.humans.size) {
+      // One shared difficulty per room. Limit adjustments to a quarter tier per round.
+      let performance=0;
+      for (const actor of this.humans) {
+        const kills=actor.kills-(actor.startKills ?? actor.kills);
+        performance+=Math.min(2,kills)-(actor.hp ? 0 : 1)+(actor.team===team ? .5 : -.5);
+      }
+      const step=Math.max(-.25,Math.min(.25,performance/this.humans.size*.2));
+      this.skill=Math.max(0,Math.min(2,this.skill+step));
+      const target=this.skill<1 ? difficulty.Relaxed : difficulty.Expert;
+      this.autoTuning=difficulty.Standard.map((value,i)=>value+(target[i]-value)*Math.abs(this.skill-1));
+    }
     this.score[team]++;
     this.reason = reason;
     this.winner = team;
@@ -768,7 +783,7 @@ export class Match {
   }
 
   bot(a, dt) {
-    const [delay,spread,turnRate] = difficulty[this.level];
+    const [delay,spread,turnRate] = this.level==='Auto' ? this.autoTuning : difficulty[this.level];
     const o = this.objective;
     a.travelDashWait=Math.max(0,a.travelDashWait-dt);
     a.retreatTime=Math.max(0,a.retreatTime-dt);

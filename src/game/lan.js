@@ -328,7 +328,7 @@ function lobby() {
   const fields=state.host ? `<form id="room-settings">
     <label class="settings-row">Players per team <select id="roster-size">${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===state.size?'selected':''}>${n}v${n}</option>`).join('')}</select></label>
     ${roundStepper(state.rounds)}
-    <label class="settings-row">Bot difficulty <select id="bot-level">${['Relaxed','Standard','Expert'].map(level=>`<option ${level===state.level?'selected':''}>${level}</option>`).join('')}</select></label>
+    <label class="settings-row">Bot difficulty <select id="bot-level">${['Relaxed','Standard','Expert','Auto'].map(level=>`<option ${level===state.level?'selected':''}>${level}</option>`).join('')}</select></label>
     </form>` : `<p class="tagline">${state.size}v${state.size} · ${state.level} bots · Waiting for host · ${state.rounds} rounds</p>`;
   const requests=state.requests?.length ? `<section class="join-requests"><h2>Join requests</h2>${state.requests.map(({id,name})=>`<div class="settings-row"><span>${escape(name)} wants to join</span><div class="stepper">${button('Accept','accept-'+id,'primary')}${button('Decline','decline-'+id)}</div></div>`).join('')}</section>` : '';
   return panel('Room '+state.code,`<p class="tagline">${state.players.length} / ${state.size*2} players · ${hostingWifi?'Share this link with players on your Wi‑Fi and keep this tab open.':internetMode?'Share the room link with your friends.':'Share the room link with players on the same Wi‑Fi.'}</p>

@@ -10,7 +10,7 @@ function randomHex(bytes) {
 export function createRoomService({internetMode=false,tickRate=60,inviteBase=()=>null,singleRoom=false,externalCodeTaken=()=>false}={}) {
   const rooms = new Map();
   const disconnectAfter=12000, closedRoomLifetime=30000;
-  const levels = ['Relaxed','Standard','Expert'];
+  const levels = ['Relaxed','Standard','Expert','Auto'];
   const fail = (message,status=400) => { throw Object.assign(new Error(message),{status}); };
   const code = () => String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
   function availableCode(value,current) {
